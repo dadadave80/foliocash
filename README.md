@@ -34,11 +34,11 @@ Open [the local app](http://localhost:3000). Enter a cash target, choose a mode 
 
 1. Select a Privy Solana wallet or an existing wallet. The optional finite starter grant supplies devnet SOL and three test holdings. It contributes zero to raised cash.
 2. Compare proposals for the same cash requirement. Protect a source by setting its sale cap to zero. A completed search on healthy markets may find no qualifying sale. In either mode the owner can explicitly agree to wait with assets deposited until cancellation or expiry. Missing or stale inputs block approval.
-3. Review the exact terms separately. The owner funds dedicated vaults. The planner can submit qualifying batches while the browser is closed. It cannot change the terms. A new policy requires a new mandate.
+3. By default, proceeds go to your operating wallet. To pay someone else, choose **Another wallet**, enter their Solana wallet address and confirm the full address on the separate approval screen. The recipient is fixed at funding. Only the owner can recover unsold assets. The planner can submit qualifying batches while the browser is closed. It cannot change the terms. A new policy requires a new mandate.
 4. The Pinocchio program checks every declared account, executes directly against the registered Raydium CPMM pools and measures actual source debits and new credits to the fixed settlement account. It stops at target and enforces the approved ceiling. Prior cash, gifts and unrelated transfers never count.
 5. Compare [receipts and remaining inventory](docs/integrator-guide.md). After cancellation, completion or expiry, recover actual remaining balances, including excess deposits. [Owner recovery](examples/cli/README.md#cancel-and-recover-independently) requires the owner signer, trusted program ID and working devnet RPC. Retain access to the original wallet.
 
-**One authorization per mandate.** A local service test measured a 901-byte v0 setup and one signing call in each mode. The separate [signed capacity matrix](artifacts/transaction-capacity.json) covers layout variations. Three-source execution needs a verified lookup table in the tested composition. Actual Privy prompts and live transaction capacity remain open.
+**One authorization per mandate.** A local service test measured a 901-byte v0 setup and one signing call in each mode with the owner as recipient. The [signed capacity matrix](artifacts/transaction-capacity.json) measured 933 bytes for a different recipient without a lookup table. Both setups fit the 1,232-byte packet limit with three positive caps. Three-source execution needs a verified lookup table in the tested composition. Actual Privy prompts and live transaction capacity remain open.
 
 ## Where the numbers come from
 

@@ -36,7 +36,7 @@
         "artifacts/program-local.json",
         "artifacts/transaction-capacity.json"
       ],
-      "observed": "Signed local one-, two- and three-leg transactions fit with a lookup table. A three-source legacy batch exceeded the packet size.",
+      "observed": "Signed local one-, two- and three-leg transactions fit with a lookup table. With a shared AMM config the signed three-source batch measured 1249 bytes legacy, 1251 bytes v0 and 634 bytes v0 with a lookup table. Only the last fit.",
       "remaining": [
         "Confirm full signed live transaction sizes, compute and finalization on the approved frozen table"
       ]
@@ -48,7 +48,7 @@
         "artifacts/service-local.json",
         "artifacts/transaction-capacity.json"
       ],
-      "observed": "Each local service flow used a 901-byte v0 setup, one signature and one call to a test signer.",
+      "observed": "Each local service flow used a 901-byte v0 setup, one signature and one call to a test signer. The separately signed v0 fixture for a different recipient measured 933 bytes with one owner signature.",
       "remaining": [
         "Count real Privy and connected-wallet prompts through setup and unattended execution"
       ]

@@ -9,13 +9,13 @@
     },
     {
       "path": "README.md",
-      "bytes": 8531,
-      "sha256": "afe4e5790e9e2d2c5b258eafea61a08f29901e48151db1689408748ca0abf740"
+      "bytes": 8865,
+      "sha256": "784ff9d9ab82bb4a63e9a508f23f80355f438fe3493b99e2180ccced34309162"
     },
     {
       "path": "artifacts/acceptance.json",
-      "bytes": 4612,
-      "sha256": "889e369a13993cca4e9737c4a5163f9243a1d71ae02ed62632a48fa86271eeff"
+      "bytes": 4816,
+      "sha256": "5a77f8aaf6c9e43a28777a83a16df2be8427e94053b230e1addcc5ff6ca9da75"
     },
     {
       "path": "artifacts/bootstrap-local.json",
@@ -39,13 +39,13 @@
     },
     {
       "path": "artifacts/demo/holdings-isolated.png",
-      "bytes": 192479,
-      "sha256": "6d2790bf9831734ac3dedbe3e372b499a5d8c106fe0ca40126981b616dc026f6"
+      "bytes": 196772,
+      "sha256": "ee8d355081c87b2c6215a71acab03fbfb63984d9e5b5e6dde0ae28af6b76783e"
     },
     {
       "path": "artifacts/demo/review-isolated.png",
-      "bytes": 254998,
-      "sha256": "99b6484a34b911b223b1175e08385b23001c727e6bc86010eaea7e15e5b61bbc"
+      "bytes": 299606,
+      "sha256": "c37790930b6ae7fc3bd893f728688ab25892e00b807f2860b63eb9f8d7d813d6"
     },
     {
       "path": "artifacts/extraction-probe.json",
@@ -55,7 +55,7 @@
     {
       "path": "artifacts/hosting-gate.json",
       "bytes": 3528,
-      "sha256": "74b2dba3ebf6566292f5618a214712d27023e6101fb5e0101768d82874442296"
+      "sha256": "7b139c86bac2b5efdf7336156d9df33d3238adb2f1807989b7cdf4016f30768f"
     },
     {
       "path": "artifacts/preflight.json",
@@ -80,7 +80,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "5ab4560744db85d314f62e76c20d64eba15fa57806803eea2a73a12fa64ee296"
+      "sha256": "fcc6e4d52ebcbc50b70ffde1ea6386892c7fbf438937374a3d11a6721a0b97ac"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -94,8 +94,8 @@
     },
     {
       "path": "artifacts/transaction-capacity.json",
-      "bytes": 8792,
-      "sha256": "a6fcad63378fa1ce3f541d827bda352e96b36281c5fcec39363004f64c475715"
+      "bytes": 13603,
+      "sha256": "7496fa882d64c74771f5e9fc3e06aa384213cf71d510e3e1c7f9c8d06b5c07bb"
     },
     {
       "path": "artifacts/worker-local.json",
@@ -104,8 +104,8 @@
     },
     {
       "path": "docs/acceptance.md",
-      "bytes": 12493,
-      "sha256": "0fa05aab666413e49fdd3693db4ff2a0d88af14f17d9e67c52189ed8e9bb0b17"
+      "bytes": 13089,
+      "sha256": "ce63019111aef04b62728e3453da31f4b61a254fcc41cfb914dda3aa945195af"
     },
     {
       "path": "docs/data-semantics.md",
@@ -114,13 +114,13 @@
     },
     {
       "path": "docs/demo-script.md",
-      "bytes": 4510,
-      "sha256": "27a86497410decbec1375d60b17fffafce3cf816ee3c3a459761953410102f5f"
+      "bytes": 4591,
+      "sha256": "2b314d671d62e6291caada3c4679aa3b79d7529463c104b2b17cf91068d51ae3"
     },
     {
       "path": "docs/deployment.md",
-      "bytes": 23298,
-      "sha256": "2d31d2eba8d585c0cc8b5f36c416fa76660cc68b859849b75650012201f9e111"
+      "bytes": 23410,
+      "sha256": "dec25238ddf2bf2fb0d7e03696d23e99c65e65c8936a6f4531ce777a2f2045ad"
     },
     {
       "path": "docs/funding.md",
@@ -179,7 +179,7 @@
     }
   ],
   "source": {
-    "sha256": "cfb21a173a245e32b133c6a72afdf4c3a53c0f2f4067e4eaf2bb298d43521399",
-    "files": 297
+    "sha256": "528882ec105ac4a7d4969f9c6b6490b7d832c6586b91f85c8634682280f0bc97",
+    "files": 298
   }
 }

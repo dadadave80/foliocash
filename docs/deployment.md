@@ -27,7 +27,7 @@ The last command exits nonzero until measured evidence is available. The contain
 | --- | --- |
 | Web `GET /api/healthz` and private worker `GET /healthz` | 200 means the process answers. Configure these as [deployment health checks](https://docs.railway.com/deployments/healthchecks). |
 | Private worker `GET /readyz` | 200 if ready, 503 when paused. Missing inputs and restore holds must keep authorization paused. |
-| Web `GET /api/status` | Read `ready`, `reason`, `heartbeatAt`, `lastChainAt`, `lastReferenceAt`, `lastFillAt` and `grantService` separately. A private `/api/status` request without the shared credential must return 401. |
+| Web `GET /api/status` | Read `ready`, `reason`, `heartbeatAt`, `lastChainAt`, `lastReferenceAt`, `lastFillAt` and `grantService` separately. A connected web proxy can report 200 with `ready: false`. A standalone web app without worker settings returns 503. The private worker endpoint without the shared credential must return 401. |
 | Web `GET /api/config` and `GET /api/verification` | Compare the signed deployment, registry and upgrade authority with reviewed inputs. The proof report covers the translated core only. |
 
 When authorization pauses, show the service reason, leave existing onchain terms unchanged and preserve [independent owner recovery](../apps/cli/). Never infer a completed sale from a status probe.
