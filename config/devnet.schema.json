@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "genesisHash": {
+      "type": "string",
+      "const": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
+    },
+    "registry": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "type": "number",
+          "const": 1
+        },
+        "network": {
+          "type": "string",
+          "const": "devnet"
+        },
+        "tokenProgram": {
+          "type": "string",
+          "const": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        "associatedTokenProgram": {
+          "type": "string",
+          "const": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        },
+        "cpmmProgram": {
+          "type": "string",
+          "const": "DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb"
+        },
+        "cpmmAuthority": {
+          "type": "string",
+          "const": "CXniRufdq5xL8t8jZAPxsPZDpuudwuJSPWnbcD5Y5Nxq"
+        },
+        "settlementMint": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 44
+        },
+        "settlementDecimals": {
+          "type": "number",
+          "const": 6
+        },
+        "sources": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "object",
+              "properties": {
+                "mint": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "decimals": {
+                  "type": "number",
+                  "const": 6
+                },
+                "pool": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "ammConfig": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "sourceVault": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "settlementVault": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "observation": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "sourceTokenIndex": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "mint",
+                "decimals",
+                "pool",
+                "ammConfig",
+                "sourceVault",
+                "settlementVault",
+                "observation",
+                "sourceTokenIndex"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mint": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "decimals": {
+                  "type": "number",
+                  "const": 6
+                },
+                "pool": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "ammConfig": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "sourceVault": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "settlementVault": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "observation": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "sourceTokenIndex": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "mint",
+                "decimals",
+                "pool",
+                "ammConfig",
+                "sourceVault",
+                "settlementVault",
+                "observation",
+                "sourceTokenIndex"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "mint": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "decimals": {
+                  "type": "number",
+                  "const": 6
+                },
+                "pool": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "ammConfig": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "sourceVault": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "settlementVault": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "observation": {
+                  "type": "string",
+                  "minLength": 32,
+                  "maxLength": 44
+                },
+                "sourceTokenIndex": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 0
+                    },
+                    {
+                      "type": "number",
+                      "const": 1
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "mint",
+                "decimals",
+                "pool",
+                "ammConfig",
+                "sourceVault",
+                "settlementVault",
+                "observation",
+                "sourceTokenIndex"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "address": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 44
+        },
+        "programAddress": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 44
+        },
+        "bump": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "registryHash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "clientMetadata": {
+          "type": "object",
+          "properties": {
+            "lookupTableAddress": {
+              "type": "string",
+              "minLength": 32,
+              "maxLength": 44
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "network",
+        "tokenProgram",
+        "associatedTokenProgram",
+        "cpmmProgram",
+        "cpmmAuthority",
+        "settlementMint",
+        "settlementDecimals",
+        "sources",
+        "address",
+        "programAddress",
+        "bump",
+        "registryHash"
+      ],
+      "additionalProperties": false
+    },
+    "planner": {
+      "type": "string",
+      "minLength": 32,
+      "maxLength": 44
+    }
+  },
+  "required": [
+    "genesisHash",
+    "registry",
+    "planner"
+  ],
+  "additionalProperties": false
+}

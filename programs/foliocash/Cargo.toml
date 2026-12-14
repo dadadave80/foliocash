@@ -1,0 +1,36 @@
+[package]
+name = "foliocash"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+mandate-core = { path = "../../crates/mandate-core" }
+mandate-wire = { path = "../../crates/mandate-wire" }
+pinocchio = { version = "=0.12.0", features = ["cpi"] }
+pinocchio-token = "=0.8.0"
+pinocchio-system = "=0.7.1"
+pinocchio-associated-token-account = "=0.6.0"
+solana-address = { version = "2", features = ["decode"] }
+solana-sha256-hasher = { version = "=3.1.0", features = ["sha2"] }
+
+[dev-dependencies]
+# Mollusk 0.18 uses solana-message 5. Agave 4.5 changed the message ABI.
+solana-svm = "=4.4.0"
+solana-transaction-status-client-types = "=4.4.0"
+mollusk-svm = { version = "=0.18.1", features = ["inner-instructions"] }
+mollusk-svm-programs-token = { version = "=0.18.1", default-features = false, features = ["token", "associated-token"] }
+solana-account = "5"
+solana-clock = "4"
+solana-instruction = "4"
+solana-program-error = "3"
+solana-pubkey = { version = "4.1", features = ["curve25519"] }
+solana-sdk-ids = "3.1"
+serde_json = "1"
+hex = "0.4"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

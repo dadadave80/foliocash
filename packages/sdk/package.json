@@ -1,0 +1,14 @@
+{
+  "name": "@foliocash/sdk",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@foliocash/contracts": "workspace:*",
+    "@solana/web3.js": "1.98.4",
+    "@solana/spl-token": "0.4.15",
+    "@noble/hashes": "2.5.0",
+    "@scure/base": "2.5.1"
+  }
+}

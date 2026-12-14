@@ -1,0 +1,58 @@
+{
+  "name": "foliocash",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "cd apps/web && bun --bun next build",
+    "dev": "cd apps/web && bun --bun next dev",
+    "start": "cd apps/web && bun --bun next start",
+    "worker": "bun apps/worker/src/main.ts",
+    "cli": "bun apps/cli/src/index.ts",
+    "preflight": "bun tools/preflight.ts",
+    "test:contracts": "bun test ./packages/contracts/tests && cargo test --locked -p mandate-wire",
+    "test:core": "cargo test --locked -p mandate-core --test transitions --test properties",
+    "test:program": "bash tools/test-program.sh",
+    "build:sbf": "bash tools/build-sbf.sh",
+    "test:sdk": "bun test ./packages/sdk/tests",
+    "test:data": "bun test ./packages/planner/tests/reference.test.ts",
+    "test:planner": "bun test ./packages/planner/tests",
+    "test:worker": "bun test ./apps/worker/tests",
+    "test:journeys": "bun test ./apps/web/tests",
+    "proof:check": "bun tools/check-proof-status.ts",
+    "evidence:check": "bun tools/check-evidence.ts",
+    "devnet:bootstrap": "bun tools/bootstrap/index.ts",
+    "devnet:verify-registry": "bun tools/bootstrap/registry.ts",
+    "test:devnet": "bun tools/devnet-execution-gates.ts",
+    "data:check-live": "bun tools/check-live-data.ts",
+    "evidence:planner": "bun tools/record-planner-cases.ts",
+    "test:ops": "bun test ./tools/tests"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/bn.js": "5.2.0",
+    "@types/bun": "1.4.5",
+    "@types/node": "24.10.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@foliocash/contracts": "workspace:*",
+    "@foliocash/sdk": "workspace:*",
+    "@foliocash/planner": "workspace:*",
+    "@solana/web3.js": "1.98.4",
+    "@solana/spl-token": "0.4.15",
+    "@raydium-io/raydium-sdk-v2": "0.2.88-alpha",
+    "bn.js": "5.2.5",
+    "zod": "4.6.7",
+    "lossless-json": "4.3.4",
+    "@privy-io/node": "0.43.0"
+  }
+}

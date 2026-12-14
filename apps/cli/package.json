@@ -1,0 +1,13 @@
+{
+  "name": "@foliocash/cli",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "dependencies": {
+    "@foliocash/contracts": "workspace:*",
+    "@foliocash/sdk": "workspace:*",
+    "@foliocash/planner": "workspace:*",
+    "@solana/web3.js": "1.98.4",
+    "@solana/spl-token": "0.4.15"
+  }
+}

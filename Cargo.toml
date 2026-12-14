@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = ["crates/mandate-core", "crates/mandate-wire", "programs/foliocash"]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+publish = false
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
