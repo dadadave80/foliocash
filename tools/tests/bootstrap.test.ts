@@ -1,0 +1,577 @@
+import { test, expect, afterEach } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { createHash } from "node:crypto";
+import { Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
+import {
+  TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
+import { getCreateMetadataAccountV3InstructionDataSerializer } from "@metaplex-foundation/mpl-token-metadata";
+import { DEVNET_PROGRAM_ID } from "@raydium-io/raydium-sdk-v2";
+import {
+  DEVNET_GENESIS_HASH,
+  CPMM_PROGRAM,
+  U64_MAX,
+  LaunchBudgetSchema,
+  registryRoles,
+} from "@foliocash/contracts";
+import {
+  verifySignedTransaction,
+  DevnetRpc,
+  buildTransaction,
+} from "@foliocash/sdk";
+import {
+  allocations,
+  identities,
+  budgetFor,
+  InputSchema,
+  type LaunchInput,
+} from "../bootstrap/input";
+import { preview, parseArgs } from "../bootstrap";
+import { RESERVES } from "../bootstrap/funding";
+import { createMint, allocateSupply, revokeMint } from "../bootstrap/mints";
+import { checkBuild } from "../bootstrap/registry";
+import { poolInstruction } from "../bootstrap/pools";
+import { BootstrapJournal, Operator } from "../bootstrap/journal";
+import snapshot from "../../artifacts/public-devnet-probe.json";
+
+const offline = () => Keypair.generate().publicKey.toBase58();
+const bytes = Uint8Array.from([127, 69, 76, 70, ...new Uint8Array(60)]);
+const input: LaunchInput = {
+  genesisHash: DEVNET_GENESIS_HASH,
+  programAddress: offline(),
+  programSha256: createHash("sha256").update(bytes).digest("hex"),
+  upgradeAuthority: offline(),
+  bootstrapAuthority: offline(),
+  mintAuthority: offline(),
+  liquidityAuthority: offline(),
+  grantTreasury: offline(),
+  relayer: offline(),
+  planner: offline(),
+  testReserveOwner: offline(),
+  claimLimit: "50",
+  testReservePerSource: "5000000000",
+  relayerBudgetLamports: "10000000",
+  maxAttemptFeeLamports: "10000",
+  ammConfigIndex: 0,
+};
+const tmp: string[] = [];
+function path() {
+  const dir = mkdtempSync(join(tmpdir(), "folio-bootstrap-test-"));
+  tmp.push(dir);
+  return join(dir, "journal.sqlite");
+}
+afterEach(() => {
+  for (const d of tmp.splice(0)) rmSync(d, { force: true, recursive: true });
+});
+
+test("bootstrap is explicit, finite, named and read-only by default", async () => {
+  for (const args of [
+    [],
+    ["--apply"],
+    ["--apply", "--max-lamports", "1e9"],
+    ["--dry-run", "--apply"],
+    ["--apply", "--max-lamports", "0"],
+  ])
+    expect(() => parseArgs(args)).toThrow();
+  expect(parseArgs(["--", "--dry-run"])).toEqual({ apply: false });
+  expect(parseArgs(["--apply", "--max-lamports", "2500000000"])).toEqual({
+    apply: true,
+    max: 2500000000n,
+  });
+  const a = await preview(input);
+  expect(a.signed || a.submitted || a.readyForDeployment).toBe(false);
+  expect(a.estimates.grantTreasury).toBe("648771900");
+  expect(a.registry?.settlementDecimals).toBe(6);
+  expect(a.registry?.sources.map((s) => s.ammConfig)).toEqual(
+    Array(3).fill(snapshot.feeConfig.address),
+  );
+  const wrong = new DevnetRpc("https://example.invalid", {
+    fetch: async (_, opts) => {
+      const { id, method } = JSON.parse(String(opts.body));
+      expect(method).toBe("getGenesisHash");
+      return Response.json({ id, jsonrpc: "2.0", result: "not-devnet" });
+    },
+  });
+  await expect(preview(undefined, wrong)).rejects.toThrow();
+});
+
+test("operator identity, allocation overflow and budget inconsistencies fail closed", async () => {
+  expect(InputSchema.parse(input)).toEqual(input);
+  for (const override of [
+    { planner: input.relayer },
+    { testReserveOwner: input.grantTreasury },
+    { claimLimit: "51" },
+    { claimLimit: "0" },
+    { genesisHash: "mainnet" },
+    { testReservePerSource: 4 },
+  ]) {
+    expect(InputSchema.safeParse({ ...input, ...override }).success).toBe(
+      false,
+    );
+  }
+  expect(() =>
+    allocations({ ...input, testReservePerSource: String(U64_MAX) }),
+  ).toThrow();
+  const a = allocations(input);
+  expect(a.sources.map((x) => x.supply)).toEqual([
+    "5030000000000",
+    "1030000000000",
+    "35000000000",
+  ]);
+  expect(a.settlement).toEqual({ supply: "6005000000000" });
+  const { registry } = await identities(input),
+    budget = budgetFor(input, registry, snapshot.costs);
+  expect(budget.sourceBudgets).toEqual([
+    "25000000000",
+    "25000000000",
+    "25000000000",
+  ]);
+  expect(() =>
+    budgetFor(
+      { ...input, maxAttemptFeeLamports: "9999" },
+      registry,
+      snapshot.costs,
+    ),
+  ).toThrow();
+  expect(
+    LaunchBudgetSchema.safeParse({
+      ...budget,
+      grantBudgetLamports: "648771899",
+    }).success,
+  ).toBe(false);
+  expect(
+    LaunchBudgetSchema.safeParse({
+      ...budget,
+      sourceBudgets: ["24999999999", ...budget.sourceBudgets.slice(1)],
+    }).success,
+  ).toBe(false);
+});
+test("launch demands the exact non-fixture binary and the compiled bootstrap authority", () => {
+  const sidecar = {
+    sha256: input.programSha256,
+    bootstrapAuthority: input.bootstrapAuthority,
+    fixture: false,
+  };
+  checkBuild(input, bytes, sidecar);
+  expect(() =>
+    checkBuild(input, bytes, { ...sidecar, fixture: true }),
+  ).toThrow();
+  expect(() =>
+    checkBuild(input, bytes, { ...sidecar, bootstrapAuthority: offline() }),
+  ).toThrow();
+  const changed = bytes.slice();
+  changed[61] = 1;
+  expect(() => checkBuild(input, changed, sidecar)).toThrow();
+});
+test("legacy mint, immutable metadata, checked allocations and sorted CPMM address roles match the SDK", async () => {
+  const creator = Keypair.generate(),
+    payer = Keypair.generate(),
+    issuer = Keypair.generate();
+  const x = {
+    ...input,
+    mintAuthority: issuer.publicKey.toBase58(),
+    liquidityAuthority: creator.publicKey.toBase58(),
+    bootstrapAuthority: payer.publicKey.toBase58(),
+  };
+  const { assets, markets, registry } = await identities(x);
+  expect(registry).toEqual((await identities(x)).registry);
+  expect(
+    (await identities({ ...x, programAddress: offline() })).registry
+      .registryHash,
+  ).not.toBe(registry.registryHash);
+  expect(registryRoles(registry)).toHaveLength(22);
+  const sign = async (
+    instructions: Parameters<typeof buildTransaction>[0]["instructions"],
+    key: Keypair,
+  ) => {
+    const tx = buildTransaction({
+      feePayer: x.bootstrapAuthority,
+      blockhash: offline(),
+      instructions,
+      computeUnitLimit: 1400000,
+      priorityFeeMicroLamports: 0n,
+    });
+    tx.sign([payer, key]);
+    const b = tx.serialize();
+    expect(b.length).toBeLessThanOrEqual(1232);
+    expect((await verifySignedTransaction(b)).length).toBeGreaterThan(80);
+  };
+  for (const asset of assets) {
+    const ix = createMint(
+      payer.publicKey,
+      issuer.publicKey,
+      asset,
+      "9007199254740993",
+    );
+    const baseline = SystemProgram.createAccountWithSeed({
+      fromPubkey: payer.publicKey,
+      newAccountPubkey: asset.mint,
+      basePubkey: issuer.publicKey,
+      seed: asset.seed,
+      lamports: 0,
+      space: 82,
+      programId: TOKEN_PROGRAM_ID,
+    });
+    baseline.data.writeBigUInt64LE(9007199254740993n, 44 + asset.seed.length);
+    expect(ix[0].data).toEqual(baseline.data);
+    expect(ix[0].keys).toEqual(baseline.keys);
+    expect(ix[1].data[1]).toBe(6);
+    expect(ix[1].data[34]).toBe(0);
+    const [metadata] =
+      getCreateMetadataAccountV3InstructionDataSerializer().deserialize(
+        ix[2].data,
+      );
+    expect(metadata.isMutable).toBe(false);
+    expect(metadata.data.name).toBe(asset.name);
+    expect(metadata.data.uri).toBe("");
+    await sign(ix, issuer);
+    const owners = [
+      creator.publicKey,
+      new PublicKey(x.grantTreasury),
+      new PublicKey(x.testReserveOwner),
+    ];
+    const split = allocateSupply(
+      payer.publicKey,
+      issuer.publicKey,
+      asset.mint,
+      owners.map((owner) => ({ owner, amount: "9007199254740993" })),
+    );
+    expect(split[1].data.readBigUInt64LE(1)).toBe(9007199254740993n);
+    expect(split[1].keys[1].pubkey).toEqual(
+      getAssociatedTokenAddressSync(asset.mint, creator.publicKey),
+    );
+    await sign(split, issuer);
+    expect(revokeMint(asset.mint, issuer.publicKey).data[2]).toBe(0);
+  }
+  for (const [i, market] of markets.entries()) {
+    expect(
+      Buffer.compare(market.mintA.toBuffer(), market.mintB.toBuffer()),
+    ).toBeLessThan(0);
+    const ix = poolInstruction(market, creator.publicKey, RESERVES[i]);
+    expect(ix.programId.toBase58()).toBe(CPMM_PROGRAM);
+    expect(
+      ix.keys.some((k) =>
+        k.pubkey.equals(DEVNET_PROGRAM_ID.CREATE_CPMM_POOL_FEE_ACC),
+      ),
+    ).toBe(true);
+    expect(ix.keys[0].isWritable && ix.keys[0].isSigner).toBe(true);
+    expect(ix.data.readBigUInt64LE(8)).toBe(BigInt(RESERVES[i]));
+    expect(ix.data.readBigUInt64LE(16)).toBe(BigInt(RESERVES[i]));
+    await sign([ix], creator);
+  }
+});
+
+function harness(file: string, max = 6000n) {
+  const payer = Keypair.generate(),
+    blockhash = offline();
+  const identity = { program: input.programAddress };
+  let store = new BootstrapJournal(file, identity, max),
+    sends = 0;
+  let crash = true,
+    sig: string | undefined,
+    signed: Uint8Array | undefined;
+  const state = {
+    status: null as null | {
+      confirmationStatus: string;
+      slot: string;
+      err: unknown;
+    },
+    height: "22",
+    debit: 5001n,
+  };
+  const rpc = {
+    assertDevnet: async () => {},
+    getLatestBlockhash: async () => ({
+      blockhash,
+      lastValidBlockHeight: "40",
+      contextSlot: "15",
+    }),
+    getMultipleAccounts: async () => ({
+      accounts: [{ lamports: "10000" }],
+      contextSlot: "16",
+    }),
+    simulate: async () => ({ err: null, accounts: [{ lamports: "4999" }] }),
+    getSignatureStatus: async () => {
+      if (crash && sends) throw Error("connection lost");
+      return state.status;
+    },
+    send: async (bytes: Uint8Array) => {
+      const signature = await verifySignedTransaction(bytes);
+      expect(store.get("step")?.bytes).toEqual(bytes);
+      expect(store.get("step")?.state).toBe("submitted");
+      if (signed) {
+        expect(signed).toEqual(bytes);
+        expect(sig).toBe(signature);
+      }
+      signed = bytes;
+      sig = signature;
+      sends++;
+      if (crash) throw Error("timeout");
+      state.status = { confirmationStatus: "finalized", slot: "17", err: null };
+      return signature;
+    },
+    request: async (method: string) =>
+      method === "getBlockHeight"
+        ? state.height
+        : {
+            slot: "17",
+            transaction: [Buffer.from(signed!).toString("base64"), "base64"],
+            meta: {
+              err: null,
+              preBalances: ["10000"],
+              postBalances: [String(10000n - state.debit)],
+            },
+          },
+  } as unknown as DevnetRpc;
+  const ix = SystemProgram.transfer({
+    fromPubkey: payer.publicKey,
+    toPubkey: Keypair.generate().publicKey,
+    lamports: 1n,
+  });
+  return {
+    state,
+    get sends() {
+      return sends;
+    },
+    get store() {
+      return store;
+    },
+    run: () =>
+      new Operator(rpc, store, payer).perform("step", { instructions: [ix] }),
+    restart: () => {
+      store.close();
+      crash = false;
+      store = new BootstrapJournal(file, identity, max);
+    },
+  };
+}
+test("a timeout survives restart with the same identity and no repeat once finalized", async () => {
+  const file = path(),
+    h = harness(file);
+  await expect(h.run()).rejects.toThrow("connection lost");
+  const row = h.store.get("step")!;
+  expect(row.cost).toBe("5001");
+  expect(h.sends).toBe(1);
+  expect(() => h.store.record({ ...row, name: "other" })).toThrow("pending");
+  h.restart();
+  expect((await h.run()).signature).toBe(row.signature);
+  expect(h.sends).toBe(2);
+  expect((await h.run()).slot).toBe("17");
+  expect(h.sends).toBe(2);
+  h.store.close();
+  expect(
+    () => new BootstrapJournal(file, { program: offline() }, 6000n),
+  ).toThrow("identity");
+  expect(
+    () => new BootstrapJournal(file, { program: input.programAddress }, 6500n),
+  ).toThrow("limit");
+});
+test("max debit, invalidity, observed overrun and failed finality block continuation", async () => {
+  const short = harness(path(), 5000n);
+  await expect(short.run()).rejects.toThrow("limit");
+  expect(short.sends).toBe(0);
+  short.store.close();
+  const h = harness(path());
+  await expect(h.run()).rejects.toThrow();
+  h.restart();
+  h.state.height = "41";
+  await expect(h.run()).rejects.toThrow("Expired");
+  expect(h.sends).toBe(1);
+  h.state.status = { slot: "17", confirmationStatus: "finalized", err: null };
+  h.state.debit = 5002n;
+  await expect(h.run()).rejects.toThrow("reservation");
+  h.state.status.err = { failed: true };
+  await expect(h.run()).rejects.toThrow("Finalized bootstrap failure");
+  expect(h.store.get("step")?.state).toBe("failed");
+  h.store.close();
+});
+import {
+  AddressLookupTableAccount,
+  AddressLookupTableProgram,
+} from "@solana/web3.js";
+import {
+  bindRuntime,
+  manifestHash,
+  verifyLaunchSignature,
+} from "@foliocash/service-auth";
+import {
+  attest,
+  expectedSteps,
+  verifyTerms,
+  verifySteps,
+} from "../bootstrap/audit";
+import { lookupSlot } from "../bootstrap/registry";
+
+test("a signed launch binds the complete budget, frozen mapping and all original authority roles", async () => {
+  const payer = Keypair.generate(),
+    x = { ...input, bootstrapAuthority: payer.publicKey.toBase58() };
+  const { registry } = await identities(x);
+  const config = {
+      registry,
+      planner: x.planner,
+      genesisHash: DEVNET_GENESIS_HASH,
+    } as const,
+    b = budgetFor(x, registry, snapshot.costs);
+  const mapping = { id: "isolated" };
+  const manifest = attest(
+    {
+      registryHash: registry.registryHash,
+      registry: registry.address,
+      configHash: manifestHash(config),
+      benchmarkHash: manifestHash(mapping),
+      budgetHash: manifestHash(b),
+      allocation: allocations(x),
+    },
+    payer,
+  );
+  expect(bindRuntime(manifest, config, b, mapping).registryHash).toBe(
+    registry.registryHash,
+  );
+  verifyTerms(x, config, snapshot.costs, b);
+  for (const field of [
+    "grantTreasury",
+    "relayer",
+    "planner",
+    "bootstrapAuthority",
+    "upgradeAuthority",
+    "liquidityAuthority",
+    "mintAuthority",
+    "claimLimit",
+    "maxAttemptFeeLamports",
+    "relayerBudgetLamports",
+  ]) {
+    const changed = {
+      ...b,
+      [field]:
+        field === "claimLimit"
+          ? "49"
+          : field.endsWith("Lamports")
+            ? "15000"
+            : offline(),
+    };
+    expect(() => verifyTerms(x, config, snapshot.costs, changed)).toThrow();
+    expect(() => bindRuntime(manifest, config, changed, mapping)).toThrow();
+  }
+  expect(() => bindRuntime(manifest, config, b, { id: "replaced" })).toThrow();
+  expect(() =>
+    verifyLaunchSignature(
+      { ...manifest, allocation: {} },
+      x.bootstrapAuthority,
+    ),
+  ).toThrow();
+  expect(() => verifyLaunchSignature(manifest, offline())).toThrow();
+});
+test("all 21 bootstrap messages can be independently reconstructed, signed and bound to ordered finalized history", async () => {
+  const payer = Keypair.generate(),
+    issuer = Keypair.generate(),
+    creator = Keypair.generate();
+  const x = {
+    ...input,
+    bootstrapAuthority: payer.publicKey.toBase58(),
+    liquidityAuthority: creator.publicKey.toBase58(),
+    mintAuthority: issuer.publicKey.toBase58(),
+  };
+  const { registry } = await identities(x);
+  const [, key] = AddressLookupTableProgram.createLookupTable({
+    authority: payer.publicKey,
+    payer: payer.publicKey,
+    recentSlot: 512n,
+  });
+  const table = new AddressLookupTableAccount({
+    key,
+    state: {
+      deactivationSlot: U64_MAX,
+      lastExtendedSlot: 519,
+      lastExtendedSlotStartIndex: 16,
+      addresses: [registry.address, ...registryRoles(registry)].map(
+        (k) => new PublicKey(k),
+      ),
+    },
+  });
+  const config = {
+    genesisHash: DEVNET_GENESIS_HASH,
+    planner: x.planner,
+    registry: {
+      ...registry,
+      clientMetadata: { lookupTableAddress: key.toBase58() },
+    },
+  } as const;
+  const budget = budgetFor(x, registry, snapshot.costs);
+  const steps = await expectedSteps(
+    x,
+    config,
+    snapshot.costs,
+    budget,
+    "512",
+    table,
+  );
+  expect(steps.size).toBe(21);
+  const history = new Map<string, object>(),
+    rows = [];
+  for (const [name, step] of steps) {
+    const tx = buildTransaction({
+      ...step,
+      feePayer: x.bootstrapAuthority,
+      blockhash: offline(),
+      priorityFeeMicroLamports: 0n,
+      computeUnitLimit: 1400000,
+    });
+    tx.sign([
+      payer,
+      ...(name.startsWith("pool-")
+        ? [creator]
+        : /^(mint|supply|revoke)-/.test(name)
+          ? [issuer]
+          : []),
+    ]);
+    const raw = tx.serialize();
+    expect(raw.length).toBeLessThanOrEqual(1232);
+    if (name === "lookup-create") expect(lookupSlot(raw)).toBe("512");
+    else expect(() => lookupSlot(raw)).toThrow();
+    const signature = await verifySignedTransaction(raw),
+      slot: string = String(300 + rows.length);
+    rows.push({
+      name,
+      signature,
+      slot,
+      state: "finalized",
+      last_height: "999",
+      cost: "10000",
+    });
+    history.set(signature, {
+      slot,
+      transaction: [Buffer.from(raw).toString("base64"), "base64"],
+      meta: {
+        err: null,
+        preBalances: ["60000", "0"],
+        postBalances: ["50000", "0"],
+      },
+    });
+  }
+  const rpc = {
+    request: async (method: string, args?: readonly unknown[]) => {
+      expect(method).toBe("getTransaction");
+      expect(args?.[1]).toMatchObject({ commitment: "finalized" });
+      return history.get(String(args?.[0]));
+    },
+  };
+  expect(
+    await verifySteps(rpc, x.bootstrapAuthority, steps, rows, "210000"),
+  ).toBe(21);
+  await expect(
+    verifySteps(rpc, x.bootstrapAuthority, steps, rows, "209999"),
+  ).rejects.toThrow();
+  await expect(
+    verifySteps(rpc, x.bootstrapAuthority, steps, rows.slice(1), "210000"),
+  ).rejects.toThrow();
+  await expect(
+    expectedSteps(x, config, snapshot.costs, budget, "511", table),
+  ).rejects.toThrow("Lookup-table");
+  history.set(rows[0].signature, history.get(rows[1].signature)!);
+  await expect(
+    verifySteps(rpc, x.bootstrapAuthority, steps, rows, "210000"),
+  ).rejects.toThrow();
+});

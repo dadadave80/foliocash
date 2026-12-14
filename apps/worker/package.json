@@ -10,6 +10,7 @@
     "@solana/web3.js": "1.98.4",
     "@solana/spl-token": "0.4.15",
     "@privy-io/node": "0.43.0",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@foliocash/service-auth": "workspace:*"
   }
 }

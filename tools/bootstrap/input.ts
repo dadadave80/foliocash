@@ -1,0 +1,194 @@
+import { z } from "zod";
+import { PublicKey } from "@solana/web3.js";
+import {
+  AddressSchema,
+  HashSchema,
+  PositiveU64Schema,
+  U64Schema,
+  CLAIM_LIMIT,
+  STARTER_AMOUNTS,
+  DEVNET_GENESIS_HASH,
+  CPMM_AUTHORITY,
+  CPMM_PROGRAM,
+  TOKEN_PROGRAM,
+  ATA_PROGRAM,
+  RegistryPayloadSchema,
+  registryPayloadHash,
+  distinct,
+  registryRoles,
+  type RegistryView,
+  type Triple,
+  LaunchBudgetSchema,
+  SourceIndexSchema,
+} from "@foliocash/contracts";
+import { registryPda, verifyRegistry } from "@foliocash/sdk";
+import { deriveMint } from "./mints";
+import { poolBinding } from "./pools";
+import { feeConfig, RESERVES, type resources } from "./funding";
+
+const signer = AddressSchema.refine((k) => {
+  try {
+    return PublicKey.isOnCurve(k);
+  } catch {
+    return false;
+  }
+}, "Expected a signer address");
+export const InputSchema = z
+  .strictObject({
+    genesisHash: z.literal(DEVNET_GENESIS_HASH),
+    programAddress: AddressSchema,
+    programSha256: HashSchema,
+    upgradeAuthority: signer,
+    bootstrapAuthority: signer,
+    mintAuthority: signer,
+    liquidityAuthority: signer,
+    grantTreasury: signer,
+    relayer: signer,
+    planner: signer,
+    testReserveOwner: signer,
+    claimLimit: PositiveU64Schema,
+    testReservePerSource: PositiveU64Schema,
+    relayerBudgetLamports: PositiveU64Schema,
+    maxAttemptFeeLamports: PositiveU64Schema,
+    ammConfigIndex: z.int().min(0).max(65535),
+  })
+  .refine((x) => {
+    try {
+      return (
+        BigInt(x.claimLimit) <= CLAIM_LIMIT &&
+        BigInt(x.relayerBudgetLamports) >= BigInt(x.maxAttemptFeeLamports) &&
+        distinct([x.programAddress, ...authorities(x)])
+      );
+    } catch {
+      return false;
+    }
+  }, "Invalid or overlapping launch roles");
+export type LaunchInput = z.infer<typeof InputSchema>;
+function authorities(x: {
+  upgradeAuthority: string;
+  bootstrapAuthority: string;
+  mintAuthority: string;
+  liquidityAuthority: string;
+  grantTreasury: string;
+  relayer: string;
+  planner: string;
+  testReserveOwner: string;
+}) {
+  return [
+    x.upgradeAuthority,
+    x.bootstrapAuthority,
+    x.mintAuthority,
+    x.liquidityAuthority,
+    x.grantTreasury,
+    x.relayer,
+    x.planner,
+    x.testReserveOwner,
+  ];
+}
+export function allocations(
+  x: Pick<LaunchInput, "claimLimit" | "testReservePerSource">,
+) {
+  const n = BigInt(PositiveU64Schema.parse(x.claimLimit));
+  if (n > CLAIM_LIMIT) throw Error("Claim limit above 50");
+  const test = BigInt(PositiveU64Schema.parse(x.testReservePerSource));
+  const sources = RESERVES.map((reserve, i) => {
+    const grants = BigInt(STARTER_AMOUNTS[i]) * n;
+    return {
+      reserve,
+      grants: String(grants),
+      testReserve: String(test),
+      supply: U64Schema.parse(String(BigInt(reserve) + test + grants)),
+    };
+  });
+  return {
+    sources,
+    settlement: {
+      supply: String(RESERVES.reduce((s, r) => s + BigInt(r), 0n)),
+    },
+  };
+}
+export async function identities(input: LaunchInput) {
+  const x = InputSchema.parse(input),
+    mintAuthority = new PublicKey(x.mintAuthority);
+  const assets = await Promise.all(
+    [0, 1, 2, 3].map((i) => deriveMint(x.programAddress, mintAuthority, i)),
+  );
+  const config = new PublicKey(feeConfig(x.ammConfigIndex));
+  const markets = assets
+    .slice(0, 3)
+    .map((a) => poolBinding(a.mint, assets[3].mint, config));
+  const payload = RegistryPayloadSchema.parse({
+    version: 1,
+    network: "devnet",
+    tokenProgram: TOKEN_PROGRAM,
+    associatedTokenProgram: ATA_PROGRAM,
+    cpmmProgram: CPMM_PROGRAM,
+    cpmmAuthority: CPMM_AUTHORITY,
+    settlementMint: assets[3].mint.toBase58(),
+    settlementDecimals: 6,
+    sources: markets.map((m) => m.entry),
+  });
+  const registry: RegistryView = verifyRegistry({
+    ...payload,
+    programAddress: x.programAddress,
+    ...registryPda(x.programAddress),
+    registryHash: registryPayloadHash(payload),
+  });
+  if (
+    !distinct([
+      ...registryRoles(registry),
+      registry.address,
+      registry.programAddress,
+      ...authorities(x),
+    ])
+  )
+    throw Error("Launch authority alias");
+  return { assets, markets, registry, allocation: allocations(x) };
+}
+export function budgetFor(
+  input: LaunchInput,
+  registry: RegistryView,
+  costs: Awaited<ReturnType<typeof resources>>,
+) {
+  const {
+    planner,
+    relayer,
+    grantTreasury,
+    bootstrapAuthority,
+    mintAuthority,
+    liquidityAuthority,
+    upgradeAuthority,
+    claimLimit,
+    relayerBudgetLamports,
+    maxAttemptFeeLamports,
+  } = input;
+  const { lifecycleLamports, grantLamports, grantFeeAndRentLamports } = costs;
+  if (BigInt(maxAttemptFeeLamports) < BigInt(costs.baseFee) * 2n)
+    throw Error("Relayer limit below two-signature fee");
+  return LaunchBudgetSchema.parse({
+    version: 1,
+    genesisHash: DEVNET_GENESIS_HASH,
+    registryHash: registry.registryHash,
+    planner,
+    relayer,
+    grantTreasury,
+    bootstrapAuthority,
+    mintAuthority,
+    liquidityAuthority,
+    upgradeAuthority,
+    claimLimit,
+    sourceAmounts: STARTER_AMOUNTS,
+    lifecycleLamports,
+    grantLamports,
+    grantFeeAndRentLamports,
+    relayerBudgetLamports,
+    maxAttemptFeeLamports,
+    grantBudgetLamports: String(
+      (BigInt(grantLamports) + BigInt(grantFeeAndRentLamports)) *
+        BigInt(claimLimit),
+    ),
+    sourceBudgets: STARTER_AMOUNTS.map((a) =>
+      String(BigInt(a) * BigInt(claimLimit)),
+    ),
+  });
+}

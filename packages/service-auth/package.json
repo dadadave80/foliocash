@@ -1,0 +1,13 @@
+{
+  "name": "@foliocash/service-auth",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@foliocash/contracts": "workspace:*",
+    "@privy-io/node": "0.43.0",
+    "zod": "4.6.7",
+    "@scure/base": "2.5.1"
+  }
+}

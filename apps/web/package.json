@@ -17,6 +17,10 @@
     "@solana/kit": "8.6.0",
     "@solana-program/memo": "0.16.0",
     "@solana-program/system": "0.16.0",
-    "@solana-program/token": "0.18.0"
+    "@solana-program/token": "0.18.0",
+    "@foliocash/service-auth": "workspace:*",
+    "@fontsource-variable/onest": "5.3.2",
+    "lucide-react": "0.554.0",
+    "@scure/base": "2.5.1"
   }
 }

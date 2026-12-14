@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "registryHash": "<reviewed registry SHA-256>",
+  "programAddress": "<verified FolioCash program>",
+  "owner": "<test reserve owner>",
+  "planner": "<dedicated CLI planner>",
+  "relayer": "<dedicated CLI payer>",
+  "budgetLamports": "80000",
+  "maxFeeLamports": "10000",
+  "mandates": {
+    "patient": {
+      "address": "<Patient mandate address>",
+      "creation": "<Patient confirmed CLI setup signature>"
+    },
+    "completeOnly": {
+      "address": "<Complete-only mandate address>",
+      "creation": "<Complete-only confirmed CLI setup signature>"
+    },
+    "prefix": {
+      "address": "<early stop Patient mandate address>",
+      "creation": "<early stop Patient confirmed CLI setup signature>"
+    }
+  },
+  "legs": {
+    "patientOne": [
+      {
+        "sourceIndex": 0,
+        "amountIn": "100000000",
+        "minOut": "90000000"
+      }
+    ],
+    "completeShortfall": [
+      {
+        "sourceIndex": 1,
+        "amountIn": "10000000",
+        "minOut": "9000000"
+      },
+      {
+        "sourceIndex": 2,
+        "amountIn": "20000000",
+        "minOut": "18000000"
+      }
+    ],
+    "laterFailure": [
+      {
+        "sourceIndex": 1,
+        "amountIn": "10000000",
+        "minOut": "9000000"
+      },
+      {
+        "sourceIndex": 2,
+        "amountIn": "20000000",
+        "minOut": "18446744073709551615"
+      }
+    ],
+    "modeRejected": [
+      {
+        "sourceIndex": 0,
+        "amountIn": "50000000",
+        "minOut": "45000000"
+      }
+    ],
+    "completeThree": [
+      {
+        "sourceIndex": 0,
+        "amountIn": "300000000",
+        "minOut": "270000000"
+      },
+      {
+        "sourceIndex": 1,
+        "amountIn": "300000000",
+        "minOut": "270000000"
+      },
+      {
+        "sourceIndex": 2,
+        "amountIn": "160000000",
+        "minOut": "144000000"
+      }
+    ],
+    "patientTwo": [
+      {
+        "sourceIndex": 1,
+        "amountIn": "10000001",
+        "minOut": "9000001"
+      },
+      {
+        "sourceIndex": 2,
+        "amountIn": "10000001",
+        "minOut": "9000001"
+      }
+    ],
+    "completePrefix": [
+      {
+        "sourceIndex": 0,
+        "amountIn": "21500000",
+        "minOut": "19350000"
+      },
+      {
+        "sourceIndex": 1,
+        "amountIn": "5000000",
+        "minOut": "4500000"
+      }
+    ]
+  }
+}

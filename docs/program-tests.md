@@ -1,0 +1,96 @@
+# Program custody and execution evidence
+
+The [local transcript](../artifacts/program-local.json) contains 25 confirmed loopback transaction results, 22 passing Mollusk tests and a separate replay of the eight gate probes against a second isolated validator. Its signatures, pools, balances, keys and genesis are for local tests only. No FolioCash program, mint, pool, ALT or mandate was deployed to devnet by these tests.
+
+## Reproduce
+
+Install the [pinned toolchain](toolchain-lock.md), including Agave CLI and test validator 4.5.0. Run from the repository root. The fetch script makes read-only finalized requests to public devnet. It checks the genesis hash, executable identity and loader, then pins the binary hash before installation. For offline use, set `FOLIOCASH_CPMM_ELF` to an already verified copy of the same binary. The test runner rejects any other digest.
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+cargo fetch --locked
+bash tools/fetch-cpmm.sh
+bun test ./tools/program-tests
+bun run test:program -- lifecycle accounts recovery
+bun run test:program -- execution rollback capacity
+cargo clippy --locked --offline -p foliocash --all-targets --no-deps -- -D warnings
+mkdir -p .tools/program-data
+bun run test:program > .tools/program-data/tests.log 2>&1 &&
+bun --no-env-file tools/program-tests/validator.ts > .tools/program-data/validator.json &&
+bun --no-env-file tools/program-tests/validator.ts --gate-selftest > .tools/program-data/gate.json &&
+bun --no-env-file tools/program-tests/evidence.ts > .tools/program-data/evidence.json
+```
+
+The last four commands must all succeed before refreshing the tracked transcript. The validator starts on loopback with a temporary ledger, synthetic genesis and fresh owner, planner and relayer. A deterministic test-only bootstrap key matches the fixture build. No cluster or signing configuration is accepted. Optional `--sdk-fixtures` returns the successful receipt inputs, including public account bytes and signed test transactions, for local SDK regression work. Check the local SDK and planner tests separately.
+
+## Build boundary
+
+`bash tools/build-sbf.sh --test-only` uses platform-tools v1.58, cargo-build-sbf 4.6.0, a separate Cargo target and the public fixture identity. The measured 67,024-byte SBF artifact has SHA-256 `5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb`. The ordinary `bun run build:sbf` requires a dedicated **public** `FOLIOCASH_BOOTSTRAP_AUTHORITY` set in the shell. Both missing and fixture identity were tested and rejected. It writes `target/deploy/foliocash.so` plus a digest, bootstrap public key and fixture flag in `target/deploy/build.json`. This sidecar is a consistency check. The operator must still review the authority, binary and deployment. Building cannot authorize deployment.
+
+The adapter binds [Raydium's exact-input account order](https://github.com/raydium-io/raydium-cp-swap/blob/3d69122790e97cd6aff24e8ba95940793773f58c/programs/cp-swap/src/instructions/swap_base_input.rs) and [packed PoolState layout](https://github.com/raydium-io/raydium-cp-swap/blob/3d69122790e97cd6aff24e8ba95940793773f58c/programs/cp-swap/src/states/pool.rs) to the fixed devnet program. The executable used by both harnesses was downloaded from devnet, SHA-256 `30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1`. The script stops if this binary changes. Review the new deployment, account layouts, fees, invocation permissions and quote correspondence before updating the pin. A hash check does not establish source equivalence.
+
+## Observations
+
+| Check | Observed local result |
+| --- | --- |
+| Creation and funding | Single 931-byte signed transaction including compute budget, distinct recipient, three funded source ATAs and payout ATA creation |
+| One, two and three declared legs | 512, 573 and 634 bytes using a separately created lookup table and distinct planner and relayer signatures |
+| Patient credit | 100000000 minor units debited, 99748010 credited directly to a beneficiary unrelated to the PDA |
+| Complete-only | Planner-authorized Partial rejected with 6113 before Raydium. A single three-leg Complete credited 299220139, 298860655 and 154508488 |
+| Early stop | After two Patient legs a two-leg Complete needed only its first leg. The second source and pool were untouched |
+| Stale sequence | Fresh signed transaction with old sequence rejected with 6110 |
+| Atomic shortfall | Two successful Raydium calls followed by FolioCash 6128. All trading state matched its prior digest |
+| Late DEX failure | One successful swap followed by a Raydium 6005 slippage failure, identified by the failing program. All trading state matched its prior digest |
+| Owner exit | Cancellation and nine independent recoveries across three mandates. Each source was returned and closed while mandate accounting remained unchanged |
+
+On each execution, coherent reads cover the mandate, payout, shared configuration, all three source ATAs, pools, observations and six reserves. The SHA-256 digest includes every address, owner, lamport amount, executable flag and complete account data. The fee payer is excluded because a failed transaction may still charge a fee. A positive receipt requires signed byte identity, a confirmed transaction, SDK checks on logs and inner instructions, and matching state and token differences. The synthetic fee cases cover disabled, input-side and output-side creator fees. The observed order and amounts are available in `rows[].observedLegs`. Compute varies with PDA bumps and account state.
+
+Mollusk separately exercises forged owners and aliases, donation and recipient-spending attribution, protected assets, expiry, overflow, one-unit bounds, pre-funded PDAs, authority and mode checks, and transfer and close failures. An intentionally inconsistent supply fixture verifies the program rejects a bad balance effect even when the token executable reports success. Two compute-limited tests interrupt real token instructions and check the failure site. Failed Mollusk instructions return the harness's prestate. The independent validator comparisons establish local transaction rollback.
+
+The Solana program autofixer requested no additional calls for the 13 program modules and seven test files. Synthetic wrong-owner and Token-2022 substitutions were explicitly classified as negative-test setup. Advisory fixture arithmetic and unwraps occur in the host harness. This check does not replace independent review, live evidence or the separate core proof.
+
+## Guarded devnet probes
+
+The second loopback run uses the gate journal, signed simulations, transaction checks and role bindings for three separately funded mandates. It substitutes a local RPC adapter and ephemeral keypairs, never reads production keys and requires a non-devnet genesis. It reopened SQLite before every probe, reconciled a deliberately dropped acknowledgement after a history interruption and rejected an altered signed input. A second audit verified all eight outcomes without signer access. Owner-as-recipient setup used 899 bytes and one signature. The two-signature execution messages used 817 bytes for one source and 1,033 for two without a table. Three used 634 bytes with a table. The local 80,000-lamport reservation covered eight test fees. These values are observations of this configuration.
+
+The [live runner](../tools/devnet-execution-gates.ts) requires a reviewed deployment and the matching production binary and sidecar. It verifies the genesis, both executable hashes, upgrade authorities, manifest, mints, pools, LP custody and frozen lookup table. A read-only public devnet check at finalized slot `533117521` matched the Raydium binary above, deployed at slot `515685818`. Its program data address was `3KvTa2fYhMxMZNfHho5oX34yLQLwRauoU2JScBkugvXF` and upgrade authority was `DRayw6sn9fCvbhx5ZLtAVGAgAk6qAAX7UT7urzkXTeM5`. This check covers the external executable alone. Set these entries from [the environment template](../.env.example) privately.
+
+| Setting | Purpose |
+| --- | --- |
+| `SOLANA_RPC_URL` | HTTPS devnet endpoint with confirmed history and token balance metadata |
+| `FOLIOCASH_BOOTSTRAP_INPUT_PATH`, `FOLIOCASH_REGISTRY_PATH` | Reviewed operator input and actual deployment manifest |
+| `FOLIOCASH_GATE_INPUT_PATH` | Public identities, three setup signatures, ordered leg amounts, minimums and cumulative and per-attempt devnet fee limits |
+| `FOLIOCASH_GATE_DB` | Dedicated private SQLite path, separate from the CLI, worker and bootstrap journals |
+| `CLI_PLANNER_KEYPAIR_PATH`, `CLI_RELAYER_KEYPAIR_PATH` | Separate dedicated devnet signers for an approved apply run. An ordinary audit reads neither key |
+
+Use the [sanitized input example](../tools/program-tests/devnet-gates.example.json) for field names. The angle-bracket placeholders intentionally fail validation. The amounts illustrate the local harness. Obtain a fresh read of the actual pools, choose authorized quantities and conservative minimum receipts, and review the exact fees and immutable terms before funding. The test reserve owner must be the recipient, and the dedicated gate planner and payer must be different from the launch authorities and worker roles. The runner needs no owner key.
+
+After eligibility and authorization, use the [independent CLI](../examples/cli/README.md) to prepare and fund three mandates, each with its own nonce and all three source caps positive. Only this creation step needs `OWNER_KEYPAIR_PATH`. Copy each actual address and confirmed setup signature into the input. Use the same test reserve owner and gate planner for all three. The runner verifies the exact signed CLI message, every owner debit and vault credit and an unchanged payout at setup.
+
+| Input | Intended coverage |
+| --- | --- |
+| `patient` | One Partial below target, a fresh old-sequence probe, a two-leg Complete below target and a later DEX failure with the second minimum set to u64 maximum |
+| `completeOnly` | A correctly signed Partial rejection before swaps, followed by one atomic three-leg Complete |
+| `prefix` | Two real Partial legs below target and a two-leg Complete whose first leg alone reaches the remaining goal within surplus |
+
+The three mandates keep completion on one from disabling another case. Allow enough caps and time for the full sequence. A different receipt, changed pool or missing history can block the evidence even if the program behaved correctly. In particular a market improvement between simulation and execution can make an expected shortfall succeed or trigger early completion. Approve only trades that would be acceptable if they committed.
+
+An audit reads confirmed history and may reconcile a previously signed entry in the private journal. It cannot broadcast. It exits nonzero for missing inputs, unresolved results or mismatches.
+
+```sh
+bun run test:devnet -- --case batch-gates
+```
+
+The following command is reserved for an explicitly approved devnet run. It can move approved test inventory and charge devnet fees for deliberate failures. `BUDGET` is a cumulative lamport limit including earlier attempts in this journal. It cannot exceed the approved file limit.
+
+```sh
+bun run test:devnet -- --case batch-gates --apply --submit-negative-probes --budget-lamports "$BUDGET"
+```
+
+Preserve the private journal and its WAL. Each attempt stores the signed bytes, signature, intent, source snapshot, recent blockhash, validity and fee reservation before broadcast. The runner requires unsigned and signed simulations and checks the final failure domain, actual token balances, fee-only lamport differences on rollback, account hashes and SDK receipt attribution. An acknowledgement alone cannot pass a case.
+
+After an interruption, run the audit first. A separate approved invocation with the same apply flags plus `--rebroadcast` can resend only an existing, valid, unchanged signed attempt with no visible status. It cannot sign the next case. An expired or ambiguous identity stays blocked for operator reconciliation. Never discard a journal to replay a transaction. Changes to future unsigned leg inputs require fresh review against current reserves. Previously signed parameters, authority bindings and budgets are immutable for a journal. Use the CLI to cancel the active Patient mandate and recover each remaining balance after the probes, even if a case failed.
+
+## Open gates
+
+Real devnet addresses, deployed code and authority review, actual pool funding and liquidity, a verified live ALT, funded dedicated signers, real transaction history and wallet UX remain live gates. Signed local sizes establish the feasibility of these exact test messages. The wallet and deployment-specific composition still require measurement.

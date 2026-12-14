@@ -1,0 +1,18 @@
+{
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programAddress": null,
+  "programSha256": null,
+  "upgradeAuthority": null,
+  "bootstrapAuthority": null,
+  "mintAuthority": null,
+  "liquidityAuthority": null,
+  "grantTreasury": null,
+  "relayer": null,
+  "planner": null,
+  "testReserveOwner": null,
+  "claimLimit": "50",
+  "testReservePerSource": "5000000000",
+  "relayerBudgetLamports": null,
+  "maxAttemptFeeLamports": null,
+  "ammConfigIndex": 0
+}

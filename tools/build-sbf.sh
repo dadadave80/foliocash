@@ -31,14 +31,17 @@ fi
 export PATH="$tools/rust/bin:$tools/llvm/bin:$PATH"
 export RUSTC="$tools/rust/bin/rustc"
 mkdir -p "$out"
+# cargo-build-sbf also generates an unrelated program keypair. Stage privately
+# and publish only the binary and public metadata. Leave operator keys alone.
+stage=$(mktemp -d "$out/.build.XXXXXXXX")
+trap 'rm -f "$stage/foliocash-keypair.json" "$stage/foliocash.so" "$stage/build.json"; rmdir "$stage"' EXIT
 cargo-build-sbf --manifest-path programs/foliocash/Cargo.toml --offline --no-rustup-override \
-  --skip-tools-install --arch v3 --sbf-out-dir "$out" -- --locked
-test -s "$out/foliocash.so"
-digest=$(shasum -a 256 "$out/foliocash.so" | cut -d " " -f1)
+  --skip-tools-install --arch v3 --sbf-out-dir "$stage" -- --locked
+test -s "$stage/foliocash.so"
+digest=$(shasum -a 256 "$stage/foliocash.so" | cut -d " " -f1)
 test "${#digest}" -eq 64
-sidecar=$(mktemp "$out/build.XXXXXXXX")
-trap 'rm -f "$sidecar"' EXIT
 printf '{"sha256":"%s","bootstrapAuthority":"%s","fixture":%s}\n' \
-  "$digest" "$FOLIOCASH_BOOTSTRAP_AUTHORITY" "$fixture_build" > "$sidecar"
-mv "$sidecar" "$out/build.json"
+  "$digest" "$FOLIOCASH_BOOTSTRAP_AUTHORITY" "$fixture_build" > "$stage/build.json"
+mv "$stage/foliocash.so" "$out/foliocash.so"
+mv "$stage/build.json" "$out/build.json"
 printf '%s  %s\n' "$digest" "$out/foliocash.so"

@@ -1,0 +1,38 @@
+{
+  "scope": "Public devnet, read-only. No launch account or quota verification.",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "checkedAt": "2026-12-14T21:04:01.025Z",
+  "transport": {
+    "at": "2026-12-14T21:04:02.466Z",
+    "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+    "slot": "533110751",
+    "wsSlot": "533110757",
+    "transactionRead": true
+  },
+  "feeConfig": {
+    "address": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+    "feeAccount": "3oE58BKVt8KuYkGxx8zBojugnymWmBiyafWgMrnb6eYy",
+    "contextSlot": "533110757",
+    "index": 0,
+    "createPoolFee": "150000000",
+    "tradeFeeRate": "2500",
+    "protocolFeeRate": "120000",
+    "fundFeeRate": "40000",
+    "creatorFeeRate": "2500",
+    "creatorFeeShareRate": "0"
+  },
+  "costs": {
+    "contextSlot": "533110758",
+    "baseFee": "5000",
+    "mint": "540750",
+    "ata": "754475",
+    "mandate": "1328700",
+    "registry": "2443675",
+    "pool": "1969875",
+    "observation": "10822725",
+    "alt": "2616200",
+    "lifecycleLamports": "6635025",
+    "grantLamports": "9952538",
+    "grantFeeAndRentLamports": "3022900"
+  }
+}

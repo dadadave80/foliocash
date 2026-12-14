@@ -1,0 +1,89 @@
+{
+  "checkedAt": "2026-12-14T21:05:21.759Z",
+  "scope": "Read-only readiness. Account reviews and release gates remain separate.",
+  "gates": [
+    {
+      "gate": "rpc",
+      "status": "blocked",
+      "missing": [
+        "SOLANA_RPC_URL",
+        "SOLANA_WS_URL"
+      ],
+      "action": "Use devnet HTTPS and WSS with history access."
+    },
+    {
+      "gate": "rent_and_fees",
+      "status": "blocked",
+      "missing": [
+        "SOLANA_RPC_URL"
+      ],
+      "action": "Verify devnet account, fee quote and rent methods."
+    },
+    {
+      "gate": "analyst",
+      "status": "blocked",
+      "missing": [
+        "COINGECKO_PRO_API_KEY"
+      ],
+      "action": "Check Analyst API access and timestamps for JUP, JTO and BONK."
+    },
+    {
+      "gate": "analyst_quota",
+      "status": "blocked",
+      "missing": [
+        "COINGECKO_PRO_API_KEY"
+      ],
+      "action": "Check the Analyst plan and remaining credits."
+    },
+    {
+      "gate": "privy",
+      "status": "blocked",
+      "missing": [
+        "NEXT_PUBLIC_PRIVY_APP_ID",
+        "PRIVY_APP_SECRET",
+        "NEXT_PUBLIC_APP_URL",
+        "NEXT_PUBLIC_SOLANA_CLUSTER"
+      ],
+      "action": "Check app identifier, exact allowed origin, Solana wallets, Google and email."
+    },
+    {
+      "gate": "deployment_and_funds",
+      "status": "blocked",
+      "missing": [
+        "SOLANA_RPC_URL",
+        "FOLIOCASH_REGISTRY_PATH",
+        "FOLIOCASH_BENCHMARKS_PATH",
+        "FOLIOCASH_LAUNCH_BUDGET_PATH"
+      ],
+      "action": "Confirm immutable registry, active lookup table, fixed benchmarks and finite treasuries."
+    },
+    {
+      "gate": "worker_settings",
+      "status": "blocked",
+      "missing": [
+        "WORKER_SHARED_SECRET",
+        "WORKER_INTERNAL_URL",
+        "DATABASE_PATH",
+        "PLANNER_KEYPAIR_PATH",
+        "GRANT_TREASURY_KEYPAIR_PATH",
+        "RELAYER_KEYPAIR_PATH"
+      ],
+      "action": "Set private service configuration and three dedicated, distinct signer files."
+    },
+    {
+      "gate": "rpc_and_privy_allowances",
+      "status": "not_checked",
+      "action": "Verify quotas for the actual free accounts and test login on both wallet paths."
+    },
+    {
+      "gate": "hosting",
+      "status": "not_checked",
+      "action": "Verify permanent free eligibility, private volume, restore, and measured monthly costs before deployment."
+    },
+    {
+      "gate": "deployment_cost",
+      "status": "not_checked",
+      "action": "Verify the exact deployment artifact, upgrade authority and actual funding against the bootstrap report."
+    }
+  ]
+}
