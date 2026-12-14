@@ -7,7 +7,7 @@
   "measurement": null,
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-14T23:27:19.804Z",
+    "observedAt": "2026-12-14T23:40:10.206Z",
     "command": "bun run test:containers",
     "exitCode": 0,
     "platform": "linux/arm64",
@@ -19,11 +19,11 @@
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:1fc7d5b5dced8c78950b13d34501ceb24b5be666550aa1df0fa05fc559fda9fb",
-      "imageBytes": "1584289625",
-      "peakRamBytes": "104316928",
-      "cpuTimeMicros": "419862",
-      "internalTxBytes": "9648",
+      "localImageId": "sha256:b70e479a586239d70bb0865faee66ec23d9c4e9e9b0baf808733fa8a6658a463",
+      "imageBytes": "1584307650",
+      "peakRamBytes": "104296448",
+      "cpuTimeMicros": "425548",
+      "internalTxBytes": "9715",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -31,10 +31,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:4f3cc4300e3ef54c457ee3081befd8beb8c2596863f5e3677dde834c35f9a0a3",
-      "imageBytes": "727941900",
-      "peakRamBytes": "72892416",
-      "cpuTimeMicros": "415627",
+      "localImageId": "sha256:9551906cf48777ea8b5df1e31e756149e86df8e1c7d0160d13f8af8eae4a0bdb",
+      "imageBytes": "727942665",
+      "peakRamBytes": "71798784",
+      "cpuTimeMicros": "410216",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -51,16 +51,17 @@
     "limitations": "Peak RAM and cumulative CPU time span startup and health probes. Internal network bytes do not measure provider egress. The SQLite marker verifies volume persistence only."
   },
   "verification": {
-    "observedAt": "2026-12-14T23:06:20.425Z",
+    "observedAt": "2026-12-14T23:34:50.281Z",
     "isolatedTests": "bun test ./tools/tests/operations-*.test.ts",
-    "passed": 16,
-    "assertions": 202,
+    "passed": 17,
+    "assertions": 206,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
       "Durable restore hold, blocked new grants and rotation, local daily and pre-deployment exports",
       "Exact cost boundary and rejection of trials and incomplete or stale measurements",
-      "Private key materialization, staged files, empty public TCP inventory, latest and serving deployment identities, replicas, and observation freshness"
+      "Private key materialization, staged files, empty public TCP inventory, latest and serving deployment identities, replicas, and observation freshness",
+      "Rejection of Privy app IDs with the wrong length before upload"
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",

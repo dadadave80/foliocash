@@ -23,7 +23,7 @@ bun run build
 bun run start -- --hostname 127.0.0.1 --port 3000
 ```
 
-Open [the local app](http://localhost:3000). Enter a cash target, choose a mode and check the expiry and surplus. Change the appearance or follow the evidence link. Use `bun run dev -- --hostname 127.0.0.1` during development. A missing deployment leaves authorization paused.
+Open [the local app](http://localhost:3000). Enter a cash target, choose a mode and check the expiry and surplus. Change the appearance or follow the evidence link. Use `bun run dev -- --hostname 127.0.0.1` during development. A missing deployment leaves authorization paused. If sign-in stalls, you can still save the draft and reload. On reconnect, the cash terms edited in that tab replace an older request. Sale limits remain tied to the wallet and market. A new draft starts with your own wallet as recipient.
 
 ## How a mandate works
 
@@ -71,10 +71,11 @@ done
 bun run build
 bunx --no-install playwright install chromium
 FOLIOCASH_TEST_PRODUCTION=1 bun run test:browser
+bun run test:wallet-offline
 bun run evidence:check -- --local
 ```
 
-The local checker validates [indexed evidence](artifacts/evidence-index.json), source history, proof inputs and signed size measurements. The full `bun run evidence:check` exits nonzero while any release requirement is missing. See [how to reproduce validator tests safely](docs/program-tests.md#reproduce), [regenerate Lean proofs](docs/verification.md#reproduction) and [check the production containers](docs/deployment.md#verify-locally).
+The wallet outage test builds a temporary copy of the app with the Privy SDK, a synthetic public app ID and unique markers for private settings. It checks for markers in browser outputs and tests drafting and recovery instructions with external browser requests blocked. The local evidence checker validates [indexed evidence](artifacts/evidence-index.json), source history, proof inputs and signed size measurements. The full `bun run evidence:check` exits nonzero while any release requirement is missing. See [how to reproduce validator tests safely](docs/program-tests.md#reproduce), [regenerate Lean proofs](docs/verification.md#reproduction) and [check the production containers](docs/deployment.md#verify-locally).
 
 **Lean-checked properties of the translated Rust accounting core.** Charon and Aeneas translated the Rust crate called by the program. The [proof report](artifacts/proof-status.json) lists 64 checked statements including lemmas and examples. Its scope excludes account authentication, external programs, Solana runtime behavior and the deployed binary. The upgrade authority and signed deployment remain trust assumptions.
 
