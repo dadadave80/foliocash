@@ -55,6 +55,7 @@ jobs:
       - run: bun run test:browser
         env:
           FOLIOCASH_TEST_PRODUCTION: "1"
+      - run: bun run test:wallet-offline
       - run: bun run evidence:check -- --local
 
   program:

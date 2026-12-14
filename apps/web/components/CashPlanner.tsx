@@ -15,7 +15,7 @@ import {
   type Limits,
   type Draft,
 } from "../lib/draft";
-import { prepareReview, readReview } from "../lib/review";
+import { clearReview, prepareReview, readReview } from "../lib/review";
 import { recipientWallet } from "../lib/owner/recipient";
 import { useResource } from "../lib/useResource";
 import { useWallet } from "./PrivyProvider";
@@ -29,7 +29,7 @@ const currentDraft = (address?: string) =>
   "foliocash.current." + (address || "visitor");
 
 function Workspace() {
-  const { ready, account } = useWallet();
+  const { ready, account, delayed } = useWallet();
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(defaults);
   const [limits, setLimits] = useState<Limits | null>(null);
@@ -73,19 +73,34 @@ function Workspace() {
   const currentLimits = p ? (limits ?? initialLimits(p)) : null;
   useEffect(() => {
     try {
+      // A draft edited while disconnected is newer than this wallet's
+      // earlier tab draft. Import cash terms only, once, on reconnect.
+      const visitor = sessionStorage.getItem(currentDraft());
       const value =
-        sessionStorage.getItem(currentDraft(account?.address)) ||
-        (account ? sessionStorage.getItem(currentDraft()) : null) ||
+        visitor ||
+        (account
+          ? sessionStorage.getItem(currentDraft(account.address))
+          : null) ||
         localStorage.getItem("foliocash.draft");
       if (value) {
         const parsed = DraftSchema.safeParse(JSON.parse(value));
         if (parsed.success) {
           setDraft(parsed.data);
-          if (account)
+          if (account) {
             sessionStorage.setItem(
               currentDraft(account.address),
               JSON.stringify(parsed.data),
             );
+            if (visitor) {
+              recipientInitialized.current = true;
+              try {
+                readReview(account.address);
+                clearReview();
+              } catch {
+                /* Never clear a different owner's pending review. */
+              }
+            }
+          }
         }
       }
       if (account) sessionStorage.removeItem(currentDraft());
@@ -149,7 +164,11 @@ function Workspace() {
     invalidate();
     try {
       readCash(draft);
-      if (!account || !p || !currentLimits || working) return;
+      if (!account) {
+        change(draft);
+        return;
+      }
+      if (!p || !currentLimits || working) return;
       recipientWallet(account.address, p.config, recipient);
       setWorking(true);
       // Freeze exactly the visible caps and floors. A balance refresh can invalidate
@@ -196,7 +215,7 @@ function Workspace() {
         <HowItWorks />
       </PageHeading>
       <div className="planner-layout">
-        {!ready || pQuery.loading ? (
+        {(!ready && !delayed) || pQuery.loading ? (
           <section className="panel inset">
             <Loading label="Checking wallet holdings" />
           </section>
@@ -236,7 +255,7 @@ function Workspace() {
             setRecipient(address);
           }}
           busy={working}
-          enabled={ready && (!account || !!p?.health.ready)}
+          enabled={!account || (ready && !!p?.health.ready)}
           onSubmit={compare}
           error={issue}
         />
@@ -252,8 +271,6 @@ function Workspace() {
   );
 }
 export function CashPlanner() {
-  const { account, ready } = useWallet();
-  return (
-    <Workspace key={!ready ? "loading" : (account?.address ?? "visitor")} />
-  );
+  const { account } = useWallet();
+  return <Workspace key={account?.address ?? "visitor"} />;
 }

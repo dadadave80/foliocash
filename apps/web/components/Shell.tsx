@@ -188,6 +188,7 @@ export function WalletButton({
   const {
     configured,
     ready,
+    delayed,
     authenticated,
     account,
     login,
@@ -203,8 +204,12 @@ export function WalletButton({
       <button
         type="button"
         className={"btn " + kind + (account ? " connected" : "")}
-        disabled={!ready}
+        disabled={!ready && !delayed}
         onClick={() => {
+          if (delayed) {
+            window.location.reload();
+            return;
+          }
           setError(false);
           if (configured && !authenticated) login();
           else setShow(true);
@@ -212,7 +217,9 @@ export function WalletButton({
       >
         <Wallet />
         {!ready
-          ? "Loading…"
+          ? delayed
+            ? "Reload"
+            : "Loading…"
           : account
             ? shorten(account.address, 4)
             : authenticated

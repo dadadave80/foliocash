@@ -37,6 +37,7 @@
     "test:cli": "bun test ./apps/cli/tests",
     "measure:capacity": "bun tools/measure-capacity.ts",
     "test:browser": "playwright test -c apps/web/playwright.config.ts",
+    "test:wallet-offline": "bun --no-env-file tools/operations/test-wallet-offline.ts",
     "test:auth": "bun test ./packages/service-auth/tests",
     "test:gates": "bun test ./tools/program-tests",
     "test:validator": "bun --no-env-file tools/program-tests/validator.ts && bun --no-env-file tools/program-tests/validator.ts --gate-selftest",

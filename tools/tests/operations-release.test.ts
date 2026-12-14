@@ -18,7 +18,7 @@ import {
   payload,
   stagePayload,
   verifyTarget,
-  type Target,
+  Target,
 } from "../operations/release";
 
 const target: Target = {
@@ -28,9 +28,18 @@ const target: Target = {
   RAILWAY_WORKER_SERVICE_ID: randomUUID(),
   RAILWAY_VOLUME_ID: randomUUID(),
   NEXT_PUBLIC_APP_URL: "https://folio-test.up.railway.app",
-  NEXT_PUBLIC_PRIVY_APP_ID: "test-app",
+  NEXT_PUBLIC_PRIVY_APP_ID: "cofflinetest0000000000000",
   NEXT_PUBLIC_PRIVY_CLIENT_ID: "",
 };
+
+test("the release target rejects app IDs the pinned Privy provider cannot render", () => {
+  expect(Target.parse(target)).toEqual(target);
+  for (const id of ["test-app", "a".repeat(24), "b".repeat(26)]) {
+    expect(
+      Target.safeParse({ ...target, NEXT_PUBLIC_PRIVY_APP_ID: id }).success,
+    ).toBe(false);
+  }
+});
 
 function project() {
   const current = () => ({

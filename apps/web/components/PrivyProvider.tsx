@@ -6,6 +6,7 @@ import type { WalletSession } from "../lib/session";
 const empty: WalletSession = {
   configured: false,
   ready: true,
+  delayed: false,
   authenticated: false,
   account: null,
   choices: [],

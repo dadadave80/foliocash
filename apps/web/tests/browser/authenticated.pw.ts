@@ -140,6 +140,66 @@ test("changing only the planner invalidates a comparison before review", async (
   expect(await metric(page, "foliocash.review")).toBeNull();
   expect(await metric(page, "prompt")).toBeNull();
 });
+test("a newer offline draft replaces a stale wallet draft without carrying forward a prior payout or approval", async ({
+  page,
+}) => {
+  await openTestWallet(page, "quoted");
+  const cash = page.getByLabel("Additional cash target");
+  const ready = page.getByText("Existing cash · excluded");
+  await expect(ready).toBeVisible();
+  await cash.fill("749");
+  await cash.fill("750");
+  expect(
+    await page.evaluate(() =>
+      Object.keys(sessionStorage).some(
+        (key) =>
+          key.startsWith("foliocash.current.") &&
+          key !== "foliocash.current.visitor" &&
+          JSON.parse(sessionStorage.getItem(key)!).target === "750",
+      ),
+    ),
+  ).toBe(true);
+  await page.getByLabel("Max sale · Test A").fill("421");
+  await externalRecipient(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await expect(page.locator(".recipient-confirm code")).toHaveText(recipient);
+  await page
+    .getByRole("checkbox", { name: /confirm this exact recipient/ })
+    .check();
+  await page.evaluate(() => sessionStorage.setItem("scenario", "delayed"));
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Wallet connection delayed" }),
+  ).toBeVisible();
+  await expect(ready).toHaveCount(0);
+  await cash.fill("317.001");
+  await page.getByText("Complete only", { exact: true }).click();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("button", { name: "Draft saved" })).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem("scenario", "quoted"));
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "Reload" })
+    .click();
+  await expect(ready).toBeVisible();
+  await expect(cash).toHaveValue("317.001");
+  await expect(
+    page.getByRole("radio", { name: "Complete only" }),
+  ).toBeChecked();
+  await expect(page.getByLabel("Max surplus")).toHaveValue("3.17001");
+  await expect(page.getByLabel("Max sale · Test A")).toHaveValue("421");
+  await expect(page.getByLabel("Cash recipient", { exact: true })).toHaveValue(
+    "owner",
+  );
+  expect(await metric(page, "foliocash.current.visitor")).toBeNull();
+  expect(await metric(page, "foliocash.review")).toBeNull();
+  expect(await metric(page, "prompt")).toBeNull();
+  await page.reload();
+  await expect(ready).toBeVisible();
+  await expect(cash).toHaveValue("317.001");
+  await expect(page.getByLabel("Recipient wallet address")).toHaveCount(0);
+});
 test("a builder substituting the owner for another recipient cannot trigger a signing prompt", async ({
   page,
 }) => {

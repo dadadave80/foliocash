@@ -1,11 +1,17 @@
 import { defineConfig } from "@playwright/test";
 
-const baseURL = "http://127.0.0.1:3203";
-const production = process.env.FOLIOCASH_TEST_PRODUCTION === "1";
+const stage = process.env.FOLIOCASH_TEST_WALLET_STAGE;
+if (stage !== undefined && !/^wallet-[a-zA-Z0-9]{6}$/.test(stage))
+  throw Error("Invalid isolated web build directory");
+const port = stage ? 3247 : 3203;
+const baseURL = "http://127.0.0.1:" + port;
+const production = !!stage || process.env.FOLIOCASH_TEST_PRODUCTION === "1";
 export default defineConfig({
   testDir: "./tests/browser",
-  testMatch: /\.pw\.ts$/,
-  outputDir: "./test-results",
+  testMatch: stage ? /\.wallet\.ts$/ : /\.pw\.ts$/,
+  outputDir: stage
+    ? "../../.tools/" + stage + "/test-results"
+    : "./test-results",
   workers: 1,
   reporter: "list",
   timeout: 65_000,
@@ -17,11 +23,14 @@ export default defineConfig({
     reducedMotion: "reduce",
   },
   webServer: {
-    command: `bun --no-env-file --bun next ${production ? "start" : "dev"} --hostname 127.0.0.1 --port 3203`,
+    cwd: stage ? "../../.tools/" + stage : undefined,
+    command: `bun --no-env-file --bun next ${production ? "start" : "dev"} --hostname 127.0.0.1 --port ${port}`,
     url: baseURL,
     env: {
       NEXT_TELEMETRY_DISABLED: "1",
-      NEXT_PUBLIC_PRIVY_APP_ID: "",
+      NEXT_PUBLIC_PRIVY_APP_ID: stage
+        ? process.env.NEXT_PUBLIC_PRIVY_APP_ID!
+        : "",
       NEXT_PUBLIC_PRIVY_CLIENT_ID: "",
       NEXT_PUBLIC_SOLANA_CLUSTER: "devnet",
       FOLIOCASH_REGISTRY_PATH: "tests/browser/no-deployment.json",

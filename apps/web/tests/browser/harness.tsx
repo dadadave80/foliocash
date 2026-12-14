@@ -45,12 +45,14 @@ function Harness() {
       return signed.serialize();
     },
   };
+  const delayed = sessionStorage.getItem("scenario") === "delayed";
   const session: WalletSession = {
     configured: true,
-    authenticated: true,
-    ready: true,
-    account,
-    choices,
+    authenticated: !delayed,
+    ready: !delayed,
+    delayed,
+    account: delayed ? null : account,
+    choices: delayed ? [] : choices,
     select: (address) => {
       sessionStorage.setItem("wallet", address);
       set(address);

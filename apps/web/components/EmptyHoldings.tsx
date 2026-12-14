@@ -2,6 +2,7 @@ import { SOURCE_INDICES, type DevnetConfig } from "@foliocash/contracts";
 import { assets } from "../lib/format";
 import { Credit, SourceName } from "./Common";
 import { WalletButton, Address } from "./Shell";
+import { useWallet } from "./PrivyProvider";
 
 // A closed folio with the three source leaves, redrawn in the same line language as the mark.
 function Folio() {
@@ -62,14 +63,19 @@ function Folio() {
   );
 }
 export function EmptyHoldings({ config }: { config: DevnetConfig | null }) {
+  const { delayed } = useWallet();
   return (
     <section className="panel holdings signed-out">
       <h2>Wallet holdings</h2>
       <div className="empty-wallet">
         <Folio />
         <div className="invitation">
-          <h3>See your holdings</h3>
-          <p>Sign in to check balances and choose which assets to protect.</p>
+          <h3>{delayed ? "Wallet connection delayed" : "See your holdings"}</h3>
+          <p>
+            {delayed
+              ? "You can save a draft now. Reload to retry sign-in and see your holdings."
+              : "Sign in to check balances and choose which assets to protect."}
+          </p>
           <WalletButton label="Sign in" kind="secondary small" />
         </div>
       </div>

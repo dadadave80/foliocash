@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
   useLayoutEffect,
+  useEffect,
   useRef,
   type ReactNode,
 } from "react";
@@ -57,6 +58,15 @@ function Session({ children }: { children: ReactNode }) {
     address: string;
   } | null>(null);
   const isReady = ready && (!authenticated || walletsReady);
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    if (isReady) {
+      setDelayed(false);
+      return;
+    }
+    const timer = setTimeout(() => setDelayed(true), 5_000);
+    return () => clearTimeout(timer);
+  }, [isReady]);
   const linked =
     user?.linkedAccounts.flatMap((a) =>
       a.type === "wallet" && a.chainType === "solana" ? [a.address] : [],
@@ -113,6 +123,7 @@ function Session({ children }: { children: ReactNode }) {
       value={{
         configured: true,
         ready: isReady,
+        delayed: !isReady && delayed,
         authenticated,
         account,
         choices,

@@ -130,7 +130,8 @@ export const Target = z.object({
   NEXT_PUBLIC_APP_URL: z
     .string()
     .regex(/^https:\/\/[a-z0-9-]+\.up\.railway\.app$/),
-  NEXT_PUBLIC_PRIVY_APP_ID: z.string().regex(/^[a-zA-Z0-9_-]{4,128}$/),
+  // The pinned React provider also validates this during prerendering.
+  NEXT_PUBLIC_PRIVY_APP_ID: z.string().regex(/^[a-zA-Z0-9_-]{25}$/),
   NEXT_PUBLIC_PRIVY_CLIENT_ID: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{0,128}$/)

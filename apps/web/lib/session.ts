@@ -11,6 +11,7 @@ export type Account = {
 export interface WalletSession {
   configured: boolean;
   ready: boolean;
+  delayed: boolean;
   authenticated: boolean;
   account: Account | null;
   choices: WalletOption[];

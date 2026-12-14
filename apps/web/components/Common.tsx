@@ -154,17 +154,24 @@ export function Credit() {
   );
 }
 export function RequiredWallet() {
-  const { ready, account, authenticated } = useWallet();
-  if (!ready) return <Loading label="Checking your wallet" />;
+  const { ready, account, authenticated, delayed } = useWallet();
+  if (!ready && !delayed) return <Loading label="Checking your wallet" />;
   if (account) return null;
   return (
     <section className="panel inset stack">
       <h2>
-        {authenticated ? "Choose your wallet" : "Sign in to see your mandates"}
+        {delayed
+          ? "Wallet connection delayed"
+          : authenticated
+            ? "Choose your wallet"
+            : "Sign in to see your mandates"}
       </h2>
       <p>
-        Use the Solana wallet that funded the mandate. You can cancel and
-        recover directly on devnet if the planner is unavailable.
+        {delayed
+          ? "Reload to retry sign-in. "
+          : "Use the Solana wallet that funded the mandate. "}
+        You can cancel and recover directly on devnet if the planner is
+        unavailable.
       </p>
       <div className="row wrap">
         <WalletButton />
