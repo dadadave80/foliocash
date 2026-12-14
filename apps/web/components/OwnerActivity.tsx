@@ -11,7 +11,7 @@ import { assets, moment, shorten, units } from "../lib/format";
 import { useResource } from "../lib/useResource";
 import type { Account } from "../lib/session";
 import { Notice } from "./Common";
-import { TxLink } from "./Shell";
+import { Address, TxLink } from "./Shell";
 
 export function useJournal(account: Account, address?: string) {
   return useResource(
@@ -125,6 +125,16 @@ export function OwnerActivity({
               </span>
               <TxLink signature={e.signature} />
             </div>
+            {e.confirmedRecipient && (
+              <div className="help">
+                Cash recipient{" "}
+                <Address
+                  full
+                  value={e.confirmedRecipient}
+                  label="cash recipient"
+                />
+              </div>
+            )}
             {e.returned !== null && action.kind === "recover" && (
               <p>
                 Returned {units(e.returned)} {assets[action.index].short} to

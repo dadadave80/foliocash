@@ -1,7 +1,16 @@
 import { test, expect } from "bun:test";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { verifyAccessToken } from "@privy-io/node";
-import { WALLET_HEADER, SERVICE_HEADER } from "@foliocash/contracts";
+import {
+  WALLET_HEADER,
+  SERVICE_HEADER,
+  type BuildResponse,
+  type CreateMandateParams,
+} from "@foliocash/contracts";
+import { handleWebRequest } from "../../../apps/web/lib/server/handler";
+import { config, params as own } from "../../../apps/web/tests/fixtures";
+import { funding } from "../../../apps/web/tests/flows";
+import { create } from "../../sdk/tests/fixtures";
 import {
   authenticate,
   requireService,
@@ -67,6 +76,83 @@ const provider: IdentityProvider = {
     return profile;
   },
 };
+test("the mandate proxy keeps authentication on the owner, and binds the worker response to the requested payment", async () => {
+  const origin = "http://localhost:3000";
+  const env = {
+    NEXT_PUBLIC_SOLANA_CLUSTER: "devnet",
+    NEXT_PUBLIC_PRIVY_APP_ID: appId,
+    NEXT_PUBLIC_APP_URL: origin,
+    WORKER_SHARED_SECRET: "a".repeat(48),
+    WORKER_INTERNAL_URL: "http://worker:4100",
+  };
+  const session = {
+    ...provider,
+    user: async () => ({
+      ...profile,
+      linked_accounts: [{ ...linked, address: create.owner }],
+    }),
+  };
+  let calls = 0;
+  const check = async (
+    params: CreateMandateParams,
+    response: BuildResponse | null,
+  ) => {
+    const h = headers(token(), create.owner);
+    h.set("origin", origin);
+    h.set("content-type", "application/json");
+    return handleWebRequest(
+      new Request(origin + "/api/mandates/build", {
+        method: "POST",
+        headers: h,
+        body: JSON.stringify({ params }),
+      }),
+      {
+        env,
+        provider: session,
+        registry: async () => config,
+        fetch: async (_url, init) => {
+          calls++;
+          expect(new Headers(init.headers).get(WALLET_HEADER)).toBe(
+            create.owner,
+          );
+          expect(JSON.parse(String(init.body))).toEqual({ params });
+          return Response.json(response);
+        },
+      },
+    );
+  };
+
+  for (const params of [create, own]) {
+    const built = funding(params);
+    const result = await check(params, built);
+    expect(result.status).toBe(200);
+    expect(await result.json()).toEqual(built);
+  }
+  for (const patch of [
+    { owner: create.recipient },
+    { planner: create.recipient },
+    { recipient: create.planner },
+    { recipient: config.registry.settlementMint },
+    { recipient: funding().mandate },
+  ])
+    expect((await check({ ...create, ...patch }, null)).status).toBe(403);
+  expect(calls).toBe(2);
+  const built = funding(create);
+  for (const reply of [
+    funding(own),
+    funding({ ...create, nonceHex: "00".repeat(16) }),
+    funding({ ...create, terms: { ...create.terms, surplus: "7500001" } }),
+    funding({ ...create, planner: create.owner }),
+    { ...built, mandate: create.owner },
+    { ...built, lookupTableAddress: create.owner },
+  ]) {
+    const rejected = await check(create, reply);
+    expect(rejected.status).toBe(503);
+    expect(await rejected.text()).not.toContain(reply.transactionBase64);
+  }
+  expect(calls).toBe(8);
+});
+
 test("the pinned Privy verifier checks an isolated ES256 token and binds a currently linked wallet", async () => {
   const result = await authenticate(headers(), appId, provider);
   expect(result.owner).toBe(wallet);

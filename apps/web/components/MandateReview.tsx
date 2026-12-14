@@ -33,6 +33,7 @@ function Approval({
     now = useNow();
   const [busy, setBusy] = useState(false),
     [ack, setAck] = useState(false),
+    [confirmedRecipient, confirmRecipient] = useState<string>(),
     [issue, setIssue] = useState<string | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -46,9 +47,15 @@ function Approval({
   const snapshot = initial.plan.result.snapshot,
     quote = initial.plan.result.candidates[0];
   const waiting = needsWarning(initial);
+  const external = params.recipient !== account.address;
   const stale = !freshReferences(initial.plan.references, now);
+  const disabled =
+    busy ||
+    stale ||
+    (waiting && !ack) ||
+    (external && confirmedRecipient !== params.recipient);
   async function submit() {
-    if (busy || stale || (waiting && !ack)) return;
+    if (disabled) return;
     setBusy(true);
     setIssue(null);
     try {
@@ -72,7 +79,7 @@ function Approval({
         new BrowserJournal(),
         scoped,
         order,
-        { acknowledged: waiting && ack },
+        { acknowledged: waiting && ack, confirmedRecipient },
       );
       try {
         clearReview();
@@ -121,6 +128,34 @@ function Approval({
           stop when the target is reached. Existing cash and donations never
           count toward this goal.
         </p>
+        {external && (
+          <div className="recipient-confirm stack tight">
+            <strong>Cash goes to another wallet</strong>
+            <code dir="ltr">
+              {params.recipient.slice(0, 22)}
+              <wbr />
+              {params.recipient.slice(22)}
+            </code>
+            <p className="help">
+              Check every character. Funding fixes this address. You can’t
+              reclaim proceeds. Only you can recover unsold tokens after
+              cancellation, completion or expiry.
+            </p>
+            <label className="acknowledge">
+              <input
+                type="checkbox"
+                checked={confirmedRecipient === params.recipient}
+                disabled={busy}
+                onChange={(e) =>
+                  confirmRecipient(
+                    e.currentTarget.checked ? params.recipient : undefined,
+                  )
+                }
+              />
+              I confirm this exact recipient for all Test USD proceeds.
+            </label>
+          </div>
+        )}
         {waiting ? (
           <div className="stack">
             <Notice>
@@ -190,7 +225,7 @@ function Approval({
           <button
             className="btn primary wide"
             type="button"
-            disabled={busy || stale || (waiting && !ack)}
+            disabled={disabled}
             onClick={submit}
           >
             <Wallet />
@@ -263,7 +298,7 @@ export function MandateReview() {
         title="Review mandate"
         description="Approval fixes these terms. To change them later, cancel, recover and start again."
       >
-        <Link href="/" className="btn secondary">
+        <Link href="/?edit=mandate" className="btn secondary">
           <ArrowLeft />
           Edit request
         </Link>

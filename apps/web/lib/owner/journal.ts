@@ -18,6 +18,7 @@ export const EntrySchema = TermsOfSendSchema.extend({
   signature: SignatureSchema,
   signedBase64: z.base64().max(1644),
   waitingAcknowledged: z.literal(true).optional(),
+  confirmedRecipient: AddressSchema.optional(),
   createdAt: z.int().nonnegative(),
   updatedAt: z.int().nonnegative(),
   submittedAt: z.int().nonnegative().nullable(),
@@ -37,6 +38,9 @@ export const EntrySchema = TermsOfSendSchema.extend({
   (e) =>
     e.owner === ownerOf(e.action) &&
     (!e.waitingAcknowledged || e.action.kind === "create") &&
+    (e.action.kind === "create" && e.action.params.recipient !== e.owner
+      ? e.confirmedRecipient === e.action.params.recipient
+      : e.confirmedRecipient === undefined) &&
     e.updatedAt >= e.createdAt &&
     (e.stage === "finalized" ||
       e.stage === "confirmed" ||
@@ -182,6 +186,7 @@ export class BrowserJournal implements Journal {
         previous &&
           previous.signedBase64 === entry.signedBase64 &&
           previous.waitingAcknowledged === entry.waitingAcknowledged &&
+          previous.confirmedRecipient === entry.confirmedRecipient &&
           previous.blockhash === entry.blockhash &&
           previous.lastValidBlockHeight === entry.lastValidBlockHeight &&
           previous.maximumDebitLamports === entry.maximumDebitLamports &&

@@ -97,6 +97,7 @@ function result(tx: VersionedTransaction, slot: string) {
 async function fixtures({
   twoPartials = false,
   independentRecovery = false,
+  alternateRecipient = false,
   allAppCaps = false,
 } = {}) {
   const rpc = new DevnetRpc("https://offline.invalid", {
@@ -190,7 +191,11 @@ async function fixtures({
       origin = cli ? signer("cli owner") : owner,
       agent = cli ? signer("cli planner") : planner;
     const wallet = origin.publicKey.toBase58(),
-      beneficiary = cli ? recipient.publicKey.toBase58() : wallet;
+      beneficiary = cli
+        ? recipient.publicKey.toBase58()
+        : alternateRecipient && partial
+          ? signer("app payout").publicKey.toBase58()
+          : wallet;
     const terms: CreateMandateParams["terms"] = {
       ...create.terms,
       mode: partial ? "patient" : "complete_only",
@@ -399,7 +404,13 @@ async function fixtures({
     genesisHash: DEVNET_GENESIS_HASH,
     programAddress: r.programAddress,
     registryHash: r.registryHash,
-    patient: { ...patient, grant: starter.ref },
+    patient: {
+      ...patient,
+      grant: starter.ref,
+      ...(alternateRecipient
+        ? { confirmedRecipient: actors.patient.recipient }
+        : {}),
+    },
     completeOnly: { ...completeOnly, grant: starter.ref },
     cli: {
       ...cli,
@@ -442,6 +453,29 @@ test("three signed journeys reconcile one starter, prior cash, independent benef
   await verify();
   state.missingStatus = true;
   await verify();
+});
+
+test("an alternate app payout must match its confirmation, real payout account and owner-only recovery", async () => {
+  const f = await fixtures({ alternateRecipient: true });
+  const payee = f.actors.patient.recipient;
+  expect(f.input.patient.setup.bytes).toBe(933);
+  expect(payee).not.toBe(f.actors.patient.owner);
+  await f.verify();
+  for (const changed of [
+    undefined,
+    f.actors.patient.owner,
+    f.actors.cli.recipient,
+  ]) {
+    f.input.patient.confirmedRecipient = changed;
+    await expect(f.verify()).rejects.toThrow("confirmed recipient");
+  }
+  f.input.patient.confirmedRecipient = payee;
+  f.input.completeOnly.confirmedRecipient = payee;
+  await expect(f.verify()).rejects.toThrow("confirmed recipient");
+  delete f.input.completeOnly.confirmedRecipient;
+  const recovery = f.record(f.input.patient.recoveries[0]);
+  recovery.meta.postTokenBalances[0].owner = payee;
+  await expect(f.verify()).rejects.toThrow();
 });
 
 test("reports carry canonical amounts and public transaction references only", async () => {

@@ -94,7 +94,7 @@ function RecordLink({ m, time }: { m: MandateView; time?: string }) {
         </span>
       </div>
       <p>
-        {units(m.accounting.raised)} received ·{" "}
+        {units(m.accounting.raised)} raised ·{" "}
         {units(positiveDifference(m.terms.target, m.accounting.raised))}{" "}
         remaining
       </p>

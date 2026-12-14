@@ -142,7 +142,12 @@ async function broadcast(
       reviewed = await refresh(rpc, account, entry.action);
       await valid();
     }
-    checkFunding(entry, reviewed, entry.waitingAcknowledged === true);
+    checkFunding(
+      entry,
+      reviewed,
+      entry.waitingAcknowledged === true,
+      entry.confirmedRecipient,
+    );
   }
   checkSelected(account);
   const pending = await journal.update(entry, {
@@ -200,9 +205,11 @@ export async function submitOrder(
   order: Order,
   {
     acknowledged = false,
+    confirmedRecipient,
     refresh = refreshFunding,
   }: {
     acknowledged?: boolean;
+    confirmedRecipient?: string;
     refresh?: Refresh;
   } = {},
 ) {
@@ -221,7 +228,7 @@ export async function submitOrder(
     const expected = await verifyPrompt(rpc, order);
     checkSelected(account);
     if (record.action.kind === "create")
-      checkFunding(record, reviewed, acknowledged);
+      checkFunding(record, reviewed, acknowledged, confirmedRecipient);
     let signed: Uint8Array;
     try {
       signed = await account.sign(new Uint8Array(unsigned));
@@ -235,6 +242,9 @@ export async function submitOrder(
     const now = Date.now();
     const entry = await journal.record({
       ...record,
+      ...(record.action.kind === "create" && confirmedRecipient
+        ? { confirmedRecipient }
+        : {}),
       ...(record.action.kind === "create" && acknowledged
         ? { waitingAcknowledged: true }
         : {}),

@@ -1,8 +1,8 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { type PlanResponse } from "@foliocash/contracts";
-import { api, assertSameDeployment } from "../lib/api";
+import type { DevnetConfig, PlanResponse } from "@foliocash/contracts";
+import { api, assertSameDeployment, sameDeployment } from "../lib/api";
 import {
   defaults,
   DraftSchema,
@@ -15,7 +15,8 @@ import {
   type Limits,
   type Draft,
 } from "../lib/draft";
-import { prepareReview } from "../lib/review";
+import { prepareReview, readReview } from "../lib/review";
+import { recipientWallet } from "../lib/owner/recipient";
 import { useResource } from "../lib/useResource";
 import { useWallet } from "./PrivyProvider";
 import { PageHeading, HowItWorks, Loading, Notice } from "./Common";
@@ -32,9 +33,15 @@ function Workspace() {
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(defaults);
   const [limits, setLimits] = useState<Limits | null>(null);
+  const [recipient, setRecipient] = useState<string | null>(null);
   const [issue, setIssue] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
-  const [plan, setPlan] = useState<PlanResponse | null>(null);
+  const recipientInitialized = useRef(false);
+  const [comparison, setComparison] = useState<{
+    plan: PlanResponse;
+    config: DevnetConfig;
+    recipient: string | null;
+  } | null>(null);
   const pQuery = useResource(
     account?.address ?? null,
     () => api.portfolio(account!),
@@ -47,6 +54,19 @@ function Workspace() {
     "Public deployment is still pending.",
   );
   const p = pQuery.data;
+  const current =
+    comparison &&
+    p &&
+    comparison.recipient === recipient &&
+    sameDeployment(comparison.config, p.config);
+  useEffect(() => {
+    if (comparison && !current) {
+      setComparison(null);
+      setIssue(
+        "The wallet or launch configuration changed. Compare plans again.",
+      );
+    }
+  }, [comparison, current]);
   const key = p
     ? "foliocash.limits." + p.owner + "." + p.config.registry.registryHash
     : null;
@@ -84,6 +104,22 @@ function Workspace() {
       /* Keep the draft in memory. */
     }
   }, [key]);
+  useEffect(() => {
+    // A payee belongs only to the review being edited, never the saved
+    // visitor draft, a new mandate, or a different operating wallet.
+    if (!p || recipientInitialized.current) return;
+    recipientInitialized.current = true;
+    if (new URLSearchParams(window.location.search).get("edit") !== "mandate")
+      return;
+    try {
+      const prior = readReview(p.owner);
+      assertSameDeployment(prior.config, p.config);
+      if (prior.params.recipient !== p.owner)
+        setRecipient(prior.params.recipient);
+    } catch {
+      /* A missing prior review opens a new request. */
+    }
+  }, [p]);
   function editLimits(next: Limits) {
     invalidate();
     setLimits(next);
@@ -94,7 +130,7 @@ function Workspace() {
     }
   }
   function invalidate() {
-    setPlan(null);
+    setComparison(null);
     setIssue(null);
   }
   function change(next: Draft) {
@@ -114,6 +150,7 @@ function Workspace() {
     try {
       readCash(draft);
       if (!account || !p || !currentLimits || working) return;
+      recipientWallet(account.address, p.config, recipient);
       setWorking(true);
       // Freeze exactly the visible caps and floors. A balance refresh can invalidate
       // this draft but must not enlarge deposits or relax minima.
@@ -122,7 +159,7 @@ function Workspace() {
       assertSameDeployment(p.config, updated.config);
       const terms = mandateTerms(draft, currentLimits, updated);
       const result = await api.plans(account, p.config, terms);
-      setPlan(result);
+      setComparison({ plan: result, config: p.config, recipient });
     } catch (e) {
       setIssue(
         message(
@@ -135,9 +172,14 @@ function Workspace() {
     }
   }
   function review() {
-    if (!account || !p || !plan || !p.health.ready) return;
+    if (!account || !p?.health.ready || !current || !comparison) return;
     try {
-      prepareReview(account.address, p.config, plan.terms);
+      prepareReview(
+        account.address,
+        comparison.config,
+        comparison.plan.terms,
+        comparison.recipient,
+      );
       router.push("/mandates/new");
     } catch {
       setIssue(
@@ -186,16 +228,22 @@ function Workspace() {
         <CashRequestForm
           draft={draft}
           update={change}
-          signedIn={!!account}
+          owner={account?.address}
+          recipient={recipient}
+          changeRecipient={(address) => {
+            recipientInitialized.current = true;
+            invalidate();
+            setRecipient(address);
+          }}
           busy={working}
           enabled={ready && (!account || !!p?.health.ready)}
           onSubmit={compare}
           error={issue}
         />
       </div>
-      {plan && p && (
+      {current && comparison && p && (
         <PlanComparison
-          plan={plan}
+          plan={comparison.plan}
           onReview={review}
           enabled={!working && p.health.ready && freshReferences(p.references)}
         />

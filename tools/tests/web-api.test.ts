@@ -139,7 +139,9 @@ test("cross-site, wallet substitution, extraneous fields and spoofed service hea
     req("/api/grants/starter", {}, { origin: "https://wrong.invalid" }),
     req("/api/portfolio", undefined, { [WALLET_HEADER]: create.planner }),
     req("/api/portfolio", undefined, { [SERVICE_HEADER]: shared }),
-    req("/api/mandates/build", { params: create }),
+    req("/api/mandates/build", {
+      params: { ...create, owner: create.recipient },
+    }),
     req("/api/other"),
     req("/api/portfolio?cluster=mainnet"),
   ])

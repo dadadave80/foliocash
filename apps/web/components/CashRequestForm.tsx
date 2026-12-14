@@ -16,13 +16,15 @@ import {
   withTarget,
   type Draft,
 } from "../lib/draft";
-import { units } from "../lib/format";
+import { shorten, units } from "../lib/format";
 import { SourceMark } from "./Common";
 
 export function CashRequestForm({
   draft,
   update,
-  signedIn,
+  owner,
+  recipient,
+  changeRecipient,
   busy,
   enabled,
   onSubmit,
@@ -30,12 +32,15 @@ export function CashRequestForm({
 }: {
   draft: Draft;
   update: (d: Draft) => void;
-  signedIn: boolean;
+  owner?: string;
+  recipient: string | null;
+  changeRecipient: (value: string | null) => void;
   busy: boolean;
   enabled: boolean;
   onSubmit: () => Promise<void>;
   error: string | null;
 }) {
+  const signedIn = !!owner;
   const [saved, setSaved] = useState<"saved" | "error" | "deleted" | null>(
     null,
   );
@@ -188,6 +193,53 @@ export function CashRequestForm({
             </div>
           </div>
         </div>
+        {owner && (
+          <div className="field">
+            <div className="row between wrap">
+              <label htmlFor="recipient-choice">Cash recipient</label>
+              <div className="recipient-choice">
+                <select
+                  id="recipient-choice"
+                  value={recipient === null ? "owner" : "other"}
+                  onChange={(e) =>
+                    changeRecipient(
+                      e.currentTarget.value === "owner" ? null : "",
+                    )
+                  }
+                >
+                  <option value="owner">My wallet · {shorten(owner, 4)}</option>
+                  <option value="other">Another wallet</option>
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </div>
+            </div>
+            {recipient !== null && (
+              <>
+                <label className="sr-only" htmlFor="recipient-address">
+                  Recipient wallet address
+                </label>
+                <textarea
+                  className="input recipient-address"
+                  id="recipient-address"
+                  rows={2}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  aria-describedby="recipient-help"
+                  placeholder="Full Solana wallet address"
+                  value={recipient}
+                  onChange={(e) => changeRecipient(e.currentTarget.value)}
+                />
+                <p className="help" id="recipient-help">
+                  This wallet receives all Test USD proceeds. Only you can
+                  recover unsold tokens after cancellation, completion or
+                  expiry.
+                </p>
+              </>
+            )}
+          </div>
+        )}
       </fieldset>
       <div className="request-end">
         <div className="row between request-total">

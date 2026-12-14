@@ -3,19 +3,31 @@ import { createHash } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
 import {
   DEVNET_GENESIS_HASH,
+  SYSTEM_PROGRAM,
   SERVICE_HEADER,
   WALLET_HEADER,
+  encodeMandate,
+  type AccountRead,
+  type CreateMandateParams,
 } from "@foliocash/contracts";
+import { decodeTransaction, deriveAta } from "@foliocash/sdk";
 import { authenticate, type IdentityProvider } from "@foliocash/service-auth";
 import {
   create,
   account,
   key,
+  mandate,
   payer,
   planner,
 } from "../../../packages/sdk/tests/fixtures";
 import { series } from "../../../packages/planner/tests/references";
+import {
+  marketFixture,
+  contextSlot,
+  terms,
+} from "../../../packages/planner/tests/market";
 import { privateApi } from "../src/api";
+import { Jobs } from "../src/jobs";
 import { WorkerHealth, Circuits } from "../src/health";
 import { Markets } from "../src/market";
 import { PlannerLoop } from "../src/planner-loop";
@@ -32,6 +44,7 @@ import {
   treasury,
   db,
   attempt,
+  validity,
 } from "./fixtures";
 const config = {
   genesisHash: DEVNET_GENESIS_HASH,
@@ -152,16 +165,165 @@ test("service authority, identity, selected wallet, owner and recipient are inde
   expect((await w.api(req("/api/grants/" + otherGrant.id))).status).toBe(404);
   expect((await w.api(req("/api/grants/starter", {}))).status).toBe(200);
   for (const params of [
-    create,
+    ...[
+      b.planner,
+      b.relayer,
+      b.grantTreasury,
+      b.bootstrapAuthority,
+      b.upgradeAuthority,
+      b.liquidityAuthority,
+      b.mintAuthority,
+      r.address,
+      r.programAddress,
+      r.sources[0].mint,
+      deriveAta(create.owner, r.settlementMint),
+      SYSTEM_PROGRAM,
+    ].map((recipient) => ({ ...create, recipient })),
     { ...create, recipient: principal.owner, owner: other.owner },
     { ...create, recipient: principal.owner, planner: other.owner },
   ]) {
-    expect((await w.api(req("/api/mandates/build", { params }))).status).toBe(
-      403,
-    );
+    // Use a separate rate-limit window for each independently tested identity.
+    const candidate = worker();
+    expect(
+      (await candidate.api(req("/api/mandates/build", { params }))).status,
+    ).toBe(403);
+    expect(candidate.calls()).toBe(0);
   }
   expect(w.calls()).toBe(0);
   expect(w.jobs.usage("grant").count).toBe(2n);
+});
+
+test("funding binds the selected wallet, beneficiary, immutable terms and simulated ATA without requiring the recipient to sign", async () => {
+  const f = marketFixture();
+  const jobs = new Jobs(
+    db().file + ".recipient.sqlite",
+    {
+      ...b,
+      registryHash: f.registry.registryHash,
+    },
+    "initialize",
+  );
+  const owner = f.owner;
+  const principal = { ...other, owner };
+  const input = { ...create, owner, terms: terms() };
+  const wallet = (address: string) => ({
+    ...account(address, Buffer.alloc(0), SYSTEM_PROGRAM),
+    contextSlot,
+  });
+  f.records.set(owner, wallet(owner));
+  f.records.set(b.relayer, wallet(b.relayer));
+  const recipient = wallet(input.recipient);
+  let simulated = input;
+  let calls = 0;
+  let after: AccountRead | null = null;
+  const unexpected = async () => {
+    throw Error("No network or signing");
+  };
+  const rpc: Chain = {
+    ...f.input.rpc,
+    getAccount: async (address) => f.records.get(address) ?? null,
+    getLatestBlockhash: async () => ({ ...validity, contextSlot }),
+    getSignatureStatus: unexpected,
+    send: unexpected,
+    request: async (method) => {
+      if (method === "getMinimumBalanceForRentExemption") return "1000";
+      if (method === "getFeeForMessage") return { value: "5000" };
+      throw Error("Unexpected RPC request");
+    },
+    simulate: async (_bytes, options) => {
+      ++calls;
+      const m = mandate(f.registry, simulated);
+      const created = {
+        ...account(m.address, encodeMandate(m), f.registry.programAddress),
+        contextSlot,
+      };
+      return {
+        err: null,
+        logs: [],
+        unitsConsumed: "10000",
+        contextSlot,
+        accounts: [
+          { ...wallet(owner), lamports: "4991000" },
+          created,
+          ...(options?.accounts?.length === 3 ? [after] : []),
+        ],
+      };
+    },
+  };
+  const markets = new Markets(
+    jobs,
+    rpc,
+    {
+      ...config,
+      registry: f.registry,
+    },
+    {
+      references: async () => f.input.references,
+      research: unexpected,
+    },
+  );
+  try {
+    for (const mode of ["patient", "complete_only"] as const) {
+      for (const state of ["owner", "fresh", "funded"]) {
+        const payout = state === "owner" ? owner : input.recipient;
+        simulated = { ...input, recipient: payout, terms: terms({ mode }) };
+        after = state === "funded" ? recipient : null;
+        if (after) f.records.set(recipient.address, after);
+        else f.records.delete(recipient.address);
+        const result = await markets.build(principal, simulated);
+        expect(result.params).toEqual(simulated);
+        expect(result.plan.owner).toBe(owner);
+        const tx = decodeTransaction(
+          Buffer.from(result.transactionBase64, "base64"),
+        );
+        const message = tx.message;
+        expect(message.header.numRequiredSignatures).toBe(1);
+        expect(message.staticAccountKeys[0].toBase58()).toBe(owner);
+        const instruction = message.compiledInstructions.at(-1)!;
+        const keys = instruction.accountKeyIndexes.map((i) =>
+          message.staticAccountKeys[i].toBase58(),
+        );
+        expect(keys[2]).toBe(payout);
+        expect(keys[6]).toBe(deriveAta(payout, f.registry.settlementMint));
+        expect(keys[11]).toBe(deriveAta(owner, f.registry.sources[0].mint));
+      }
+    }
+    expect(calls).toBe(6);
+    simulated = input;
+    for (const invalid of [
+      { ...recipient, executable: true },
+      { ...recipient, data: Buffer.alloc(80) },
+      { ...recipient, owner: f.registry.programAddress },
+      { ...account(recipient.address, Buffer.alloc(165)), contextSlot },
+    ]) {
+      f.records.set(recipient.address, invalid);
+      await expect(markets.build(principal, input)).rejects.toMatchObject({
+        code: "INVALID_RECIPIENT_ACCOUNT",
+      });
+    }
+    expect(calls).toBe(6);
+    f.records.set(recipient.address, recipient);
+    after = { ...recipient, executable: true };
+    await expect(markets.build(principal, input)).rejects.toMatchObject({
+      code: "INVALID_RECIPIENT_ACCOUNT",
+    });
+    after = recipient;
+    for (const patch of [
+      { recipient: owner },
+      { recipient: other.owner },
+      { planner: other.owner },
+      { nonceHex: "00".repeat(16) },
+      { terms: terms({ target: "749999999" }) },
+    ] satisfies Partial<CreateMandateParams>[]) {
+      simulated = { ...input, ...patch };
+      await expect(markets.build(principal, input)).rejects.toThrow();
+    }
+    expect(calls).toBe(12);
+    expect(jobs.pending()).toHaveLength(0);
+    expect(jobs.usage("grant").count).toBe(0n);
+  } finally {
+    jobs.close();
+  }
 });
 
 test("operational hold and per-user limits apply before RPC and unaffected grants remain inspectable", async () => {

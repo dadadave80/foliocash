@@ -56,6 +56,58 @@ button.text-link:disabled {
   accent-color: var(--brand);
   cursor: pointer;
 }
+.recipient-choice {
+  position: relative;
+  color: var(--brand);
+  max-width: 100%;
+  min-width: 0;
+}
+.recipient-choice select {
+  appearance: none;
+  padding: 6px 22px 6px 0;
+  font-size: 0.875rem;
+  font-weight: 550;
+  text-align: right;
+}
+.recipient-choice svg {
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+}
+.recipient-address {
+  resize: vertical;
+  display: block;
+  padding-block: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 4.5rem;
+  line-height: 1.45;
+  font-size: 1rem;
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  caret-color: var(--brand);
+}
+.recipient-address::placeholder {
+  color: var(--muted);
+  font-family: "Onest Variable", system-ui, sans-serif;
+}
+.recipient-confirm {
+  border-left: 3px solid var(--warning);
+  padding: 2px 0 2px 14px;
+}
+.recipient-confirm strong {
+  color: var(--warning);
+}
+.recipient-confirm code {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+  line-height: 1.6;
+}
 .review-actions .pairs:first-of-type > div:first-child {
   font-size: 1.18rem;
 }

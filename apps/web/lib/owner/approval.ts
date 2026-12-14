@@ -67,9 +67,16 @@ export function checkFunding(
   record: TermsOfSend,
   build: BuildResponse | undefined,
   acknowledged: boolean,
+  confirmedRecipient?: string,
 ) {
   const action = record.action;
   ensure(action.kind === "create" && build, "Open a fresh funding review.");
+  ensure(
+    action.params.recipient === action.params.owner
+      ? confirmedRecipient === undefined
+      : confirmedRecipient === action.params.recipient,
+    "Confirm the exact recipient wallet on this review before funding.",
+  );
   checkBuild(action.config, action.params, build);
   ensure(
     record.feeLamports === build.feeLamports &&

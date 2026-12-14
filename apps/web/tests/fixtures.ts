@@ -18,6 +18,7 @@ import {
 import { three, assets } from "../lib/format";
 
 export { account, blockhash, key, mandate, owner, registry };
+export const otherWallet = create.recipient;
 export const params: CreateMandateParams = {
   ...create,
   recipient: create.owner,

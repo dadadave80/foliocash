@@ -23,9 +23,11 @@ import {
   config,
   key,
   account,
+  otherWallet,
 } from "./fixtures";
 import {
   BrowserJournal,
+  EntrySchema,
   blocks,
   type Journal,
   type Entry,
@@ -175,6 +177,98 @@ function landed(entry: Entry, meta: Record<string, unknown> = {}) {
     transaction: [entry.signedBase64, "base64"],
   };
 }
+test("separate cash recipient requires exact confirmation, survives restart and cannot be changed on retry", async () => {
+  const { rpc, state } = simulation(),
+    { db, restart } = journal(),
+    w = wallet();
+  const request = { ...params, recipient: otherWallet };
+  const o = await order(rpc, {
+    kind: "create",
+    params: request,
+    config,
+    lookupTableAddress: null,
+  });
+  for (const confirmedRecipient of [
+    undefined,
+    params.owner,
+    key("unreviewed"),
+  ]) {
+    await expect(
+      submitOrder(rpc, db, w.user, o, {
+        confirmedRecipient,
+        acknowledged: true,
+      }),
+    ).rejects.toThrow("Confirm the exact recipient");
+  }
+  expect(w.prompts()).toBe(0);
+  expect(state.sent.length).toBe(0);
+  const originalRead = rpc.getAccount;
+  for (const invalid of [
+    account(otherWallet, new Uint8Array(165), TOKEN_PROGRAM),
+    account(otherWallet, new Uint8Array(1), SYSTEM_PROGRAM),
+    {
+      ...account(otherWallet, new Uint8Array(), SYSTEM_PROGRAM),
+      executable: true,
+    },
+    {
+      ...account(otherWallet, new Uint8Array(), SYSTEM_PROGRAM),
+      contextSlot: "99",
+    },
+  ]) {
+    rpc.getAccount = async () => invalid;
+    await expect(
+      submitOrder(rpc, db, w.user, o, { confirmedRecipient: otherWallet }),
+    ).rejects.toThrow("recipient address");
+  }
+  expect(w.prompts()).toBe(0);
+  rpc.getAccount = originalRead;
+  state.failSend = true;
+  const e = await submitOrder(rpc, db, w.user, o, {
+    confirmedRecipient: otherWallet,
+  });
+  expect(e.stage).toBe("unknown");
+  const [row] = await restart().list(params.owner);
+  expect(row.confirmedRecipient).toBe(otherWallet);
+  for (const confirmedRecipient of [undefined, params.owner])
+    expect(
+      EntrySchema.safeParse({ ...row, confirmedRecipient }).success,
+    ).toBeFalse();
+  state.failSend = false;
+  await expect(
+    resend(rpc, restart(), w.user, row, async () => funding(params, "quoted")),
+  ).rejects.toThrow("differs");
+  expect(state.sent.length).toBe(1);
+  const replay = await resend(rpc, restart(), w.user, row, async () =>
+    funding(request, "quoted"),
+  );
+  expect(replay.signature).toBe(row.signature);
+  expect(w.prompts()).toBe(1);
+  expect(state.sent.length).toBe(2);
+  expect(state.sent[0]).toEqual(state.sent[1]);
+  const keys = decodeTransaction(state.sent[0]).message.staticAccountKeys.map(
+    (k) => k.toBase58(),
+  );
+  expect(keys).toContain(otherWallet);
+  expect(keys).toContain(
+    deriveAta(otherWallet, config.registry.settlementMint),
+  );
+  expect(keys).not.toContain(
+    deriveAta(params.owner, config.registry.settlementMint),
+  );
+  state.status = { slot: "100", confirmationStatus: "finalized", err: null };
+  state.raw = landed(row, {
+    preTokenBalances: SOURCE_INDICES.map((i) =>
+      token(e, initial, i, params.owner, "500000000"),
+    ),
+    postTokenBalances: SOURCE_INDICES.flatMap((i) => [
+      token(e, initial, i, params.owner, "0"),
+      token(e, initial, i, initial.address, "500000000"),
+    ]),
+  });
+  expect((await reconcile(rpc, restart(), replay)).stage).toBe("unknown");
+  state.latest = mandate(config.registry, request);
+  expect((await reconcile(rpc, restart(), replay)).stage).toBe("finalized");
+});
 test("creation confirms only after exact signed bytes, owner debits, vault credits and immutable terms match", async () => {
   const { rpc, state } = simulation(),
     { db } = journal(),

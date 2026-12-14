@@ -31,6 +31,7 @@ import {
 import { assertPlan } from "../api";
 import { ensure, freshReferences, freshSnapshot, readUnsigned } from "../draft";
 import { object, readRecovery, type BrowserRpc } from "./chain";
+import { checkRecipientAccount, recipientWallet } from "./recipient";
 
 export const ActionSchema = z.discriminatedUnion("kind", [
   z.strictObject({
@@ -89,10 +90,15 @@ export function instruction(action: Action) {
   switch (action.kind) {
     case "create":
       ensure(
-        action.params.owner === action.params.recipient &&
-          action.params.planner === action.config.planner,
-        "This request changed the authorized recipient or planner.",
+        action.params.planner === action.config.planner,
+        "This request changed the authorized planner.",
       );
+      if (action.params.recipient !== action.params.owner)
+        recipientWallet(
+          action.params.owner,
+          action.config,
+          action.params.recipient,
+        );
       return buildCreateAndFundInstruction(
         action.config.registry,
         action.params,
@@ -226,6 +232,8 @@ export async function verifyCreate(
 ): Promise<Order> {
   const action = checkBuild(config, params, build);
   await verifyDeployment(rpc, config);
+  if (params.recipient !== params.owner)
+    await checkRecipientAccount(rpc, params.recipient, build.contextSlot);
   const tx = await compose(rpc, action, build.blockhash),
     unsigned = tx.serialize();
   ensure(
@@ -309,6 +317,14 @@ export async function verifyPrompt(rpc: BrowserRpc, order: Order) {
   const [height, simulation] = await Promise.all([
     rpc.request("getBlockHeight", [{ commitment: "confirmed" }]),
     rpc.simulate(order.unsigned, { minContextSlot: order.contextSlot }),
+    order.action.kind === "create" &&
+    order.action.params.recipient !== order.action.params.owner
+      ? checkRecipientAccount(
+          rpc,
+          order.action.params.recipient,
+          order.contextSlot,
+        )
+      : undefined,
   ]);
   ensure(
     readUnsigned(height) < BigInt(order.lastValidBlockHeight),

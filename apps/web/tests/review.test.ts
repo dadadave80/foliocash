@@ -3,10 +3,37 @@ import { MandateTermsSchema, type PlanResponse } from "@foliocash/contracts";
 import { assertPlan } from "../lib/api";
 import { checkBuild, routeState } from "../lib/owner/orders";
 import { previousState } from "../lib/receipts";
-import { params, config, key } from "./fixtures";
+import { params, config, key, otherWallet } from "./fixtures";
+import { recipientWallet } from "../lib/owner/recipient";
 import { active, funding, partial, plan } from "./flows";
 
 describe("exact owner review", () => {
+  test("only an explicit self choice uses the owner and a separate payee must match the reviewed build", () => {
+    const { owner } = params;
+    expect(recipientWallet(owner, config, null)).toBe(owner);
+    expect(recipientWallet(owner, config, " " + otherWallet + " ")).toBe(
+      otherWallet,
+    );
+    for (const invalid of [
+      "",
+      "  ",
+      "abc",
+      owner,
+      params.planner,
+      config.registry.address,
+      config.registry.settlementMint,
+      active.recipientAta,
+      otherWallet + "123",
+    ])
+      expect(() => recipientWallet(owner, config, invalid)).toThrow();
+    const external = { ...params, recipient: otherWallet };
+    const build = funding(external, "quoted");
+    expect(checkBuild(config, external, build).kind).toBe("create");
+    expect(() => checkBuild(config, params, build)).toThrow("differs");
+    expect(() =>
+      checkBuild(config, external, funding(params, "quoted")),
+    ).toThrow("differs");
+  });
   test("equivalent HTTP key orders including nested rates authorize the same terms", () => {
     const review = funding(params, "quoted");
     const terms = {

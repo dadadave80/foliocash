@@ -228,8 +228,9 @@ export function HowItWorks() {
             <div>
               <h3>Track receipts and recover</h3>
               <p>
-                New proceeds go to your wallet. After completion, expiry or
-                cancellation, return the remaining tokens from each vault.
+                New proceeds go to the recipient you choose. After completion,
+                expiry or cancellation, only you can recover the remaining
+                tokens from each vault.
               </p>
             </div>
             <Link

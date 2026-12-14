@@ -66,6 +66,14 @@ function Cash({
         </div>
       </div>
       <dl className="pairs">
+        {m.recipient !== m.owner && (
+          <div>
+            <dt>Cash recipient</dt>
+            <dd>
+              <Address value={m.recipient} label="cash recipient" full />
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Shortfall</dt>
           <dd>{units(remaining)} Test USD</dd>

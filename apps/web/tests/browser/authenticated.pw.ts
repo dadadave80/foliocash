@@ -2,12 +2,159 @@ import { expect, test, type Page } from "@playwright/test";
 import { capture, metric, openTestWallet } from "./isolated";
 import { checkAccessibility, checkLayout } from "./assertions";
 
+// Public key of the dedicated isolated SDK recipient.
+const recipient = "3ZKue7k2jyqajVTc9udiAAPG4LJYbRVxXcvNqTjmiDFw";
+async function externalRecipient(page: Page, address = recipient) {
+  await page
+    .getByLabel("Cash recipient", { exact: true })
+    .selectOption("other");
+  await page.getByLabel("Recipient wallet address").fill(address);
+}
 async function compare(page: Page) {
   await page.getByRole("button", { name: "Compare plans" }).click();
   await expect(
     page.getByRole("heading", { name: "Plan comparison" }),
   ).toBeVisible();
 }
+test("an external recipient survives editing, requires separate consent and remains bound to the wallet request", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openTestWallet(page, "waiting");
+  await expect(page.getByText("Existing cash · excluded")).toBeVisible();
+  await expect(page.getByLabel("Cash recipient", { exact: true })).toHaveValue(
+    "owner",
+  );
+  await externalRecipient(page, "incomplete");
+  await page.getByRole("button", { name: "Compare plans" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "full Solana wallet address",
+  );
+  await expect(
+    page.getByRole("heading", { name: "Plan comparison" }),
+  ).toHaveCount(0);
+  await page.getByLabel("Recipient wallet address").fill(recipient);
+  await checkLayout(page);
+  await capture(page, "payee");
+  await checkAccessibility(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  const confirm = page.getByRole("checkbox", {
+    name: /confirm this exact recipient/,
+  });
+  const wait = page.getByRole("checkbox", { name: /funds may wait/ });
+  const approve = page.getByRole("button", { name: "Approve and fund" });
+  await expect(confirm).toBeVisible();
+  await expect(page.locator(".recipient-confirm code")).toHaveText(recipient);
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await expect(page.getByLabel("Recipient wallet address")).toHaveValue(
+    recipient,
+  );
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await expect(approve).toBeDisabled();
+  await wait.check();
+  await expect(approve).toBeDisabled();
+  await confirm.check();
+  await expect(approve).toBeEnabled();
+  await page.reload();
+  await expect(confirm).not.toBeChecked();
+  await expect(wait).not.toBeChecked();
+  await confirm.check();
+  await expect(approve).toBeDisabled();
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await capture(page, "payee-review");
+  await page.setViewportSize({ width: 1280, height: 880 });
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await capture(page, "payee-review");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await wait.check();
+  await approve.click();
+  await expect(page.getByText("submitted", { exact: true })).toBeVisible();
+  expect(await metric(page, "prompt")).toBe("1");
+  expect(await metric(page, "sends")).toBe("1");
+  expect(JSON.parse((await metric(page, "sentKeys"))!)).toContain(recipient);
+  await expect(page.getByText(recipient, { exact: true })).toBeVisible();
+  await page.goto("/");
+  await expect(page.getByLabel("Cash recipient", { exact: true })).toHaveValue(
+    "owner",
+  );
+  await expect(page.getByLabel("Recipient wallet address")).toHaveCount(0);
+});
+test("an edited recipient is never restored over a later choice during a holdings retry", async ({
+  page,
+}) => {
+  await openTestWallet(page, "quoted");
+  const choice = page.getByLabel("Cash recipient", { exact: true });
+  const address = page.getByLabel("Recipient wallet address");
+  const retry = page.getByRole("button", { name: "Retry holdings" });
+  const ready = page.getByText("Existing cash · excluded");
+  await expect(ready).toBeVisible();
+  await externalRecipient(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await expect(address).toHaveValue(recipient);
+  await choice.selectOption("owner");
+  await compare(page);
+  await page.evaluate(() => sessionStorage.setItem("scenario", "offline"));
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(retry).toBeVisible();
+  await page.evaluate(() => sessionStorage.setItem("scenario", "quoted"));
+  await retry.click();
+  await expect(ready).toBeVisible();
+  await expect(choice).toHaveValue("owner");
+  await expect(
+    page.getByRole("button", { name: "Review mandate" }),
+  ).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem("scenario", "offline"));
+  await page.reload();
+  await expect(retry).toBeVisible();
+  await externalRecipient(page, "manual edit");
+  await page.evaluate(() => sessionStorage.setItem("scenario", "quoted"));
+  await retry.click();
+  await expect(ready).toBeVisible();
+  await expect(address).toHaveValue("manual edit");
+  await page.goto("/?edit=unrelated");
+  await expect(ready).toBeVisible();
+  await expect(choice).toHaveValue("owner");
+  expect(await metric(page, "prompt")).toBeNull();
+});
+test("changing only the planner invalidates a comparison before review", async ({
+  page,
+}) => {
+  await openTestWallet(page, "quoted");
+  await compare(page);
+  const review = page.getByRole("button", { name: "Review mandate" });
+  await expect(review).toBeEnabled();
+  await page.evaluate(() =>
+    sessionStorage.setItem("scenario", "rotated-planner"),
+  );
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Compare plans again");
+  await expect(review).toHaveCount(0);
+  await expect(page.getByText("Existing cash · excluded")).toBeVisible();
+  expect(await metric(page, "foliocash.review")).toBeNull();
+  expect(await metric(page, "prompt")).toBeNull();
+});
+test("a builder substituting the owner for another recipient cannot trigger a signing prompt", async ({
+  page,
+}) => {
+  await openTestWallet(page, "redirected");
+  await expect(page.getByText("Existing cash · excluded")).toBeVisible();
+  await externalRecipient(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await expect(page.getByText(/build differs from your review/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Approve and fund" }),
+  ).toHaveCount(0);
+  expect(await metric(page, "prompt")).toBeNull();
+  expect(await metric(page, "sends")).toBeNull();
+});
 test("an isolated signed-in wallet sets caps, protects an asset and reviews a complete request", async ({
   page,
 }) => {

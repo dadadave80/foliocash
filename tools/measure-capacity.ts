@@ -1,8 +1,14 @@
 /** T06 local byte measurement. This command never opens an RPC connection. */
 import { VersionedTransaction, type Keypair } from "@solana/web3.js";
-import { type InstructionPlan } from "@foliocash/contracts";
+import {
+  CREATE_COMPUTE_LIMIT,
+  type InstructionPlan,
+} from "@foliocash/contracts";
 import {
   MAX_TRANSACTION_BYTES,
+  SdkError,
+  type TransactionInput,
+  buildTransaction,
   buildCreateAndFundInstruction,
   buildExecuteBatchInstruction,
   buildInitializeRegistryInstruction,
@@ -47,6 +53,7 @@ async function verifyAll(tx: VersionedTransaction) {
 
 export async function measureCapacity() {
   const rows = [];
+  const rejectedBeforeSigning = [];
   for (const separateConfigs of [false, true]) {
     const r = registry(separateConfigs);
     const table = lookup(r);
@@ -77,15 +84,46 @@ export async function measureCapacity() {
       ]),
     ];
     for (const [action, ix, signers] of cases) {
-      for (const version of ["legacy", "v0+lookup"] as const) {
-        const msg = compileTransactionMessage({
+      const computeUnitLimit = action.startsWith("create-")
+        ? CREATE_COMPUTE_LIMIT
+        : 1_400_000;
+      for (const version of ["legacy", "v0", "v0+lookup"] as const) {
+        const withLookup = version === "v0+lookup";
+        const input: TransactionInput = {
           feePayer: signers[0].publicKey.toBase58(),
           blockhash,
           instructions: [ix],
-          lookupTable: version === "legacy" ? undefined : table,
-          computeUnitLimit: 1_400_000,
+          version: version === "legacy" ? "legacy" : 0,
+          lookupTable: withLookup ? table : undefined,
+          computeUnitLimit,
           priorityFeeMicroLamports: 0n,
-        });
+        };
+        const msg = compileTransactionMessage(input);
+        // web3.js v0 serialization itself has a packet-sized message buffer.
+        // Reject these two oversized initializer messages before invoking a signer.
+        if (version === "v0" && action === "initialize") {
+          const requiredBytes = transactionSize(msg);
+          if (requiredBytes <= MAX_TRANSACTION_BYTES)
+            throw Error("Recheck newly viable bootstrap message");
+          try {
+            buildTransaction(input);
+            throw Error("Oversized uncompressed bootstrap accepted");
+          } catch (error) {
+            if (
+              !(error instanceof SdkError) ||
+              error.code !== "CAPACITY_EXCEEDED"
+            )
+              throw error;
+            rejectedBeforeSigning.push({
+              action,
+              version,
+              ammConfigs: separateConfigs ? 3 : 1,
+              requiredBytes,
+              error: error.code,
+            });
+          }
+          continue;
+        }
         const tx = new VersionedTransaction(msg);
         tx.sign(signers);
         const bytes = tx.serialize();
@@ -96,8 +134,15 @@ export async function measureCapacity() {
         if (fits) await verifySignedTransaction(bytes, msg.serialize());
         const resolved =
           msg.version === 0
-            ? msg.getAccountKeys({ addressLookupTableAccounts: [table] })
+            ? msg.getAccountKeys({
+                addressLookupTableAccounts: withLookup ? [table] : [],
+              })
             : msg.getAccountKeys();
+        if (
+          msg.version !== (version === "legacy" ? "legacy" : 0) ||
+          Boolean(resolved.length - msg.staticAccountKeys.length) !== withLookup
+        )
+          throw Error("Transaction format differs from requested composition");
         const compiled = msg.compiledInstructions.at(-1)!;
         if (
           compiled.accountKeyIndexes.length !== ix.accounts.length ||
@@ -110,6 +155,7 @@ export async function measureCapacity() {
         rows.push({
           action,
           version,
+          computeUnitLimit,
           ammConfigs: separateConfigs ? 3 : 1,
           instructionCount: msg.compiledInstructions.length,
           folioCashAccountPositions: ix.accounts.length,
@@ -126,10 +172,9 @@ export async function measureCapacity() {
   }
   return {
     scope:
-      "Local, synthetic v1 accounts with cryptographically verified Ed25519 signatures. No submission, simulation or live ALT read.",
+      "Local synthetic accounts. Every row includes verified Ed25519 signatures. Rejections before signing are separately listed by computed size. No submission, simulation or live ALT read.",
     package: "@solana/web3.js 1.98.4",
     maxBytes: MAX_TRANSACTION_BYTES,
-    computeUnitLimit: 1_400_000,
     priorityFeeMicroLamports: "0",
     setup:
       "All three caps positive. The mandate program creates the source and payout ATAs by CPI. No other setup instructions are assumed.",
@@ -143,6 +188,7 @@ export async function measureCapacity() {
       registryAndPools: "not_checked",
       landing: "not_checked",
     },
+    rejectedBeforeSigning,
     rows,
   };
 }
@@ -154,4 +200,5 @@ if (import.meta.main) {
     JSON.stringify(result, null, 2) + "\n",
   );
   console.table(result.rows);
+  console.table(result.rejectedBeforeSigning);
 }

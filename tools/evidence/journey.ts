@@ -73,7 +73,12 @@ const flow = z.strictObject({
     .min(1)
     .max(3),
 });
-const app = flow.extend({ grant: reference });
+// External payouts carry a separate human confirmation of the exact wallet.
+// The review hash covers this declaration. Chain history verifies its use.
+const app = flow.extend({
+  grant: reference,
+  confirmedRecipient: AddressSchema.optional(),
+});
 export const JourneyEvidenceSchema = z.strictObject({
   version: z.literal(1),
   genesisHash: z.literal(DEVNET_GENESIS_HASH),
@@ -527,9 +532,13 @@ export async function verifyJourneys(
     assertOwner(m.owner, r, b);
     if ("grant" in f) {
       check(
-        m.recipient === m.owner && m.planner === b.planner,
-        "wrong owner or app planner",
+        m.planner === b.planner &&
+          (m.recipient === m.owner
+            ? f.confirmedRecipient === undefined
+            : f.confirmedRecipient === m.recipient),
+        "wrong confirmed recipient or app planner",
       );
+      if (m.recipient !== m.owner) assertOwner(m.recipient, r, b);
       check(
         f === patient
           ? m.terms.mode === "patient" &&

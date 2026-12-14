@@ -1,12 +1,18 @@
 import { resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { PublicKey } from "@solana/web3.js";
 import { verification } from "./verification";
 import {
   ApiErrorSchema,
   SERVICE_HEADER,
   WALLET_HEADER,
+  registryRoles,
+  type BuildResponse,
+  type CreateMandateParams,
   type DevnetConfig,
+  type RegistryView,
 } from "@foliocash/contracts";
-import { verifyRegistry } from "@foliocash/sdk";
+import { deriveMandateAddress, verifyRegistry } from "@foliocash/sdk";
 import {
   authenticate,
   workerUrl,
@@ -50,6 +56,25 @@ export async function publicDeployment(env: Env) {
   const { config } = await readLaunch(env, resolve(process.cwd(), "../.."));
   verifyRegistry(config.registry);
   return config;
+}
+
+type RequestedBuild = { params: CreateMandateParams; registry: RegistryView };
+function verifyFundingResult(request: RequestedBuild, result: BuildResponse) {
+  const { params, registry } = request;
+  // The browser independently rebuilds and checks the unsigned message.
+  if (
+    !isDeepStrictEqual(result.params, params) ||
+    (result.lookupTableAddress !== null &&
+      result.lookupTableAddress !==
+        registry.clientMetadata?.lookupTableAddress) ||
+    result.mandate !==
+      deriveMandateAddress(
+        registry.programAddress,
+        params.owner,
+        params.nonceHex,
+      )
+  )
+    throw Error("Mismatched worker response");
 }
 
 export async function handleWebRequest(
@@ -117,6 +142,7 @@ export async function handleWebRequest(
       headers.authorization = request.headers.get("authorization")!;
     }
     let body: string | undefined;
+    let expectedBuild: RequestedBuild | undefined;
     if ("body" in route) {
       const params = route.body.safeParse(await readJson(request, 16384));
       if (!params.success)
@@ -125,16 +151,35 @@ export async function handleWebRequest(
           "INVALID_BODY",
           "Review the selected wallet, amounts and sale limits.",
         );
-      if (
-        "params" in params.data &&
-        (params.data.params.owner !== owner ||
-          params.data.params.recipient !== owner)
-      )
-        throw new ServiceError(
-          403,
-          "WALLET_MISMATCH",
-          "This request belongs to a different wallet.",
-        );
+      if ("params" in params.data) {
+        const intent = params.data.params;
+        if (intent.owner !== owner)
+          throw new ServiceError(
+            403,
+            "WALLET_MISMATCH",
+            "This request belongs to a different wallet.",
+          );
+        const { registry: r, planner } = await registry();
+        if (planner !== intent.planner)
+          throw new ServiceError(
+            403,
+            "WALLET_MISMATCH",
+            "The planner differs from the designated FolioCash planner.",
+          );
+        // The worker additionally checks operator roles and live account data.
+        if (
+          !PublicKey.isOnCurve(intent.recipient) ||
+          [planner, r.address, r.programAddress, ...registryRoles(r)].includes(
+            intent.recipient,
+          )
+        )
+          throw new ServiceError(
+            403,
+            "RECIPIENT_INELIGIBLE",
+            "Choose a Solana recipient wallet outside the FolioCash service and market accounts.",
+          );
+        expectedBuild = { params: intent, registry: r };
+      }
       headers["content-type"] = "application/json";
       body = JSON.stringify(params.data);
     }
@@ -159,11 +204,11 @@ export async function handleWebRequest(
       return json(parsed.data, response.status);
     }
     const result = route.response.parse(data);
-    if (
-      ("owner" in result && result.owner !== owner) ||
-      ("params" in result && result.params.owner !== owner)
-    )
-      throw Error();
+    if ("owner" in result && result.owner !== owner) throw Error();
+    if ("params" in result) {
+      if (!expectedBuild) throw Error();
+      verifyFundingResult(expectedBuild, result);
+    }
     if (
       route.kind === "mandate" &&
       "mandate" in result &&

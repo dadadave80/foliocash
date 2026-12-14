@@ -70,14 +70,19 @@ async function request<T>(
   );
   return parsed.data;
 }
+export function sameDeployment(first: DevnetConfig, next: DevnetConfig) {
+  return (
+    first.planner === next.planner &&
+    first.registry.programAddress === next.registry.programAddress &&
+    first.registry.registryHash === next.registry.registryHash &&
+    first.registry.address === next.registry.address &&
+    first.registry.clientMetadata?.lookupTableAddress ===
+      next.registry.clientMetadata?.lookupTableAddress
+  );
+}
 export function assertSameDeployment(first: DevnetConfig, next: DevnetConfig) {
   ensure(
-    first.planner === next.planner &&
-      first.registry.programAddress === next.registry.programAddress &&
-      first.registry.registryHash === next.registry.registryHash &&
-      first.registry.address === next.registry.address &&
-      first.registry.clientMetadata?.lookupTableAddress ===
-        next.registry.clientMetadata?.lookupTableAddress,
+    sameDeployment(first, next),
     "The launch configuration has changed. Reopen your draft.",
   );
 }
@@ -237,8 +242,8 @@ export const api = {
   },
   build: async (account: Account, params: CreateMandateParams) => {
     ensure(
-      params.owner === account.address && params.recipient === account.address,
-      "Use your selected wallet to fund and receive cash.",
+      params.owner === account.address,
+      "Use your selected owner wallet to fund this mandate.",
     );
     return request(
       "mandates/build",

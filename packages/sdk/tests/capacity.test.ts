@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { CREATE_COMPUTE_LIMIT } from "@foliocash/contracts";
 import { measureCapacity } from "../../../tools/measure-capacity";
 import expected from "../../../artifacts/transaction-capacity.json";
 import {
@@ -25,14 +26,39 @@ import {
 test("signed matrix reproduces every byte and resolved role, including setup, init, one/two/three legs", async () => {
   const result = await measureCapacity();
   expect<unknown>(result).toEqual(expected);
-  expect(result.rows.length).toBe(24);
+  expect(result.rows.length).toBe(34);
+  expect(result.rejectedBeforeSigning).toEqual(
+    [1, 3].map((ammConfigs) => ({
+      action: "initialize",
+      version: "v0",
+      ammConfigs,
+      requiredBytes: ammConfigs === 1 ? 1735 : 1799,
+      error: "CAPACITY_EXCEEDED",
+    })),
+  );
   for (const row of result.rows) {
     expect(row.fits).toBe(
       row.version === "v0+lookup" ||
         !["initialize", "execute-3"].includes(row.action),
     );
     expect(row.signatures).toBe(row.action.startsWith("execute-") ? 2 : 1);
+    expect(row.lookupKeys > 0).toBe(row.version === "v0+lookup");
+    if (row.action.startsWith("create-")) {
+      expect(row.computeUnitLimit).toBe(CREATE_COMPUTE_LIMIT);
+      if (row.version === "v0")
+        expect(row.bytes).toBe(
+          row.action === "create-owner-recipient" ? 901 : 933,
+        );
+    }
   }
+  const complete = result.rows.filter(
+    (r) => r.action === "execute-3" && r.ammConfigs === 1,
+  );
+  expect(complete.map((r) => [r.version, r.bytes, r.fits])).toEqual([
+    ["legacy", 1249, false],
+    ["v0", 1251, false],
+    ["v0+lookup", 634, true],
+  ]);
 });
 test("complete is never silently split and signatures cover the whole transaction", async () => {
   const r = registry();
@@ -44,6 +70,7 @@ test("complete is never silently split and signatures cover the whole transactio
     priorityFeeMicroLamports: 0n,
   };
   expect(() => buildTransaction(options)).toThrow("1249");
+  expect(() => buildTransaction({ ...options, version: 0 })).toThrow("1251");
   const tx = buildTransaction({ ...options, lookupTable: lookup(r) });
   const message = tx.message.serialize();
   tx.sign([planner]);

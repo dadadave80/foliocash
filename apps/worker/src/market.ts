@@ -2,10 +2,12 @@ import { isDeepStrictEqual as equal } from "node:util";
 import {
   BuildResponseSchema,
   CREATE_COMPUTE_LIMIT,
+  CreateMandateParamsSchema,
   PlanResponseSchema,
   routeState,
   PortfolioSchema,
   MandateStatusSchema,
+  type AccountRead,
   type CreateMandateParams,
   type DevnetConfig,
   type MandateTerms,
@@ -14,6 +16,7 @@ import {
 import {
   buildCreateAndFundInstruction,
   buildTransaction,
+  checkAccountRead,
   deriveMandateAddress,
   verifyMandateAccount,
 } from "@foliocash/sdk";
@@ -43,6 +46,28 @@ import {
   rent,
   type Chain,
 } from "./chain";
+
+// A fresh recipient may not have received any SOL yet. An existing address
+// must be the wallet itself, never a token account or a program.
+function checkRecipient(
+  account: AccountRead | null | undefined,
+  address: string,
+  slot: string,
+) {
+  if (account === undefined) throw Error("Incomplete recipient read");
+  if (account === null) return;
+  checkAccountRead(account, address, slot);
+  if (account.contextSlot !== slot) throw Error("Mixed recipient context");
+  try {
+    nativeBalance(account, address);
+  } catch {
+    throw new ServiceError(
+      422,
+      "INVALID_RECIPIENT_ACCOUNT",
+      "Enter the recipient’s Solana wallet address. Token accounts and programs cannot receive this payout.",
+    );
+  }
+}
 
 export type ResearchProvider = {
   references: () => Promise<ReferenceSeries>;
@@ -190,20 +215,30 @@ export class Markets {
       references: m.references,
     });
   }
-  async build(p: Principal, params: CreateMandateParams) {
-    const { owner } = p,
+  async build(p: Principal, request: CreateMandateParams) {
+    const params = CreateMandateParamsSchema.parse(request),
+      { owner } = p,
+      separateRecipient = params.recipient !== owner,
       r = this.config.registry;
-    if (
-      params.owner !== owner ||
-      params.recipient !== owner ||
-      params.planner !== this.config.planner
-    )
+    if (params.owner !== owner || params.planner !== this.config.planner)
       throw new ServiceError(
         403,
         "WALLET_MISMATCH",
-        "The owner, recipient or planner does not match the deployment.",
+        "The selected owner or designated planner does not match.",
       );
     assertOwner(owner, r, this.jobs.budget);
+    if (separateRecipient) {
+      try {
+        assertOwner(params.recipient, r, this.jobs.budget);
+      } catch (error) {
+        if (!(error instanceof ServiceError)) throw error;
+        throw new ServiceError(
+          403,
+          "RECIPIENT_INELIGIBLE",
+          "Choose a Solana recipient wallet outside the FolioCash service and market accounts.",
+        );
+      }
+    }
     await this.balances();
     const m = await this.snapshot({ owner });
     this.health.requireReady();
@@ -233,6 +268,7 @@ export class Markets {
       instructions: [buildCreateAndFundInstruction(r, params)],
     });
     const addresses = [owner, mandate];
+    if (separateRecipient) addresses.push(params.recipient);
     const [wallet, fee, accountRent, ataRent] = await Promise.all([
       this.rpc.getMultipleAccounts(addresses, {
         commitment: "confirmed",
@@ -242,6 +278,8 @@ export class Markets {
       rent(this.rpc, 388),
       rent(this.rpc, 165),
     ]);
+    if (separateRecipient)
+      checkRecipient(wallet.accounts[2], params.recipient, wallet.contextSlot);
     const before = BigInt(nativeBalance(wallet.accounts[0], owner));
     const max =
       fee +
@@ -266,6 +304,12 @@ export class Markets {
         "The full funding transaction failed simulation. Refresh balances and review your limits.",
         true,
       );
+    if (separateRecipient)
+      checkRecipient(
+        simulation.accounts[2],
+        params.recipient,
+        simulation.contextSlot,
+      );
     const created = verifyMandateAccount(simulation.accounts[1], mandate, r);
     const estimated =
       before - BigInt(nativeBalance(simulation.accounts[0], owner));
@@ -276,8 +320,9 @@ export class Markets {
       created.accounting.sequence !== "0" ||
       created.accounting.lifecycle !== "active" ||
       created.accounting.spent.some((s) => s !== "0") ||
-      created.recipient !== owner ||
+      created.recipient !== params.recipient ||
       created.owner !== owner ||
+      created.nonceHex !== params.nonceHex ||
       created.planner !== params.planner ||
       !equal(created.terms, params.terms)
     )

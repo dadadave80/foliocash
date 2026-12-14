@@ -11,6 +11,7 @@ import {
 } from "@foliocash/contracts";
 import {
   deriveAta,
+  decodeTransaction,
   encodeMandate,
   encodeRegistry,
   verifySignedTransaction,
@@ -147,8 +148,15 @@ async function rpc(method: string, args: unknown[]) {
       return context([null]);
     case "sendTransaction": {
       record("sends");
-      const signature = await verifySignedTransaction(
-        base64.decode(String(args[0])),
+      const bytes = base64.decode(String(args[0]));
+      const signature = await verifySignedTransaction(bytes);
+      store.setItem(
+        "sentKeys",
+        JSON.stringify(
+          decodeTransaction(bytes).message.staticAccountKeys.map((k) =>
+            k.toBase58(),
+          ),
+        ),
       );
       if (scenario() === "timeout") throw Error("Simulated timeout");
       return signature;
@@ -207,6 +215,7 @@ export const fixtureFetch = (async (
     return failure("No holdings in the second isolated wallet.");
   p.mandates = [position()];
   if (path === "/api/portfolio") {
+    if (mode === "rotated-planner") p.config.planner = key("new-planner");
     if (mode === "exhausted") p.health.grantService = "exhausted";
     return json(p);
   }
@@ -215,7 +224,12 @@ export const fixtureFetch = (async (
     return json(plan(body.terms, route));
   }
   if (path === "/api/mandates/build") {
-    const build = funding(body.params, route);
+    const build = funding(
+      mode === "redirected"
+        ? { ...body.params, recipient: params.owner }
+        : body.params,
+      route,
+    );
     if (mode === "tampered")
       build.transactionBase64 = base64.encode(new Uint8Array(128));
     return json(build);

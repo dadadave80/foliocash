@@ -1,8 +1,7 @@
 {
-  "scope": "Local, synthetic v1 accounts with cryptographically verified Ed25519 signatures. No submission, simulation or live ALT read.",
+  "scope": "Local synthetic accounts. Every row includes verified Ed25519 signatures. Rejections before signing are separately listed by computed size. No submission, simulation or live ALT read.",
   "package": "@solana/web3.js 1.98.4",
   "maxBytes": 1232,
-  "computeUnitLimit": 1400000,
   "priorityFeeMicroLamports": "0",
   "setup": "All three caps positive. The mandate program creates the source and payout ATAs by CPI. No other setup instructions are assumed.",
   "lookup": "Synthetic active table verified from serialized data, containing only shared protocol and registry keys. Recheck actual table before signing.",
@@ -13,10 +12,27 @@
     "registryAndPools": "not_checked",
     "landing": "not_checked"
   },
+  "rejectedBeforeSigning": [
+    {
+      "action": "initialize",
+      "version": "v0",
+      "ammConfigs": 1,
+      "requiredBytes": 1735,
+      "error": "CAPACITY_EXCEEDED"
+    },
+    {
+      "action": "initialize",
+      "version": "v0",
+      "ammConfigs": 3,
+      "requiredBytes": 1799,
+      "error": "CAPACITY_EXCEEDED"
+    }
+  ],
   "rows": [
     {
       "action": "create-owner-recipient",
       "version": "legacy",
+      "computeUnitLimit": 600000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -30,7 +46,23 @@
     },
     {
       "action": "create-owner-recipient",
+      "version": "v0",
+      "computeUnitLimit": 600000,
+      "ammConfigs": 1,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 19,
+      "staticKeys": 20,
+      "resolvedKeys": 20,
+      "lookupKeys": 0,
+      "signatures": 1,
+      "bytes": 901,
+      "remainingBytes": 331,
+      "fits": true
+    },
+    {
+      "action": "create-owner-recipient",
       "version": "v0+lookup",
+      "computeUnitLimit": 600000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -45,6 +77,7 @@
     {
       "action": "create-different-recipient",
       "version": "legacy",
+      "computeUnitLimit": 600000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -58,7 +91,23 @@
     },
     {
       "action": "create-different-recipient",
+      "version": "v0",
+      "computeUnitLimit": 600000,
+      "ammConfigs": 1,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 19,
+      "staticKeys": 21,
+      "resolvedKeys": 21,
+      "lookupKeys": 0,
+      "signatures": 1,
+      "bytes": 933,
+      "remainingBytes": 299,
+      "fits": true
+    },
+    {
+      "action": "create-different-recipient",
       "version": "v0+lookup",
+      "computeUnitLimit": 600000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -73,6 +122,7 @@
     {
       "action": "initialize",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 26,
@@ -87,6 +137,7 @@
     {
       "action": "initialize",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 26,
@@ -101,6 +152,7 @@
     {
       "action": "execute-1",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 15,
@@ -114,7 +166,23 @@
     },
     {
       "action": "execute-1",
+      "version": "v0",
+      "computeUnitLimit": 1400000,
+      "ammConfigs": 1,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 15,
+      "staticKeys": 18,
+      "resolvedKeys": 18,
+      "lookupKeys": 0,
+      "signatures": 2,
+      "bytes": 819,
+      "remainingBytes": 413,
+      "fits": true
+    },
+    {
+      "action": "execute-1",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 15,
@@ -129,6 +197,7 @@
     {
       "action": "execute-2",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 22,
@@ -142,7 +211,23 @@
     },
     {
       "action": "execute-2",
+      "version": "v0",
+      "computeUnitLimit": 1400000,
+      "ammConfigs": 1,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 22,
+      "staticKeys": 24,
+      "resolvedKeys": 24,
+      "lookupKeys": 0,
+      "signatures": 2,
+      "bytes": 1035,
+      "remainingBytes": 197,
+      "fits": true
+    },
+    {
+      "action": "execute-2",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 22,
@@ -157,6 +242,7 @@
     {
       "action": "execute-3",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 29,
@@ -170,7 +256,23 @@
     },
     {
       "action": "execute-3",
+      "version": "v0",
+      "computeUnitLimit": 1400000,
+      "ammConfigs": 1,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 29,
+      "staticKeys": 30,
+      "resolvedKeys": 30,
+      "lookupKeys": 0,
+      "signatures": 2,
+      "bytes": 1251,
+      "remainingBytes": -19,
+      "fits": false
+    },
+    {
+      "action": "execute-3",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 1,
       "instructionCount": 3,
       "folioCashAccountPositions": 29,
@@ -185,6 +287,7 @@
     {
       "action": "create-owner-recipient",
       "version": "legacy",
+      "computeUnitLimit": 600000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -198,7 +301,23 @@
     },
     {
       "action": "create-owner-recipient",
+      "version": "v0",
+      "computeUnitLimit": 600000,
+      "ammConfigs": 3,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 19,
+      "staticKeys": 20,
+      "resolvedKeys": 20,
+      "lookupKeys": 0,
+      "signatures": 1,
+      "bytes": 901,
+      "remainingBytes": 331,
+      "fits": true
+    },
+    {
+      "action": "create-owner-recipient",
       "version": "v0+lookup",
+      "computeUnitLimit": 600000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -213,6 +332,7 @@
     {
       "action": "create-different-recipient",
       "version": "legacy",
+      "computeUnitLimit": 600000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -226,7 +346,23 @@
     },
     {
       "action": "create-different-recipient",
+      "version": "v0",
+      "computeUnitLimit": 600000,
+      "ammConfigs": 3,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 19,
+      "staticKeys": 21,
+      "resolvedKeys": 21,
+      "lookupKeys": 0,
+      "signatures": 1,
+      "bytes": 933,
+      "remainingBytes": 299,
+      "fits": true
+    },
+    {
+      "action": "create-different-recipient",
       "version": "v0+lookup",
+      "computeUnitLimit": 600000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 19,
@@ -241,6 +377,7 @@
     {
       "action": "initialize",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 26,
@@ -255,6 +392,7 @@
     {
       "action": "initialize",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 26,
@@ -269,6 +407,7 @@
     {
       "action": "execute-1",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 15,
@@ -282,7 +421,23 @@
     },
     {
       "action": "execute-1",
+      "version": "v0",
+      "computeUnitLimit": 1400000,
+      "ammConfigs": 3,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 15,
+      "staticKeys": 18,
+      "resolvedKeys": 18,
+      "lookupKeys": 0,
+      "signatures": 2,
+      "bytes": 819,
+      "remainingBytes": 413,
+      "fits": true
+    },
+    {
+      "action": "execute-1",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 15,
@@ -297,6 +452,7 @@
     {
       "action": "execute-2",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 22,
@@ -310,7 +466,23 @@
     },
     {
       "action": "execute-2",
+      "version": "v0",
+      "computeUnitLimit": 1400000,
+      "ammConfigs": 3,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 22,
+      "staticKeys": 25,
+      "resolvedKeys": 25,
+      "lookupKeys": 0,
+      "signatures": 2,
+      "bytes": 1067,
+      "remainingBytes": 165,
+      "fits": true
+    },
+    {
+      "action": "execute-2",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 22,
@@ -325,6 +497,7 @@
     {
       "action": "execute-3",
       "version": "legacy",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 29,
@@ -338,7 +511,23 @@
     },
     {
       "action": "execute-3",
+      "version": "v0",
+      "computeUnitLimit": 1400000,
+      "ammConfigs": 3,
+      "instructionCount": 3,
+      "folioCashAccountPositions": 29,
+      "staticKeys": 32,
+      "resolvedKeys": 32,
+      "lookupKeys": 0,
+      "signatures": 2,
+      "bytes": 1315,
+      "remainingBytes": -83,
+      "fits": false
+    },
+    {
+      "action": "execute-3",
       "version": "v0+lookup",
+      "computeUnitLimit": 1400000,
       "ammConfigs": 3,
       "instructionCount": 3,
       "folioCashAccountPositions": 29,
