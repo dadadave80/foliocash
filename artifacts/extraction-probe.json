@@ -1,0 +1,52 @@
+{
+  "checkedAt": "2026-12-14T21:19:32.875099+00:00",
+  "route": "translated_core",
+  "scope": "Initial extraction probe only. Verification in progress.",
+  "commit": "8ca7cc14c75f4fc14ea41bcd6dd3995e32a6ad0a",
+  "sha256": {
+    "crates/mandate-core/src/arithmetic.rs": "7d87c34a7e01bca1fff92739b526ac55dfadfe447e4e94c43dfc0092f735f7c0",
+    "crates/mandate-core/src/lib.rs": "663cc1f990d0f99e95f1154c70245739082d645fa3a6297ce707373c1d989381",
+    "crates/mandate-core/src/transition.rs": "e16d06132287a82346782e40771b4e766abc526092ac672e0760ac1df2ad9155",
+    "crates/mandate-core/src/types.rs": "23cc531c0b7cdc838b1b02e520c1d84c8d1fd4f636f73cfa1c6c42a5fe830202",
+    "crates/mandate-core/Cargo.toml": "a152d3517a14c5c3333520239252ffc50f7c73449896c0e50a2835bb6f2f88b7",
+    "tools/extract-core.sh": "ab45da734e0a14115d0aaa9e625023893bbaf3cab9774b1692e7afafaad6eaf8",
+    "proofs/FolioCash/Generated/Funs.lean": "149fbe1164a164964837230ba51a9d2cc4652d875ee83b04897d51cc6d62a6a9",
+    "proofs/FolioCash/Generated/Types.lean": "2a0aa0ff4797b8ebb421a15ce50a6215eac39a72ef05650f7d994b7257e2ebfe"
+  },
+  "versions": {
+    "lean": "4.36.0",
+    "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+    "aeneas": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+    "aeneasRelease": "nightly-2026.12.14-b89ab1e",
+    "charon": "0.1.341 (f981ec142c425fd41aa6b1087112af0cb55c9409)",
+    "rust": "nightly-2026-11-25"
+  },
+  "probeCommands": [
+    "bash tools/extract-core.sh --write",
+    "bash tools/extract-core.sh",
+    "cd proofs && lake --wfail build",
+    "cd proofs && lake env leanchecker FolioCash"
+  ],
+  "preparation": "tools/install-extraction.sh pins binaries and fetches the mathlib closure. Extraction invokes Charon with the Aeneas preset on mandate-core, no feature switches.",
+  "observations": [
+    "First pass isolated an unsupported Rust formatter method in derived Debug. Both groups of derived Debug implementations are excluded. No transition code was omitted or rewritten.",
+    "Regeneration matched after printer-only whitespace normalization. No generated axiom, opaque declaration or external stub.",
+    "Both generated modules and representative theorems compiled. Lean kernel replay returned zero."
+  ],
+  "theorems": {
+    "FolioCash.stopAtTarget": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ],
+    "FolioCash.rejectZeroDenominator": [
+      "propext",
+      "Classical.choice",
+      "Quot.sound"
+    ]
+  },
+  "limits": [
+    "The probe uses the Aeneas scalar, array, standard library and result semantics. It assumes the soundness of translation.",
+    "Additional properties, wrapper call sites and deployed code correspondence require separate verification."
+  ]
+}
