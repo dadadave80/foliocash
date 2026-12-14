@@ -427,7 +427,7 @@ test("a signed launch binds the complete budget, frozen mapping and all original
     },
     payer,
   );
-  expect(bindRuntime(manifest, config, b, mapping).registryHash).toBe(
+  expect(bindRuntime(manifest, config, b, mapping, x).registryHash).toBe(
     registry.registryHash,
   );
   verifyTerms(x, config, snapshot.costs, b);
@@ -453,9 +453,31 @@ test("a signed launch binds the complete budget, frozen mapping and all original
             : offline(),
     };
     expect(() => verifyTerms(x, config, snapshot.costs, changed)).toThrow();
-    expect(() => bindRuntime(manifest, config, changed, mapping)).toThrow();
+    expect(() => bindRuntime(manifest, config, changed, mapping, x)).toThrow();
   }
-  expect(() => bindRuntime(manifest, config, b, { id: "replaced" })).toThrow();
+  expect(() =>
+    bindRuntime(manifest, config, b, { id: "replaced" }, x),
+  ).toThrow();
+  // A valid signature under a key supplied only by a replacement bundle is insufficient.
+  const replacement = Keypair.generate();
+  const budget = { ...b, bootstrapAuthority: replacement.publicKey.toBase58() };
+  const { attestation: _, ...original } = manifest;
+  const forged = attest(
+    { ...original, budgetHash: manifestHash(budget) },
+    replacement,
+  );
+  expect(() =>
+    verifyLaunchSignature(forged, budget.bootstrapAuthority),
+  ).not.toThrow();
+  expect(() => bindRuntime(forged, config, budget, mapping, x)).toThrow(
+    /externally configured/,
+  );
+  expect(() =>
+    bindRuntime(manifest, config, b, mapping, {
+      ...x,
+      programAddress: offline(),
+    }),
+  ).toThrow(/externally configured/);
   expect(() =>
     verifyLaunchSignature(
       { ...manifest, allocation: {} },

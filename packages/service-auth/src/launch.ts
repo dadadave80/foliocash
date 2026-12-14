@@ -1,6 +1,14 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { base58 } from "@scure/base";
-import { type DevnetConfig, type LaunchBudget } from "@foliocash/contracts";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import {
+  AddressSchema,
+  DevnetConfigSchema,
+  LaunchBudgetSchema,
+  type DevnetConfig,
+  type LaunchBudget,
+} from "@foliocash/contracts";
 
 export const manifestHash = (v: unknown) =>
   createHash("sha256").update(JSON.stringify(v)).digest("hex");
@@ -40,8 +48,16 @@ export function bindRuntime(
   config: DevnetConfig,
   budget: LaunchBudget,
   benchmarks: unknown,
+  trusted: { bootstrapAuthority: string; programAddress: string },
 ) {
-  const report = verifyLaunchSignature(input, budget.bootstrapAuthority);
+  if (
+    AddressSchema.parse(trusted.bootstrapAuthority) !==
+      budget.bootstrapAuthority ||
+    AddressSchema.parse(trusted.programAddress) !==
+      config.registry.programAddress
+  )
+    throw Error("Launch does not match externally configured identities");
+  const report = verifyLaunchSignature(input, trusted.bootstrapAuthority);
   if (
     config.genesisHash !== budget.genesisHash ||
     config.registry.registryHash !== budget.registryHash ||
@@ -54,4 +70,26 @@ export function bindRuntime(
   )
     throw Error("Runtime identities differ from the signed launch");
   return report;
+}
+
+/** The pins are provisioned separately from the signed launch bundle. */
+export async function readLaunch(
+  env: Record<string, string | undefined>,
+  root: string,
+) {
+  const read = async (name: string) =>
+    JSON.parse(await readFile(resolve(root, name), "utf8")) as unknown;
+  const [input, registry, limits, benchmarks] = await Promise.all([
+    read(env.FOLIOCASH_MANIFEST_PATH ?? "artifacts/bootstrap-manifest.json"),
+    read(env.FOLIOCASH_REGISTRY_PATH ?? "config/devnet.json"),
+    read(env.FOLIOCASH_LAUNCH_BUDGET_PATH ?? "config/launch-budget.json"),
+    read(env.FOLIOCASH_BENCHMARKS_PATH ?? "config/benchmarks.json"),
+  ]);
+  const config = DevnetConfigSchema.parse(registry),
+    budget = LaunchBudgetSchema.parse(limits);
+  const report = bindRuntime(input, config, budget, benchmarks, {
+    bootstrapAuthority: env.FOLIOCASH_BOOTSTRAP_AUTHORITY ?? "",
+    programAddress: env.FOLIOCASH_PROGRAM_ID ?? "",
+  });
+  return { report, config, budget, benchmarks };
 }

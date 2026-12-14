@@ -275,7 +275,7 @@ export async function auditLaunch(
     rawBenchmarks,
     config.registry.sources.map((s) => s.mint),
   );
-  const report = bindRuntime(manifest, config, budget, mapping);
+  const report = bindRuntime(manifest, config, budget, mapping, x);
   const costs = costsSchema.parse(report.costs);
   const { contextSlot: _, ...cpmm } = await verifyCpmm(rpc);
   const { contextSlot: __, ...rates } = await readFeeConfig(

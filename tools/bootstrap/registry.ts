@@ -99,6 +99,7 @@ export async function verifyExecutable(
   return {
     address: input.programAddress,
     programData: address.toBase58(),
+    bytes: programBytes.length,
     slot: raw.readBigUInt64LE(4).toString(),
     upgradeAuthority: input.upgradeAuthority,
     sha256: input.programSha256,

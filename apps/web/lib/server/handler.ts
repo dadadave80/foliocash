@@ -1,7 +1,6 @@
-import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { verification } from "./verification";
 import {
-  DevnetConfigSchema,
   ApiErrorSchema,
   SERVICE_HEADER,
   WALLET_HEADER,
@@ -10,6 +9,7 @@ import {
 import { verifyRegistry } from "@foliocash/sdk";
 import {
   authenticate,
+  readLaunch,
   privyProvider,
   ServiceError,
   readJson,
@@ -61,14 +61,7 @@ export function workerUrl(raw: string | undefined) {
 
 /** Read-only public manifest. Owner recovery can read it during a worker outage. */
 export async function publicDeployment(env: Env) {
-  const path = resolve(
-    process.cwd(),
-    "../..",
-    env.FOLIOCASH_REGISTRY_PATH ?? "config/devnet.json",
-  );
-  const config = DevnetConfigSchema.parse(
-    JSON.parse(await readFile(path, "utf8")),
-  );
+  const { config } = await readLaunch(env, resolve(process.cwd(), "../.."));
   verifyRegistry(config.registry);
   return config;
 }
@@ -89,6 +82,8 @@ export async function handleWebRequest(
       );
     if (path === "/api/healthz" && request.method === "GET")
       return json({ ok: true });
+    if (path === "/api/verification" && request.method === "GET")
+      return json(await verification(env));
     if (env.NEXT_PUBLIC_SOLANA_CLUSTER !== "devnet")
       throw new ServiceError(
         503,

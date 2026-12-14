@@ -1,4 +1,8 @@
 import { test, expect } from "bun:test";
+import {
+  proofSummary,
+  verification,
+} from "../../apps/web/lib/server/verification";
 import { handleWebRequest, workerUrl } from "../../apps/web/lib/server/handler";
 import {
   SERVICE_HEADER,
@@ -7,6 +11,24 @@ import {
 } from "@foliocash/contracts";
 import { registry, create } from "../../packages/sdk/tests/fixtures";
 const shared = "a".repeat(48);
+test("only the independently checked theorem and source inventory gets a historical proof label", async () => {
+  const report = await Bun.file("artifacts/proof-status.json").json();
+  const verified = await verification({}, process.cwd());
+  expect(verified.theoremCount).toBe(64);
+  expect(verified.sourceCommit).toBe(report.sourceCommit);
+  expect(verified.upgradeAuthority).toBeNull();
+  for (const override of [
+    { status: "blocked" },
+    { workingProofChanges: true },
+    { route: "model" },
+    { hashes: {} },
+    { theorems: {} },
+    { checks: [] },
+    { label: "Verified app" },
+  ]) {
+    expect(proofSummary({ ...report, ...override }).theoremCount).toBe(0);
+  }
+});
 const origin = "http://localhost:3000";
 const env = {
   NEXT_PUBLIC_SOLANA_CLUSTER: "devnet",

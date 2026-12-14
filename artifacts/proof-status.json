@@ -1,0 +1,720 @@
+{
+  "checkedAt": "2026-12-14T21:52:02.082Z",
+  "status": "verified",
+  "route": "translated_core",
+  "label": "Lean-checked properties of the translated Rust accounting core.",
+  "sourceCommit": "0bf3e12180d322e62a88cf49925ac3a7115d2ee3",
+  "workingProofChanges": false,
+  "hashes": {
+    "Cargo.lock": "5f96eac51c5ee316de555740c9766bc72a6716f6dc9333b46d2b99140a9c6107",
+    "Cargo.toml": "e0aeb67e2528569e740615e2596aadca928b9be1dc7a7260e65304839c99c4fc",
+    "artifacts/extraction-probe.json": "12b4465835dfafb805e897dacd44724b57e96935ad59279839313c58f692086b",
+    "crates/mandate-core/Cargo.toml": "a152d3517a14c5c3333520239252ffc50f7c73449896c0e50a2835bb6f2f88b7",
+    "crates/mandate-core/src/arithmetic.rs": "7d87c34a7e01bca1fff92739b526ac55dfadfe447e4e94c43dfc0092f735f7c0",
+    "crates/mandate-core/src/lib.rs": "663cc1f990d0f99e95f1154c70245739082d645fa3a6297ce707373c1d989381",
+    "crates/mandate-core/src/transition.rs": "e16d06132287a82346782e40771b4e766abc526092ac672e0760ac1df2ad9155",
+    "crates/mandate-core/src/types.rs": "23cc531c0b7cdc838b1b02e520c1d84c8d1fd4f636f73cfa1c6c42a5fe830202",
+    "crates/mandate-core/tests/properties.rs": "03af96ea91de639fb9f2a5c38dd4bb71f153365b5dd0ddba3f004142632e6408",
+    "crates/mandate-core/tests/transitions.rs": "5dc0786abf7c8f7c1301b753f15daf10fd97be5ccb165a96945b554f193faa51",
+    "crates/mandate-wire/Cargo.toml": "7c04f1011b24e752ab3339bbdef431362ed3e247306b2845137fd230376ccf6b",
+    "crates/mandate-wire/src/error.rs": "7f9fe9d30a14285ad08277024f3328c831a1768c2baae61f661e2d6a854cd2e8",
+    "crates/mandate-wire/src/ids.rs": "1bd285c425b932d9cd16c100ffacc27e64a2c53b56f496ec1b78bad43fea7bce",
+    "crates/mandate-wire/src/lib.rs": "2c25cd002c342639844e9c6aa587b058a34fc740bde7a53a7679356a552d3464",
+    "crates/mandate-wire/src/state.rs": "2b69ea626668439b5db8ea7c24c90564458cdf98ebcf5fd657e6651d54bb579c",
+    "programs/foliocash/Cargo.toml": "a0cd810738e3760c12ce0bf541111364a89b6770863a510cf6062362248ffc6c",
+    "programs/foliocash/src/adapters/mod.rs": "d683c3d03e9e48d8d432f55664432e310e626f37f2fc2e7b7eb30af356bea989",
+    "programs/foliocash/src/adapters/raydium_cpmm.rs": "5bd597408e1f706151e4b7234351b909dc53fe3ca700ee808fb8bdabc1de5629",
+    "programs/foliocash/src/entrypoint.rs": "1cccef029c4ef68b93fad5275273c9b17aa845c86f055e84b8f547210da0b967",
+    "programs/foliocash/src/error.rs": "5d4747a466e2cccfead16d75c98bca6fe3682d27e06342ef5db3f7f3aa1e5824",
+    "programs/foliocash/src/lib.rs": "e303c852c3a8aff52a46473f30e38aa635acbff451e855c667969d7b10ca5826",
+    "programs/foliocash/src/processor/cancel.rs": "76fd67d12aeb2d862c64e2686c339c29ffb066a37715c95c44fe6687e9222ec9",
+    "programs/foliocash/src/processor/create.rs": "02337211c65e6cbd593fc765c5d67d886058701ecf96a7b7577174cb1fe2246e",
+    "programs/foliocash/src/processor/execute.rs": "0468aef16b2b0b9fdeb9d1b65934d94c371d566c2e641d58daeeff0c718f986b",
+    "programs/foliocash/src/processor/initialize_registry.rs": "7028e0c6c01f8bcfd2a78456555adfeb088801ab0653f492e75479bb84eae9ed",
+    "programs/foliocash/src/processor/mod.rs": "d5f7e1b3ab805831fa4f2c26f52458f6028efd0db286c81edf60c61c9ef7aae0",
+    "programs/foliocash/src/processor/recover.rs": "ab5104fcebf427a9ce84326134a554037e5cb47a0e8eda3e908ce3b3c4e334ec",
+    "programs/foliocash/src/state.rs": "e4f4af6adaadd6f2ed72ec7c3b028244910b88b7ccb6260f11f95f1d76db8403",
+    "programs/foliocash/src/validation.rs": "e88b0a76a87d28ce91a4dd1bbf44c47ea5d47c1a1dabea7773cca4721874e57e",
+    "proofs/FolioCash/AxiomAudit.lean": "fea4c0f7075835be93a2bf684057fce43818989d82d9d08e65a636b4e84d6d62",
+    "proofs/FolioCash/Generated/Funs.lean": "149fbe1164a164964837230ba51a9d2cc4652d875ee83b04897d51cc6d62a6a9",
+    "proofs/FolioCash/Generated/Types.lean": "2a0aa0ff4797b8ebb421a15ce50a6215eac39a72ef05650f7d994b7257e2ebfe",
+    "proofs/FolioCash/Properties/Accounting.lean": "8c119c3da8eded5d42f7205d73675e427f7bb4bf3a0040b1c13c7aa2f71e5910",
+    "proofs/FolioCash/Properties/Characterization.lean": "bf182c7a20d1e032038f3132aac59467ac5fdfef6116307c3ca9fc574bd103e4",
+    "proofs/FolioCash/Properties/Examples.lean": "422efe4a6ac65621207075a60248f4f61fdecace6b1610cbdac108736524f5d8",
+    "proofs/FolioCash/Properties/Floors.lean": "347424e9a495f3e7ea46a491479febb314615296980ed92fc466594a4c6c0bd3",
+    "proofs/FolioCash/Properties/Leg.lean": "87cea7af8d10808a84a31bc4a263f8a85460bcb8bacfdc3e58dce8e7979f0e6d",
+    "proofs/FolioCash/Properties/Lifecycle.lean": "ee4d61d4584f7d73dc596ecb6757ba5751033a09d91aef6a7d52f969167f1424",
+    "proofs/FolioCash/Properties/Modes.lean": "6d968727132310549f8526d8e6958aa3cb4c4756dbab1506eb5504f2e38d6502",
+    "proofs/FolioCash/Properties/Terms.lean": "fe403d8356dda4794d479b89d5c8801c6a985b5f7184878126f158e4a7cfc0a0",
+    "proofs/FolioCash/Properties/Total.lean": "39e7a626c3cf60b4cb755e50453c41d43e8ac2bec58662446b64b85c84b0c07e",
+    "proofs/FolioCash/Properties/Trace.lean": "2b5065279804575f9bdd7cce4cbec0397575496ad1929855998ddaa06febe86e",
+    "proofs/FolioCash/Spec.lean": "45201d3bf11e775d8e929b34bba1c777e357a881f138557f5fe30d6ab9e57b6c",
+    "proofs/lake-manifest.json": "479bd9507749850db60d3fb7c579f151b5c8a3edb02bc059d5dc0af099df85c2",
+    "proofs/lakefile.lean": "3c102610ecb609fb041abacb0849e83d726ac13bb603df93f1ce09a51efcf519",
+    "proofs/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
+    "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
+    "test-vectors/core/boundaries.json": "fdf4be77d0bcc411d3ce902884a46651128d3a247e6b07af97e279d2ab3b7c9c",
+    "tools/build-sbf.sh": "f44bc102aebc69fb61301608ec8af00afa5cb06b2aae9451744d7da26847f45d",
+    "tools/check-proof-status.ts": "63c3a411cfcdfb983f4b63c790025aab29ec62e689b5400eeb78b1bc8df66727",
+    "tools/extract-core.sh": "ab45da734e0a14115d0aaa9e625023893bbaf3cab9774b1692e7afafaad6eaf8",
+    "tools/install-extraction.sh": "1605c592f63feb557a6ebb091c9400746887864175922b1c4b17e9279411a1f1"
+  },
+  "reviewed": {
+    "core": "9cf86e5ce18fae92d23951914f1c11c76513ffcd7c78a8895d137cfa6726df66",
+    "wrapper": "0fed409063f7171bfe01fbf165f80dbfb5a11afc2bbce396addd96a8f1f44f7c",
+    "generated": "95bd792886f2b12fd3aa233349a1bc94498365ce7ad2cf91ffcd5d7b6e915ab4",
+    "statements": "4c80e97ea803ef7b4897c5656558260d83cbf0ed123235452dabea7ee43e7c12",
+    "tooling": "337df30153b805e07eaa65400a0c40319633d5340cce6f321d209fbfeb266252",
+    "regression": "494570c3e90eb1e25fc2a78cdeebb368ea6e8afa8cf78026f6738694d1004292"
+  },
+  "checkedTypes": "7e742c6ee794773f972897d28b93b7d621006b9dd97306e19fd98ba8f90a1e37",
+  "versions": {
+    "lean": "Lean (version 4.36.0, arm64-apple-darwin24.6.0, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+    "lake": "Lake version 5.0.0-src+611c117 (Lean version 4.36.0)",
+    "aeneas": "aeneas nightly-2026.12.14-b89ab1e",
+    "aeneasCommit": "b89ab1eb38812ae8d668fae9974bbb92ca3eb37f",
+    "charon": "0.1.341 (f981ec142c425fd41aa6b1087112af0cb55c9409)",
+    "extractionRust": "rustc 1.102.0-nightly (739adecd4 2026-11-24)",
+    "hostRust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "bun": "1.4.5",
+    "archive": ".tools/aeneas-macos-aarch64.tar.gz",
+    "archiveSha": "4010869075a5644a9ef77c7d7833d8f9bf2e06b79eca74fd56bd24731d98dc85",
+    "backendSha": "1fb38858377feca31da99d7199991bada8e8b50dfea91c65e6cde67c1d29e0ff",
+    "binaries": {
+      ".tools/extraction/aeneas": "85804a7a43ea2a76625f2045f4d097686005f06b579295687f141af018a8cd93",
+      ".tools/extraction/charon": "6443278eab35ce58192a5a178920ef7eafbf678f3fb6525e1e901fd48f087610",
+      ".tools/extraction/charon-driver": "c4cb71a2e69a54c12a3ce1128455f24281e1bb2164882d6134657c1e0aa7ab3b",
+      "lean": "a4c5d3dfc1672faf014e59bd17724035259ff0d22a4ffbdf5a75e142f564817e",
+      "leanchecker": "30ef5b70a29002c8835d6a44979876daad8c75380b7a95c05720750f403a0092",
+      "lake": "a0e516de0ba03a26cb90c80f06666022ef9de3f0943f8b26e9b902d229b43ebe"
+    },
+    "imports": {
+      "mathlib": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "plausible": "054b228ce0ac61d767c6e71ba73a24728f191b72",
+      "LeanSearchClient": "4fb58e749ef3fc0395fe274f6cab70c2ea85f1c9",
+      "importGraph": "8370c640afcd1cc3fb1cb9bf1560cc66eafee5e0",
+      "proofwidgets": "2f0f3520daeac2d9310ff25b7a877a0e5cdaa203",
+      "aesop": "66ff77cf0c4c898799e4b94d14db55f7a02d0c5a",
+      "Qq": "ff055a2fcc835935e0ae607339b455a5f5896b4b",
+      "batteries": "b4b25a3886a16daacaf6615c2eea7170a6e8f458",
+      "Cli": "50810f72af7618bee62fe9800dc26e806c188703"
+    }
+  },
+  "ci": null,
+  "checks": [
+    {
+      "name": "Review pinned Rust, generated code, wrapper and proof inputs",
+      "elapsedMs": 10
+    },
+    {
+      "name": "Verify toolchain, binaries and pinned Lake imports",
+      "elapsedMs": 2798
+    },
+    {
+      "name": "cargo test --locked --offline -p mandate-core --test transitions --test properties",
+      "elapsedMs": 239
+    },
+    {
+      "name": "bash tools/extract-core.sh",
+      "elapsedMs": 2520
+    },
+    {
+      "name": "cd proofs && lake --wfail build",
+      "elapsedMs": 5427
+    },
+    {
+      "name": "cd proofs && lake env lean -DwarningAsError=true FolioCash/AxiomAudit.lean",
+      "elapsedMs": 10274
+    },
+    {
+      "name": "Match elaborated statements and transitive axiom lists",
+      "elapsedMs": 1
+    },
+    {
+      "name": "Reject absent audits, changed types, unsupported trust and input drift",
+      "elapsedMs": 9
+    },
+    {
+      "name": "cd proofs && LEAN_NUM_THREADS=1 lake env leanchecker --verbose --fresh FolioCash.AxiomAudit",
+      "elapsedMs": 126568
+    },
+    {
+      "name": "Confirm checked inputs did not change during verification",
+      "elapsedMs": 21
+    }
+  ],
+  "theorems": {
+    "FolioCash.stopAtTarget": {
+      "statementSha256": "3ef75729ddc7dc15051283b000194479f92a147b4efa7564e0744f7e07fe8b8b",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectZeroDenominator": {
+      "statementSha256": "680d0a00404c94261c1d9fd68fd67f8c4b13f2297448284d66ac5b3a47649e82",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.index3": {
+      "statementSha256": "ddb06975eb816f46f57eb8704faa7ef2cbad9f4ef8074bf9a1cc555e1b158041",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.update3": {
+      "statementSha256": "2bcbbc8607ae9df58639177ca73c49cde0e74b59de13f7b0b47814aabfc102c0",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.assetSet": {
+      "statementSha256": "48a667a416ea4d63784ea14062597e9bff3eb8219df0f2321ab644cce0151dab",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.assetUnchanged": {
+      "statementSha256": "43aa901e57ca1a19261de81495f4364b943eb7d3cf0ffda7d22e91cd304878ae",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.accountingBounds": {
+      "statementSha256": "13e23d680cfba7fb0acc49768a5fddba048efc90deea84f775b5e55200bdc0f2",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.checkedAddSome": {
+      "statementSha256": "a491d0c5efa2eef723bc670cdeaee092b48fce1f92ae885bf66b2d931eb07f0b",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.startExact": {
+      "statementSha256": "1f0c85a0a2cfe1eba75c22abe43e6b91c91dd4593e2a60d28b03cc29899bc3fe",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.legExact": {
+      "statementSha256": "47f27a438381ac881a612d034e90e429cb927de8fd66a6e6f058fdd88a1236ea",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.finalizeExact": {
+      "statementSha256": "2dbea233ec032eb09be0c05b97a695202d270a214900837c39802898b3b8c447",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.invalidStartReturnsError": {
+      "statementSha256": "bde8b589484b6e2acef0de67763a0b11380897225be4a4bd67ef75fd066833bc",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.invalidLegReturnsError": {
+      "statementSha256": "76231ba03f802e5a53a4f885ddcf66a9429d05ae6ff671d9c0bed55548429cfa",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.invalidFinalizationReturnsError": {
+      "statementSha256": "3a9ed8a04db817e2174801ca5eada9a7721de2e769eb050fdb86387483878781",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.patientTwoUnits": {
+      "statementSha256": "dafc4991362ad0d39aa1dcd3aeac0a2bc14130695ebefba1e414888c646520d2",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.completeHundred": {
+      "statementSha256": "7b4b858147cba136a3adfbf409e44dffe5b4a1eb7aca810d502d4755f5b323cf",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.completeOneShort": {
+      "statementSha256": "0b75f1d00fce56beae2ec93a59231c9bb1ca6e6ee6c25a9cea9eccc17cb2f306",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.earlyStopAtCeiling": {
+      "statementSha256": "436e872bfb27ad9b190ce61c880328e3566d194eba32fabd70128fa1ea029bc5",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.boundaries": {
+      "statementSha256": "b538e225e54f741eafd1325e833ea6cf1e4c597c3c55dac94f2928c88d78a07c",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.rejectionBoundaries": {
+      "statementSha256": "cf7e31af64ef6b1cafa71375e46f878360ac75d554189889d8aa7c52cd9fefb1",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.overflowAndCancellation": {
+      "statementSha256": "210935153702cb91fa7b2178b160d22d91214f50c50489a4d5c498b4f7984428",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.Examples.protectedAndInvalid": {
+      "statementSha256": "c782ab0149fb70a4eb4ef9202a7fb787393fda19763501a4847b9d500d97de40",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.resultOfSpec": {
+      "statementSha256": "81cf368341795dae3f6fb57981d27fcf6c348d33d90589085ef2c87b7f5a2169",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.checkedAddExact": {
+      "statementSha256": "345bf991494ceec9ce9551550f075d42725f118d0f5064a2e4de8f483d77faf9",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.checkedAddOverflow": {
+      "statementSha256": "9300f00622459cd9623f14ac9b3a2ec91be7d0df038170389338f35daf94d741",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.ceilingExact": {
+      "statementSha256": "c7fee055b8fe47d3e0812107b7dadca48ee1f54b2fc1b587023712d132a5d4cf",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.ceilingOverflow": {
+      "statementSha256": "ede597a7b19ef916835b4e41efadd34f0c2f4d8663fbb8422064e227917e8694",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.productExact": {
+      "statementSha256": "f075178063119341c5d3d303e79f7b0220d1fe12bc86a88c340096ba3f500c21",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.floorExact": {
+      "statementSha256": "43b8cbb23cdda04ca26f9511068e869d8f0ea7845e2aebb879af0cf5745b2ae0",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.sourceBit": {
+      "statementSha256": "ad14ba0b9a47a36e2ae347a71e392ca99d871ea418dca23e939a58b7395befa4",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.acceptedLeg": {
+      "statementSha256": "fb782128f2e7adea9d5a7f85b25b25c9955f9cb3337e0e88f74012a9c0037068",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.preservesBounds": {
+      "statementSha256": "7795010eb7440681283dd2168771fa3c81701d3fbc46f6e9cf86bd09f89ee2ac",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectProtected": {
+      "statementSha256": "c10da3dda53daae33c0086699cdf059b5dedaaaa7becd1ac07ada1a7078982dd",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectAfterTarget": {
+      "statementSha256": "8ccd4cea6cb1c35e8caca0504f10432a9489577f9610a38c6bea8495d788f062",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectBadIndex": {
+      "statementSha256": "a7cd4eb46bee431f5cac307d02decb581a1977ead0738797d7e5e477aac5f7bc",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.inactiveTest": {
+      "statementSha256": "ff695eddee2fbd6e29ea036b502da15652fad8c06436fe250c8e03dc160dc5fd",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.completedTest": {
+      "statementSha256": "168d90cef1829496e0e6a792488d4e3c97c5887570e9c9db542615660ed82e45",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.kindTest": {
+      "statementSha256": "55f1a2d41ec942093df3000d213edb2ed503119797972bb0b2fe02494ea31774",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.policyTest": {
+      "statementSha256": "54ad73886eef77c421505c9d86feca8f298e9383a9657a7bc209eaca30559d88",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.bindSuccess": {
+      "statementSha256": "1a75ec849fd87bb7eb3d797debfadf1c1cf0f75c80e9959583c0f0a8d060837f",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.validPolicyClock": {
+      "statementSha256": "a958a04d506f87678cc6c2e5123c4f6ba0d946ef753fad797b16343aeb1c803b",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.beginGuards": {
+      "statementSha256": "0c828574404daad6da7448ad6ab4aac0c1944830ccd620c331086123a580d124",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectTerminal": {
+      "statementSha256": "a8fef1bf9fbe29ccbcb8cf3d60a1990ab80bdaa4c797e173ad5229d005dfa3b0",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectInvalidStart": {
+      "statementSha256": "beb22aa48f896faa7ee10eba3960c9608be873d146869111da5b9d334cbb9869",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectExpired": {
+      "statementSha256": "426949aa12c7710858c4bdb388715861d16e524c19d387d9dc6183e026107849",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectStale": {
+      "statementSha256": "f5a0224e900c95b66d3ffe80c1e64b14bd5c2dcb5d440dd1b191a9e44a40d907",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.cancelExact": {
+      "statementSha256": "0a37a7ff4c45b39d006d5f5e58d46c291da34421daa6bd76f680e185fc58f4e7",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.recoveryGate": {
+      "statementSha256": "20789bdce03f15858af6aecc21c4f95288c2cec49d4cf0096467a616b88fa9fd",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.successfulFinalization": {
+      "statementSha256": "cadf1f098c83e8ecc41b75ecd6792d087211964ebfd5b4ca88fef186fb803afe",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.completeShortfall": {
+      "statementSha256": "a186a6aa464d14ea0ed4a69beae53b500e57a05b29c934189d19b852b6e82e06",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.rejectIncomplete": {
+      "statementSha256": "1f012ea2bf30025fb261a67b0f03c9cd9769b7354e1ef882eb7b241f1b0def99",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.sequenceOverflow": {
+      "statementSha256": "213b762946a65285ed5c3f4c3a35d36039b594042d5353bd090cdf844e8967b7",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.ceilingSafe": {
+      "statementSha256": "88d1242b4dd4b08651cbce05d577653e8a6c2b42efdfa45de1b5d694571f19cb",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.termsExact": {
+      "statementSha256": "9546467fcdf042b584e0e977e75e09fe3bdda8e3f74a5b2100aa867541056ffd",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.validatePolicyExact": {
+      "statementSha256": "046536b7ff36028e0565704d2c2d956c66b3d3726927a77ae8139fa7ee890f57",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.validateAccountingTotal": {
+      "statementSha256": "de1c88bce8070a40105ec45bf7d59dfe2c8ac899b7b35d8ec42f9f949c113d0a",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.validateAccountingExact": {
+      "statementSha256": "cb61ce75514e0d66302372889d5bec5ce8c291155e84aa6e21afa2c1e18bfcc5",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.beginTotal": {
+      "statementSha256": "c482cc7b7e70b22dabb03f888089b66246f5091b58b580a514cd55d9ed54355d",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.beginExact": {
+      "statementSha256": "bb119f8618260378488c91182a51e9ee3c3bb67a86dae343c2c916e8331f1721",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.legTotal": {
+      "statementSha256": "58f9888c429807c402f391cce7c30c208ae97f8d83848d4b4c7f07597147243f",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.finalizeTotal": {
+      "statementSha256": "e911ba1f11e30d6f3428dbc651b4bfc857ad9f5812fc6baf119aab2cea58bed3",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.acceptedPrefix": {
+      "statementSha256": "d469c0fbaa8f95f9d9d3a85217846db867170fe2f3c0bfa7f1d043ce8c89a917",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.committedBatch": {
+      "statementSha256": "f60bdc2ad5149302d6b970655f28f18e7954553484e62bc88dc34f1f1bdf16c3",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    },
+    "FolioCash.historyExact": {
+      "statementSha256": "ac7cdbb5a86a36f43ae2cab5818ed2768c873314624d12a23f05487f7cac9b59",
+      "axioms": [
+        "propext",
+        "Classical.choice",
+        "Quot.sound"
+      ]
+    }
+  },
+  "correspondence": {
+    "crate": "crates/mandate-core",
+    "features": [],
+    "preset": "aeneas",
+    "exclusions": [
+      "Derived Debug in types and transition only"
+    ],
+    "regression": {
+      "tests": [
+        "arithmetic_boundaries",
+        "checked_every_addition",
+        "complete_only_rejects_before_effects_and_shortfall_rejects_after",
+        "cumulative_traces_preserve_bounds_and_match_independent_sums",
+        "exact_observed_effect_and_declared_prefix",
+        "independent_terminal_recovery",
+        "policy_and_accounting_rejections",
+        "rational_ceil_and_multiplication_agree",
+        "time_and_replay_domains"
+      ],
+      "corpus": {
+        "scope": "mandate-core integration cases in tests/transitions.rs and tests/properties.rs",
+        "floor": {
+          "num": "2",
+          "den": "3",
+          "accepted": [
+            "3",
+            "2"
+          ],
+          "rejected": [
+            "2",
+            "1"
+          ]
+        },
+        "target": "100",
+        "surplus": "5",
+        "acceptedFinal": "105",
+        "rejectedFinal": "106",
+        "max": "18446744073709551615",
+        "slot": "900",
+        "exclusiveExpiry": "11",
+        "floorSeedHex": "a5c3e7f120261214",
+        "traceSeedHex": "d42b011020261214",
+        "traceCount": 1500,
+        "stepsPerTrace": 80
+      },
+      "arithmeticSamples": 20000,
+      "kind": "Translated definitions checked directly in Lean, with Rust regression tests and Lean boundary witnesses. No separate model."
+    },
+    "callSiteReview": "docs/verification.md",
+    "checker": "Lean 4.36.0 kernel replay from an empty environment, including the dependencies imported by FolioCash.AxiomAudit. Same implementation as the compiler kernel."
+  },
+  "assumptions": [
+    "Soundness of Lean and the listed foundational axioms.",
+    "Faithful Charon normalization, Aeneas translation and Aeneas standard library semantics for Rust scalars, arrays, bit operations, Result, control flow and loops.",
+    "The caller supplies an authenticated immutable policy and ledger, chain clock, signed terms, and correct observed balance deltas. It persists only successful finalization."
+  ],
+  "exclusions": [
+    "No proof of raw account authentication, token attribution, custody or recovery conservation, or DEX correctness.",
+    "No proof of rollback, compiler or SBF equivalence, deployment or upgrade security, planner, worker, frontend or whole-system correctness."
+  ]
+}
