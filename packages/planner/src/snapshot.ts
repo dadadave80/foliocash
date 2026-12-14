@@ -292,7 +292,7 @@ export type LoadSnapshotParams = {
 type WithoutId = Omit<MarketSnapshot, "snapshot"> & {
   snapshot: Omit<MarketSnapshot["snapshot"], "id">;
 };
-function snapshotId(m: WithoutId) {
+export function snapshotId(m: WithoutId) {
   // Bind derived fields as well as the raw account digest to prevent accidental snapshot mixing.
   return digest([
     m.snapshot.registryHash,
@@ -425,6 +425,15 @@ export function assertFresh(m: MarketSnapshot, now = Date.now()) {
     mismatch();
   if (m.mandate && verifyMandate(m.mandate, registry).owner !== m.owner)
     mismatch();
+  // A fast RPC can still return a lagging confirmed bank. Independently
+  // bound coarse Clock drift at capture. Read latency stays inside 5 seconds.
+  const skew =
+    BigInt(m.unixTimestamp) - BigInt(Math.floor(m.snapshot.fetchedAt / 1000));
+  if (skew < -15n || skew > 15n)
+    throw new PlannerError(
+      "SNAPSHOT_STALE",
+      "The devnet clock is out of sync. Refresh before signing.",
+    );
   for (const i of SOURCE_INDICES) {
     const s = registry.sources[i],
       p = m.pools[i];

@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import {
   AddressSchema,
-  DevnetConfigSchema,
   MandateTermsSchema,
   SOURCE_INDICES,
   type MandateTerms,
@@ -9,7 +8,8 @@ import {
   type StoredReferenceObservation,
   type Triple,
 } from "@foliocash/contracts";
-import { DevnetRpc } from "@foliocash/sdk";
+import { DevnetRpc, verifyDeployment } from "@foliocash/sdk";
+import { readLaunch, manifestHash } from "@foliocash/service-auth";
 import {
   assertFresh,
   checkReferences,
@@ -164,14 +164,17 @@ async function main() {
     throw new Error(
       "Supply --owner and a dedicated funded devnet public address.",
     );
-  const config = DevnetConfigSchema.parse(
-    await Bun.file(required("FOLIOCASH_REGISTRY_PATH")).json(),
-  );
+  const {
+    config,
+    benchmarks,
+    report: attested,
+  } = await readLaunch(process.env, process.cwd());
   const mapping = parseBenchmarks(
-    await Bun.file(required("FOLIOCASH_BENCHMARKS_PATH")).json(),
+    benchmarks,
     config.registry.sources.map((s) => s.mint),
   );
   const rpc = new DevnetRpc(required("SOLANA_RPC_URL"));
+  await verifyDeployment(rpc, config);
   const cg = new CoinGeckoClient(required("COINGECKO_PRO_API_KEY"));
   const references = await cg.observations(mapping);
   const t0 = mapping.sources.map((s) => s.launch);
@@ -192,6 +195,7 @@ async function main() {
     genesisHash: config.genesisHash,
     registry: m.registry.address,
     program: m.registry.programAddress,
+    attestedReportHash: manifestHash(attested),
     ownerDigest: digest(m.owner),
     balances: m.balances,
     snapshot: m.snapshot,

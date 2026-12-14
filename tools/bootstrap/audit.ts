@@ -26,6 +26,7 @@ import {
   type DevnetRpc,
 } from "@foliocash/sdk";
 import { parseBenchmarks } from "@foliocash/planner";
+import { verifyCapacity } from "./stress";
 import {
   attestationMessage,
   bindRuntime,
@@ -276,6 +277,12 @@ export async function auditLaunch(
     config.registry.sources.map((s) => s.mint),
   );
   const report = bindRuntime(manifest, config, budget, mapping, x);
+  verifyCapacity(report.capacity, {
+    registry: config.registry,
+    budget,
+    benchmarks: mapping,
+    initialPools: report.initialPools,
+  });
   const costs = costsSchema.parse(report.costs);
   const { contextSlot: _, ...cpmm } = await verifyCpmm(rpc);
   const { contextSlot: __, ...rates } = await readFeeConfig(

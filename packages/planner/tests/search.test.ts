@@ -233,3 +233,38 @@ test("freshness, terminal state, expiry, unsupported identity and search timeout
   expect(partial.candidates.every((c) => c.searchTruncated)).toBe(true);
   expect(partial.elapsedMs).toBeLessThan(510);
 });
+
+test("only healthy eligible pools can yield an unfilled waiting review in either mode", async () => {
+  for (const mode of ["patient", "complete_only"] as const) {
+    const fixture = marketFixture();
+    const t = onlyA(units(500n), {
+      mode,
+      floors: [{ num: "2", den: "1" }, protect, protect],
+    });
+    const market = await fixture.load();
+    expect(plan(market, t).feasibility).toBe("no_plan_found");
+    fixture.records.get(fixture.registry.sources[2].pool)!.data[329] = 4;
+    expect(plan(await fixture.load(), t).feasibility).toBe("no_plan_found");
+    fixture.records.get(fixture.registry.sources[0].pool)!.data[329] = 4;
+    const blocked = plan(await fixture.load(), t);
+    expect(blocked.feasibility).toBe("unknown");
+    expect(blocked.reasons.join(" ")).toContain("closed");
+    expect(chooseForExecution(blocked)).toBeNull();
+  }
+});
+test("a quick RPC response cannot conceal an old or future chain Clock", async () => {
+  const { SYSVAR_CLOCK_PUBKEY } = await import("@solana/web3.js");
+  for (const seconds of [
+    1234567890n,
+    BigInt(Math.floor(Date.now() / 1000)) + 60n,
+  ]) {
+    const fixture = marketFixture();
+    const account = fixture.records.get(SYSVAR_CLOCK_PUBKEY.toBase58())!;
+    new DataView(
+      account.data.buffer,
+      account.data.byteOffset,
+      account.data.byteLength,
+    ).setBigInt64(32, seconds, true);
+    await expect(fixture.load()).rejects.toThrow("out of sync");
+  }
+});

@@ -18,10 +18,10 @@ import {
   type Sellable,
 } from "./baselines";
 import { PlannerError, digest } from "./data/provenance";
-import { MIN_UNATTENDED_RECEIPT } from "./explain";
+import { explainCandidate, MIN_UNATTENDED_RECEIPT } from "./explain";
 import { isOpen, makeQuoter } from "./quote";
 import { scoreBasis, zeroes, type Amounts } from "./score";
-import { assertFresh, validUntilSlot } from "./snapshot";
+import { assertFresh, snapshotId, validUntilSlot } from "./snapshot";
 import type { MarketSnapshot } from "./types";
 
 const LIMIT = Symbol("candidate limit"),
@@ -223,6 +223,52 @@ export function plan(
   terms?: MandateTerms,
   options: SearchOptions = {},
 ): PlanningResult {
+  return rank(m, terms, options);
+}
+
+/** Historical launch projections share the bounded search, but return only
+ * quote evidence. A projection is never an execution candidate or a live read.
+ * The observed time is frozen. The per-search computation deadline is not. */
+export function rankProjection(
+  input: Omit<MarketSnapshot, "mandate" | "snapshot"> & {
+    snapshot: Omit<MarketSnapshot["snapshot"], "id">;
+  },
+  terms: MandateTerms,
+  observedAt: number,
+  budgetMs?: number,
+) {
+  if (!Number.isSafeInteger(observedAt) || terms.mode !== "complete_only")
+    throw new Error(
+      "A projection requires an observation time and a full cash goal.",
+    );
+  const base = { ...input, mandate: null };
+  const m = {
+    ...base,
+    snapshot: { ...base.snapshot, id: snapshotId(base) },
+  };
+  const result = rank(m, terms, { budgetMs }, observedAt);
+  const first = result.candidates[0];
+  const quote =
+    first && !result.searchTruncated ? explainCandidate(m, first, terms) : null;
+  return {
+    feasibility: result.feasibility,
+    searchTruncated: result.searchTruncated,
+    evaluated: result.evaluated,
+    reasons: result.reasons,
+    quote: quote && {
+      quotedNet: quote.quotedNet,
+      benchmarkCostDecimal: quote.benchmarkCostDecimal,
+      fees: quote.fees,
+    },
+  };
+}
+
+function rank(
+  m: MarketSnapshot | null,
+  terms: MandateTerms | undefined,
+  options: SearchOptions,
+  observedAt?: number,
+): PlanningResult {
   const clock = options.clock ?? (() => performance.now());
   const start = clock();
   const budget = options.budgetMs ?? 2000;
@@ -235,6 +281,7 @@ export function plan(
   const reasons = new Set<string>();
   let evaluated = 0,
     searchTruncated = false,
+    unavailable = false,
     validated = false,
     required = 0n,
     remaining = 0n;
@@ -264,7 +311,7 @@ export function plan(
     );
   try {
     check();
-    assertFresh(m);
+    assertFresh(m, observedAt);
     validUntilSlot(m);
     validated = true;
     const parsed = MandateTermsSchema.safeParse(m.mandate?.terms ?? terms);
@@ -305,6 +352,12 @@ export function plan(
     const legs = SOURCE_INDICES.map((i) =>
       source(m, t, i, check, reasons),
     ) as Triple<Source>;
+    unavailable = SOURCE_INDICES.some(
+      (i) =>
+        BigInt(t.caps[i]) > BigInt(m.mandate?.accounting.spent[i] ?? "0") &&
+        BigInt(m.balances[i]) > 0n &&
+        !isOpen(m.pools[i], m.unixTimestamp),
+    );
     const observedCapacity = legs.reduce((sum, l) => sum + l.capacity, 0n);
     if (observedCapacity < remaining)
       reasons.add(
@@ -438,6 +491,20 @@ export function plan(
     }
   }
   if (!ranked.size || !scored) {
+    try {
+      assertFresh(m, observedAt);
+    } catch {
+      validated = false;
+      return empty(
+        "unknown",
+        "The market observation expired before the search finished.",
+      );
+    }
+    if (unavailable)
+      return empty(
+        "unknown",
+        "A permitted market is closed. Refresh once swaps resume before authorizing a wait.",
+      );
     return searchTruncated
       ? empty(
           "unknown",
@@ -481,7 +548,7 @@ export function plan(
   }
   // A cached benchmark may expire before the fresher devnet account read.
   try {
-    assertFresh(m);
+    assertFresh(m, observedAt);
   } catch (e) {
     validated = false;
     return empty(

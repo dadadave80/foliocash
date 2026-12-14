@@ -1,5 +1,6 @@
 import { auditFiles, auditLaunch, attest, splitSupply, prefund } from "./audit";
 import { manifestHash } from "@foliocash/service-auth";
+import { studyCapacity, verifyCapacity } from "./stress";
 import { verifyCpmm } from "../program-tests/gate-evidence";
 import { existsSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
@@ -354,8 +355,17 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
         [creator],
       );
     }
-    const pools = await loadPools(rpc, registry);
-    if (!journal.value("initialPools")) {
+    const studyKey = "launchCapacity";
+    let study = journal.value<{ initialPools: unknown; capacity: unknown }>(
+      studyKey,
+    );
+    if (!study) {
+      const [references, pools] = await Promise.all([
+        new CoinGeckoClient(env.COINGECKO_PRO_API_KEY ?? "").observations(
+          benchmarks,
+        ),
+        loadPools(rpc, registry),
+      ]);
       if (
         !pools.pools.every(
           (v, i) =>
@@ -364,8 +374,26 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
         )
       )
         throw Error("Initial pool reserve drift. No automatic refill.");
-      journal.freeze("initialPools", pools);
+      const capacity = studyCapacity({
+        registry,
+        budget,
+        benchmarks,
+        initialPools: pools,
+        references,
+        observedAt: Date.now(),
+      });
+      if (capacity.status !== "complete")
+        throw Error(
+          "Incomplete launch capacity study. No new grants authorized.",
+        );
+      study = journal.freeze(studyKey, { initialPools: pools, capacity });
     }
+    verifyCapacity(study.capacity, {
+      registry,
+      budget,
+      benchmarks,
+      initialPools: study.initialPools,
+    });
     await op.perform("prefund", { instructions: prefund(x, budget) });
     const treasury = await treasuryCoverage(rpc, config, budget);
     if (!treasury.fullyFunded) throw Error("Funding readback failed");
@@ -394,7 +422,8 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
         ...verified,
         allocation,
         feeConfig: firstFee,
-        initialPools: journal.value("initialPools"),
+        initialPools: study.initialPools,
+        capacity: study.capacity,
         treasury,
         transactions: journal.summary(),
         budgetLimit: String(max),
