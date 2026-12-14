@@ -1,0 +1,26 @@
+{
+  "scope": "mandate-core integration cases in tests/transitions.rs and tests/properties.rs",
+  "floor": {
+    "num": "2",
+    "den": "3",
+    "accepted": [
+      "3",
+      "2"
+    ],
+    "rejected": [
+      "2",
+      "1"
+    ]
+  },
+  "target": "100",
+  "surplus": "5",
+  "acceptedFinal": "105",
+  "rejectedFinal": "106",
+  "max": "18446744073709551615",
+  "slot": "900",
+  "exclusiveExpiry": "11",
+  "floorSeedHex": "a5c3e7f120261214",
+  "traceSeedHex": "d42b011020261214",
+  "traceCount": 1500,
+  "stepsPerTrace": 80
+}

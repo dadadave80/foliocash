@@ -84,28 +84,7 @@ fn policy(data: &[u8], mode: u8) -> WireResult<Policy> {
     Ok(p)
 }
 fn check_terms(p: &Policy) -> WireResult<()> {
-    if p.target == 0 {
-        return Err(Reject::ZeroTarget as u32);
-    }
-    if p.target.checked_add(p.surplus).is_none() {
-        return Err(Reject::TargetSurplusOverflow as u32);
-    }
-    if p.caps == [0; 3] {
-        return Err(Reject::NoPermittedInventory as u32);
-    }
-    for i in 0..3 {
-        let f = p.floors[i];
-        if f.den == 0 {
-            return Err(Reject::InvalidFloorDenominator as u32);
-        }
-        if p.caps[i] == 0 && (f.num != 0 || f.den != 1) {
-            return Err(Reject::NoncanonicalProtectedFloor as u32);
-        }
-        if p.caps[i] > 0 && f.num == 0 {
-            return Err(Reject::InvalidEligibleFloor as u32);
-        }
-    }
-    Ok(())
+    validate_terms(p).map_err(|e| e as u32)
 }
 fn write_policy(data: &mut [u8], p: &Policy) {
     put(data, 0, p.target);
@@ -157,7 +136,7 @@ pub fn decode_instruction(data: &[u8]) -> WireResult<Instruction<'_>> {
             };
             let mut legs = [ZERO_LEG; 3];
             let mut mask = 0u8;
-            for (leg, c) in legs.iter_mut().zip(data[20..].chunks_exact(17)) {
+            for (leg, c) in legs.iter_mut().zip(data[20..].as_chunks::<17>().0.iter()) {
                 if c[0] >= 3 {
                     return Err(Reject::InvalidSourceIndex as u32);
                 }
@@ -231,7 +210,7 @@ pub fn encode_instruction(ix: &Instruction<'_>, out: &mut [u8]) -> WireResult<()
             put(out, 10, header.valid_until_slot);
             out[18] = header.kind as u8;
             out[19] = header.leg_count;
-            for (c, l) in out[20..].chunks_exact_mut(17).zip(legs) {
+            for (c, l) in out[20..].as_chunks_mut::<17>().0.iter_mut().zip(legs) {
                 c[0] = l.source_index;
                 put(c, 1, l.amount_in);
                 put(c, 9, l.min_out);

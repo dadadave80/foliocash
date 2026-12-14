@@ -9,6 +9,7 @@
     "@solana/web3.js": "1.98.4",
     "@solana/spl-token": "0.4.15",
     "@noble/hashes": "2.5.0",
-    "@scure/base": "2.5.1"
+    "@scure/base": "2.5.1",
+    "lossless-json": "4.3.4"
   }
 }

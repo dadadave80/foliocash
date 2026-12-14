@@ -145,17 +145,7 @@ pub fn encode_registry(r: &Registry<'_>, out: &mut [u8]) -> WireResult<()> {
     Ok(())
 }
 fn check_accounting(p: &Policy, a: &Accounting) -> WireResult<()> {
-    let ceiling = p
-        .target
-        .checked_add(p.surplus)
-        .ok_or(Reject::TargetSurplusOverflow as u32)?;
-    if a.raised > ceiling
-        || (a.raised >= p.target) != (a.lifecycle == Lifecycle::Completed)
-        || (0..3).any(|i| a.spent[i] > p.caps[i])
-    {
-        return Err(Reject::InvalidAccounting as u32);
-    }
-    Ok(())
+    validate_accounting(p, a).map_err(|e| e as u32)
 }
 pub fn decode_mandate(d: &[u8]) -> WireResult<Mandate> {
     check_header(d, MANDATE_LEN, b"FLCMAND1")?;
@@ -197,7 +187,7 @@ pub fn encode_mandate(m: &Mandate, out: &mut [u8]) -> WireResult<()> {
     out[8] = 1;
     out[9] = m.bump;
     out[10..26].copy_from_slice(&m.nonce);
-    for (c, key) in out[26..250].chunks_exact_mut(32).zip([
+    for (c, key) in out[26..250].as_chunks_mut::<32>().0.iter_mut().zip([
         &m.program,
         &m.owner,
         &m.planner,
@@ -211,8 +201,8 @@ pub fn encode_mandate(m: &Mandate, out: &mut [u8]) -> WireResult<()> {
     write_policy(&mut out[250..347], &m.policy);
     out[274] = m.policy.mode as u8;
     put(out, 347, m.accounting.raised);
-    for i in 0..3 {
-        put(out, 355 + 8 * i, m.accounting.spent[i]);
+    for (i, &spent) in m.accounting.spent.iter().enumerate() {
+        put(out, 355 + 8 * i, spent);
     }
     put(out, 379, m.accounting.sequence);
     out[387] = m.accounting.lifecycle as u8;
