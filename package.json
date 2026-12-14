@@ -26,6 +26,7 @@
     "test:journeys": "bun test ./apps/web/tests",
     "proof:check": "bun tools/check-proof-status.ts",
     "evidence:check": "bun tools/check-evidence.ts",
+    "evidence:index": "bun tools/evidence/index.ts",
     "devnet:program": "bun tools/inspect-program.ts",
     "devnet:bootstrap": "bun tools/bootstrap/index.ts",
     "devnet:verify-registry": "bun tools/bootstrap/registry.ts",

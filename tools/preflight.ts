@@ -113,7 +113,15 @@ export async function preflight(env: Env) {
     async () => {
       const r = rpc();
       const costs = await resources(r);
-      return { costs, config: await readFeeConfig(r) };
+      const launchFile = Bun.file(
+        env.FOLIOCASH_BOOTSTRAP_INPUT_PATH ?? "config/launch-input.json",
+      );
+      const index = (await launchFile.exists())
+        ? z
+            .object({ ammConfigIndex: z.int().min(0).max(65535) })
+            .parse(await launchFile.json()).ammConfigIndex
+        : 0;
+      return { costs, config: await readFeeConfig(r, index) };
     },
   );
   await gate(

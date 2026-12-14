@@ -226,6 +226,22 @@ export function plan(
   return rank(m, terms, options);
 }
 
+/** Attest a saved comparison at its original observation time without
+ * exposing a stale candidate as a proposal for new authorizations. */
+export function matchesRecordedPlan(
+  market: MarketSnapshot,
+  terms: MandateTerms,
+  result: PlanningResult,
+): boolean {
+  const saved = PlanningResultSchema.parse(result);
+  const replay = rank(market, terms, {}, market.snapshot.fetchedAt);
+  return (
+    !replay.searchTruncated &&
+    replay.feasibility !== "unknown" &&
+    digest({ ...replay, elapsedMs: 0 }) === digest({ ...saved, elapsedMs: 0 })
+  );
+}
+
 /** Historical launch projections share the bounded search, but return only
  * quote evidence. A projection is never an execution candidate or a live read.
  * The observed time is frozen. The per-search computation deadline is not. */

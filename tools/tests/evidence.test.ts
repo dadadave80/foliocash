@@ -1,0 +1,245 @@
+import { expect, test } from "bun:test";
+import {
+  bootstrapEvidence,
+  cliEvidence,
+  programEvidence,
+  restoreEvidence,
+  serviceEvidence,
+  workerEvidence,
+} from "../evidence/local";
+import { verifyPlannerReport } from "../evidence/planner";
+import { manifestHash } from "@foliocash/service-auth";
+import { DEVNET_GENESIS_HASH } from "@foliocash/contracts";
+import {
+  createBenchmarks,
+  digest,
+  observePrices,
+  parsePrices,
+} from "@foliocash/planner";
+import { marketFixture } from "../../packages/planner/tests/market";
+import { rawResponse } from "../../packages/planner/tests/references";
+import { recordCases } from "../record-planner-cases";
+import program from "../../artifacts/program-local.json";
+import service from "../../artifacts/service-local.json";
+import worker from "../../artifacts/worker-local.json";
+import bootstrap from "../../artifacts/bootstrap-local.json";
+import cli from "../../artifacts/cli-local.json";
+import restore from "../../artifacts/restore-local.json";
+
+test("local history checks reject failed receipts, affected rollback state, a missing CPI or a different genesis", () => {
+  programEvidence(program);
+  for (const mutate of [
+    (d: typeof program) => (d.genesis = DEVNET_GENESIS_HASH),
+    (d: typeof program) => (d.rows[5].receiptVerified = false),
+    (d: typeof program) =>
+      (d.gateSelfTest.rows[2].postStateDigest = "9".repeat(64)),
+    (d: typeof program) => (d.gateSelfTest.rows[3].successfulSwapCpis = 0),
+    (d: typeof program) => (d.gateSelfTest.rows[4].successfulSwapCpis = 1),
+    (d: typeof program) =>
+      (d.gateSelfTest.rows[0].receipt!.raisedAfter = "99748011"),
+    (d: typeof program) => d.gateSelfTest.rows[7].params.legs.pop(),
+    (d: typeof program) =>
+      (d.gateSelfTest.rows[7].signature = d.gateSelfTest.rows[6].signature),
+    (d: typeof program) => d.rows.splice(4, 1),
+  ]) {
+    const bad = structuredClone(program);
+    mutate(bad);
+    expect(() => programEvidence(bad)).toThrow();
+  }
+});
+
+test("reported measurements must match finalized accounting, authorization counts, funding and recovery", () => {
+  serviceEvidence(service);
+  bootstrapEvidence(bootstrap);
+  workerEvidence(worker);
+  cliEvidence(cli);
+  restoreEvidence(restore);
+  const cash = structuredClone(service);
+  cash.flows[1].settlementAfter = cash.flows[1].receipt.raisedAfter;
+  expect(() => serviceEvidence(cash)).toThrow();
+  const prompt = structuredClone(service);
+  prompt.flows[1].setup.authorizationCalls = 2;
+  expect(() => serviceEvidence(prompt)).toThrow();
+  const unknown = structuredClone(worker);
+  unknown.starter.progress.stage = "unknown";
+  expect(() => workerEvidence(unknown)).toThrow();
+  const step = structuredClone(bootstrap);
+  step.rows[2].cost = "1";
+  expect(() => bootstrapEvidence(step)).toThrow();
+  const pending = structuredClone(cli);
+  pending.rows[1].finalized = false;
+  expect(() => cliEvidence(pending)).toThrow();
+  const donation = structuredClone(cli);
+  donation.recovery.returned = "100000000";
+  expect(() => cliEvidence(donation)).toThrow();
+  const stale = structuredClone(restore);
+  stale.snapshots[2].finalizedHeight = stale.snapshots[2].lastValidBlockHeight;
+  expect(() => restoreEvidence(stale)).toThrow();
+});
+
+test("replay binds every case, candidate, rank, snapshot, provider time and fixed launch factor", async () => {
+  const now = Date.now();
+  const m = await marketFixture({ now }).load();
+  const t0 = parsePrices(rawResponse(undefined, now - 60_000), now - 60_000);
+  const mapping = createBenchmarks(
+    m.registry.sources.map((s) => s.mint),
+    t0,
+    now - 60_000,
+  );
+  const launch = observePrices(mapping, t0, now - 60_000);
+  const report = { version: 1 };
+  const cases = recordCases(m, launch);
+  const input = {
+    scope:
+      "Read-only Solana devnet and CoinGecko quotes. No simulated, submitted or confirmed trades.",
+    checkedAt: new Date().toISOString(),
+    genesisHash: DEVNET_GENESIS_HASH,
+    registry: m.registry.address,
+    program: m.registry.programAddress,
+    attestedReportHash: manifestHash(report),
+    ownerDigest: digest(m.owner),
+    balances: m.balances,
+    snapshot: m.snapshot,
+    unixTimestamp: m.unixTimestamp,
+    pools: m.pools,
+    mapping,
+    references: m.references,
+    cases,
+    status: "observed",
+    executionAndRecovery: "not_checked",
+  };
+  const replay = (v: unknown) =>
+    verifyPlannerReport(v, m.registry, mapping, report, m.owner);
+  replay(JSON.parse(JSON.stringify(input)));
+  for (const change of [
+    (x: typeof input) => (x.references[0].providerUpdatedAt -= 125),
+    (x: typeof input) => (x.references[0].factorNum = "9"),
+    (x: typeof input) => (x.pools[0].sourceReserve = "2"),
+    (x: typeof input) => (x.cases[0].result.candidates[0].quotedNet = "1000"),
+    (x: typeof input) => (x.cases[0].sensitivity.topSetChanged = true),
+    (x: typeof input) => (x.cases[2].terms.surplus = "0"),
+    (x: typeof input) => x.cases.pop(),
+    (x: typeof input) => (x.cases[1].result.searchTruncated = true),
+    (x: typeof input) =>
+      (x.cases[1].result.candidates[0].legs[0].amountIn = "1"),
+    (x: typeof input) => (x.attestedReportHash = "0".repeat(64)),
+  ]) {
+    const changed = structuredClone(input);
+    change(changed);
+    expect(() => replay(changed)).toThrow();
+  }
+});
+
+// Mutate individual fields in copies, preserving every other captured value.
+function rejectChanges<T>(
+  original: T,
+  verify: (value: unknown) => unknown,
+  changes: ((d: T) => void)[],
+) {
+  verify(original);
+  for (const change of changes) {
+    const bad = structuredClone(original);
+    change(bad);
+    expect(() => verify(bad)).toThrow();
+  }
+}
+test("worker and service journeys require the right receipt, owner action order and returned inventory", () => {
+  rejectChanges(worker, workerEvidence, [
+    (d) => {
+      d.attempts[0].receipt.kind = "complete";
+      d.attempts[1].receipt.kind = "partial";
+    },
+    (d) => {
+      d.attempts[1].receipt.sequenceBefore = "1";
+      d.attempts[1].receipt.sequenceAfter = "2";
+    },
+    (d) => (d.attempts[0].receipt.legs[0].debit = "100000001"),
+    (d) => (d.attempts[0].receipt.legs[0].sourceIndex = 1),
+    (d) => (d.attempts[1].receipt.mandate = d.attempts[0].receipt.mandate),
+    (d) => (d.ownerTransactions[5].signatures = 2),
+    (d) => Object.assign(d.ownerTransactions[6], { expectedError: "6010" }),
+    (d) => (d.ownerTransactions[6].successfulSwapCpis = 1),
+    (d) => (d.ownerTransactions[7].name = "recover-patient-1"),
+    (d) => (d.ownerTransactions[8].bytes = 1),
+    (d) => (d.ownerTransactions[10].localSlot = "1"),
+  ]);
+  rejectChanges(service, serviceEvidence, [
+    (d) =>
+      d.ownerTransactions.forEach((row) => {
+        if (row.kind === "recover") row.kind = "missed";
+      }),
+    (d) => (d.ownerTransactions[0].bytes = 400),
+    (d) => (d.ownerTransactions[1].kind = "recover"),
+    (d) => (d.ownerTransactions[2].returned = "7"),
+    (d) => (d.ownerTransactions[4].returned = "0"),
+    (d) => (d.ownerTransactions[6].returned = "195592720"),
+    (d) => (d.flows[1].setup.lookupTables = 1),
+    (d) => (d.flows[0].receipt.slot = "1"),
+    (d) => (d.flows[1].receipt.legs[0].debit = "300000001"),
+  ]);
+});
+
+test("CLI evidence binds the setup and every transaction to the authorized roles, mode and funding", () => {
+  rejectChanges(cli, cliEvidence, [
+    (d) => (d.rows[0].evidence.planner = d.appPlanner),
+    (d) => (d.rows[0].evidence.recipient = d.owner),
+    (d) => (d.rows[0].evidence.fundedCaps![0] = "400000000"),
+    (d) => (d.rows[1].successfulSwapCpis = 0),
+    (d) => (d.rows[2].evidence.transactionError!.InstructionError[0] = "1"),
+    (d) => (d.rows[3].evidence.sequence = "2"),
+    (d) => (d.rows[6].stage = "failed"),
+    (d) => (d.rows[7].action = "recover"),
+    (d) => (d.rows[7].lookupTables = 0),
+    (d) => (d.rows[7].evidence.receipt!.kind = "partial"),
+    (d) => (d.rows[7].payerDebitLamports = "10001"),
+    (d) => (d.rows[7].slot = "33"),
+    (d) => (d.rows[8].mandate = d.rows[0].mandate),
+    (d) => (d.rows[9].evidence.sourceIndex = 2),
+    (d) => (d.rows[10].evidence.returned = "0"),
+    (d) => (d.rows[10].evidence.closed = false),
+    (d) => (d.rows[10].evidence.destination = d.recipient),
+    (d) => (d.rows[10].evidence.vaultRefundLamports = "2039279"),
+    (d) => (d.rows[11].evidence.recipient = d.owner),
+    (d) => (d.rows[12].evidence.raised = "7"),
+    (d) => (d.rows[13].evidence.returned = "100000000"),
+    (d) => (d.rows[13].evidence.destination = d.owner),
+    (d) => (d.recovery.donationSignature = d.rows[0].signature),
+    (d) => (d.flows[0].floors[0].num = "0"),
+    (d) => (d.flows[0].caps[2] = "1"),
+    (d) => (d.flows[1].lifecycle = "cancelled"),
+    (d) => (d.flows[1].surplus = "7500001"),
+    (d) => (d.flows[1].target = "600000000"),
+    (d) => {
+      d.journalRestart.reconciled = d.rows[1].signature;
+      d.journalRestart.lostReply = d.rows[1].signature;
+    },
+  ]);
+});
+
+test("setup, revoked supply, pool identity, LP custody and treasury must agree with the isolated launch", () => {
+  rejectChanges(program, programEvidence, [
+    (d) => (d.rows[4].bytes = 899),
+    (d) => (d.rows[4].signatures = 2),
+    (d) => (d.rows[10].name = "cancel"),
+    (d) => (d.gateSelfTest.setup[0].bytes = 931),
+  ]);
+  rejectChanges(bootstrap, bootstrapEvidence, [
+    (d) => d.mints.pop(),
+    (d) => Object.assign(d.mints[0], { mintAuthority: d.treasury.relayer }),
+    (d) => Object.assign(d.mints[1], { freezeAuthority: d.treasury.relayer }),
+    (d) => (d.mints[3].supply = "1"),
+    (d) => (d.mints[0].metadata = d.mints[1].metadata),
+    (d) => (d.initialPools[1].settlementReserve = "1"),
+    (d) => (d.initialPools[2].pool = d.initialPools[0].pool),
+    (d) => (d.lps[1].lpOwner = d.treasury.relayer),
+    (d) => (d.lps[2].amount = "1"),
+    (d) => (d.registryHash = "3".repeat(64)),
+    (d) => (d.treasury.sourceBalances[0] = "1"),
+    (d) => (d.treasury.nativeLamports = "1"),
+    (d) => (d.rows[2].feeLamports = "1"),
+    (d) => (d.rows[3].slot = "1"),
+    (d) => (d.funding.metadataCosts[1].bytes = 606),
+    (d) => (d.holderBurn.supplyAfter = d.mints[0].supply),
+    (d) => (d.holderBurn.mint = d.mints[1].address),
+  ]);
+});

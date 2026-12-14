@@ -26,7 +26,7 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
   umask 077
   if [[ $# == 2 && $1 == --isolated ]]; then
     check_validator_namespace "$2" "$(readlink /proc/self/ns/net)" "$EUID" "$(id -g)" \
-      "$(< /proc/self/status)" "$(/usr/sbin/ip -o link show)" \
+      "$(< /proc/self/status)" "$(/usr/sbin/ip -o link show up)" \
       "$(/usr/sbin/ip -o -4 address show dev lo up)" || {
         echo "Validator isolation or privilege check failed" >&2
         exit 1

@@ -47,7 +47,7 @@ SQLite uses a private file, WAL, full synchronization, atomic reservations and a
 | Confirmed | Verify exact transaction bytes, payer and actual effects. Continue to finality. If observations disagree, return to unknown. |
 | Finalized or failed | Inspect transaction metadata, charges and receipt provenance. A failed transaction may incur a fee. Failed CPI logs never create cash. |
 
-Use the [local restart harness](../tools/worker-loopback.ts) for hard stops and the [service harness](../tools/service-loopback.ts) for autonomous operation. They run against ephemeral validators. Repeat on an approved live setup before claiming production durability.
+Use the [local restart harness](../tools/worker-loopback.ts) for hard stops and the [service harness](../tools/service-loopback.ts) for autonomous operation. They run against ephemeral validators. Follow [the network isolation instructions](program-tests.md#reproduce) first. Repeat on an approved live setup before claiming production durability.
 
 ## Restore and release the hold
 

@@ -25,3 +25,7 @@ test-results/
 playwright-report/
 
 apps/web/next-env.d.ts
+
+# Raw provider records stay private until a specific export is reviewed.
+artifacts/planner-cases/
+artifacts/*.json.*.tmp

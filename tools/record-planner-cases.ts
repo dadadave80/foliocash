@@ -1,7 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
+import { z } from "zod";
 import {
   AddressSchema,
   MandateTermsSchema,
+  PlanningResultSchema,
   SOURCE_INDICES,
   type MandateTerms,
   type PlanningResult,
@@ -17,6 +20,7 @@ import {
   digest,
   explainCandidate,
   loadSnapshot,
+  matchesRecordedPlan,
   observePrices,
   parseBenchmarks,
   plan,
@@ -59,7 +63,39 @@ export function recordCases(
   m: MarketSnapshot,
   launch: Triple<StoredReferenceObservation>,
 ) {
-  assertFresh(m);
+  return caseEvidence(m, launch);
+}
+
+/** The historical path returns no actionable candidate. Every saved result
+ * must agree with a new search over the same bound snapshot and terms. */
+export function checkRecordedCases(
+  m: MarketSnapshot,
+  launch: Triple<StoredReferenceObservation>,
+  raw: unknown,
+) {
+  const rows = z
+    .array(z.object({ result: PlanningResultSchema }))
+    .length(4)
+    .parse(raw);
+  const replay = caseEvidence(
+    m,
+    launch,
+    rows.map((r) => r.result),
+  );
+  if (
+    !isDeepStrictEqual(raw, replay) ||
+    !replay.every((c) => c.expectedOutcomeObserved)
+  ) {
+    throw Error("Incomplete or altered planner comparison");
+  }
+}
+
+function caseEvidence(
+  m: MarketSnapshot,
+  launch: Triple<StoredReferenceObservation>,
+  saved?: PlanningResult[],
+) {
+  assertFresh(m, saved ? m.snapshot.fetchedAt : undefined);
   checkReferences(
     launch,
     m.registry.sources.map((s) => s.mint),
@@ -125,9 +161,11 @@ export function recordCases(
       },
     },
   ];
-  return cases.map((c) => {
+  return cases.map((c, i) => {
     const terms = MandateTermsSchema.parse(c.terms);
-    const result = plan(m, terms);
+    const result = saved ? saved[i] : plan(m, terms);
+    if (saved && !matchesRecordedPlan(m, terms, result))
+      throw Error("Ranked plan differs from the recorded observation");
     const current = compare(result, m.references),
       atLaunch = compare(result, launch);
     return {

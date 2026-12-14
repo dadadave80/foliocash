@@ -1045,7 +1045,8 @@
       "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
       "builder": "cargo-build-sbf 4.6.0",
       "sbfRust": "rustc 1.95.0-dev (1e20dd0d5 2026-10-05)",
-      "validator": "solana-test-validator 4.5.0 (src:77f83d97; feat:426a0837, client:Agave)"
+      "validator": "solana-test-validator 4.5.0",
+      "validatorSha256": "91da8536b11ef145f59469bca4ea95d6416f33f0db695a91726576303cd01e7e"
     },
     "sourceSha256": {
       "Cargo.lock": "5f96eac51c5ee316de555740c9766bc72a6716f6dc9333b46d2b99140a9c6107",

@@ -118,7 +118,7 @@ export function payload(root: string, role: Role): Payload {
   return result;
 }
 
-const Target = z.object({
+export const Target = z.object({
   RAILWAY_PROJECT_ID: uuid,
   RAILWAY_ENVIRONMENT_ID: uuid,
   RAILWAY_WEB_SERVICE_ID: uuid,

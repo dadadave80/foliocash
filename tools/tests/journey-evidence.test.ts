@@ -1,0 +1,662 @@
+// Offline, synthetic signed transactions and a read-only in-memory RPC. The
+// fixture identities, genesis response and prices have no live standing.
+import { expect, test } from "bun:test";
+import {
+  PublicKey,
+  type Keypair,
+  type VersionedTransaction,
+} from "@solana/web3.js";
+import {
+  ATA_PROGRAM,
+  CREATE_COMPUTE_LIMIT,
+  DEVNET_GENESIS_HASH,
+  TOKEN_PROGRAM,
+  encodeMandate,
+  encodeRegistry,
+  type AccountRead,
+  type CreateMandateParams,
+  type ExecutionReceipt,
+  type InstructionPlan,
+} from "@foliocash/contracts";
+import {
+  DevnetRpc,
+  sdk,
+  deriveAta,
+  buildTransaction,
+  verifySignedTransaction,
+} from "@foliocash/sdk";
+import { grantTx } from "../../apps/worker/src/grants";
+import { r, b, treasury } from "../../apps/worker/tests/fixtures";
+import {
+  account,
+  create,
+  mandate,
+  owner,
+  payer,
+  planner,
+  recipient,
+  signer,
+  key,
+  blockhash,
+} from "../../packages/sdk/tests/fixtures";
+import { JourneyEvidenceSchema, verifyJourneys } from "../evidence/journey";
+
+type TokenBalance = {
+  accountIndex: string;
+  owner: string;
+  mint: string;
+  programId: string;
+  uiTokenAmount: { amount: string; decimals: string };
+};
+function result(tx: VersionedTransaction, slot: string) {
+  const keys = tx.message.staticAccountKeys.map((k) => k.toBase58());
+  const index = (address: string) => {
+    const i = keys.indexOf(address);
+    if (i < 0) throw Error("Missing fixture account");
+    return i;
+  };
+  const fee = 5000n * BigInt(tx.signatures.length);
+  const meta = {
+    err: null as unknown,
+    status: { Ok: null } as unknown,
+    fee: String(fee),
+    computeUnitsConsumed: "40000",
+    logMessages: [] as string[],
+    preBalances: keys.map(() => "100000000"),
+    postBalances: keys.map(() => "100000000"),
+    preTokenBalances: [] as TokenBalance[],
+    postTokenBalances: [] as TokenBalance[],
+  };
+  const native = (address: string, from: bigint, to: bigint) => {
+    const i = index(address);
+    meta.preBalances[i] = String(from);
+    meta.postBalances[i] = String(to);
+  };
+  native(keys[0], 100000000n, 100000000n - fee);
+  function token(
+    owner: string,
+    mint: string,
+    from: bigint | null,
+    to: bigint | null,
+    address = deriveAta(owner, mint),
+  ) {
+    const row = (quantity: bigint) => ({
+      accountIndex: String(index(address)),
+      owner,
+      mint,
+      programId: TOKEN_PROGRAM,
+      uiTokenAmount: { amount: String(quantity), decimals: "6" },
+    });
+    if (from !== null) meta.preTokenBalances.push(row(from));
+    if (to !== null) meta.postTokenBalances.push(row(to));
+  }
+  const base64 = Buffer.from(tx.serialize()).toString("base64");
+  const raw = { slot, transaction: [base64, "base64"], meta };
+  return { token, native, raw };
+}
+async function fixtures({
+  twoPartials = false,
+  independentRecovery = false,
+  allAppCaps = false,
+} = {}) {
+  const rpc = new DevnetRpc("https://offline.invalid", {
+    fetch: async () => {
+      throw Error("Network prohibited");
+    },
+  });
+  const records = new Map<string, ReturnType<typeof result>["raw"]>();
+  const accounts = new Map<string, AccountRead>();
+  for (const address of [r.programAddress, TOKEN_PROGRAM, ATA_PROGRAM])
+    accounts.set(address, {
+      ...account(address, new Uint8Array()),
+      executable: true,
+    });
+  accounts.set(
+    r.address,
+    account(r.address, encodeRegistry(r), r.programAddress),
+  );
+  for (const mint of [r.settlementMint, ...r.sources.map((s) => s.mint)]) {
+    const bytes = new Uint8Array(82);
+    bytes.set([6, 1], 44);
+    accounts.set(mint, account(mint, bytes));
+  }
+  const state = {
+    genesis: String(DEVNET_GENESIS_HASH),
+    pending: "",
+    missingStatus: false,
+  };
+  rpc.request = async (method, params) => {
+    if (method === "getGenesisHash") return state.genesis;
+    if (method !== "getTransaction" || !params) throw Error("Unexpected RPC");
+    const [signature, options] = params;
+    expect(options).toEqual({
+      encoding: "base64",
+      commitment: "finalized",
+      maxSupportedTransactionVersion: 0,
+    });
+    return records.get(String(signature)) ?? null;
+  };
+  rpc.getSignatureStatus = async (sig) => {
+    const raw = records.get(sig);
+    return !raw || state.missingStatus
+      ? null
+      : {
+          slot: raw.slot,
+          confirmationStatus: state.pending === sig ? "confirmed" : "finalized",
+          err: raw.meta.err,
+        };
+  };
+  rpc.getAccount = async (address, options) => {
+    expect(options?.commitment).toBe("finalized");
+    return accounts.get(address) ?? null;
+  };
+  rpc.getMultipleAccounts = async (addresses, options) => {
+    expect(options?.commitment).toBe("finalized");
+    return {
+      contextSlot: "100",
+      accounts: addresses.map((a) => accounts.get(a) ?? null),
+    };
+  };
+  async function add(tx: VersionedTransaction, ...signers: Keypair[]) {
+    tx.sign(signers);
+    const slot = String(records.size + 1),
+      bytes = tx.serialize(),
+      signature = await verifySignedTransaction(bytes);
+    const t = result(tx, slot);
+    records.set(signature, t.raw);
+    return { ...t, ref: { signature, slot }, size: bytes.length };
+  }
+  const appOwner = owner.publicKey.toBase58();
+  const starter = await add(grantTx(appOwner, r, b, blockhash), treasury);
+  starter.native(appOwner, 0n, BigInt(b.grantLamports));
+  starter.native(
+    b.grantTreasury,
+    100000000n,
+    100000000n - BigInt(b.grantLamports) - 3005000n,
+  );
+  for (const { mint } of r.sources) {
+    starter.token(b.grantTreasury, mint, 1000000000n, 500000000n);
+    starter.token(appOwner, mint, null, 500000000n);
+    starter.native(deriveAta(appOwner, mint), 0n, 750000n);
+  }
+  starter.native(deriveAta(appOwner, r.settlementMint), 0n, 750000n);
+  starter.token(appOwner, r.settlementMint, null, 0n);
+  const cliRelayer = signer("cli relayer");
+  const actors: { [name: string]: ReturnType<typeof mandate> } = {};
+  async function flow(name: "patient" | "completeOnly" | "cli", nth: string) {
+    const cli = name === "cli",
+      partial = name === "patient",
+      feePayer = cli ? cliRelayer : payer,
+      origin = cli ? signer("cli owner") : owner,
+      agent = cli ? signer("cli planner") : planner;
+    const wallet = origin.publicKey.toBase58(),
+      beneficiary = cli ? recipient.publicKey.toBase58() : wallet;
+    const terms: CreateMandateParams["terms"] = {
+      ...create.terms,
+      mode: partial ? "patient" : "complete_only",
+      target: "89000000",
+      surplus: "1000000",
+      caps: ["100000000", "0", "0"],
+      floors: [
+        { num: "19", den: "20" },
+        { num: "0", den: "1" },
+        { num: "0", den: "1" },
+      ],
+    };
+    const extraCaps = !cli && allAppCaps;
+    if (extraCaps) {
+      for (const i of [1, 2] as const) {
+        terms.caps[i] = "1000000";
+        terms.floors[i] = { num: "19", den: "20" };
+      }
+    }
+    const intent = {
+      owner: wallet,
+      recipient: beneficiary,
+      planner: agent.publicKey.toBase58(),
+      nonceHex: nth.repeat(16),
+      terms,
+    };
+    const m = mandate(r, intent);
+    actors[name] = m;
+    const vault = m.address,
+      s = r.sources[0],
+      mint = s.mint;
+    const ownerTx = (ix: InstructionPlan, setup = false) => {
+      const legacy = cli || (!setup && independentRecovery);
+      return add(
+        buildTransaction({
+          blockhash,
+          instructions: [ix],
+          feePayer: wallet,
+          computeUnitLimit: legacy
+            ? 400000
+            : setup
+              ? CREATE_COMPUTE_LIMIT
+              : 200000,
+          priorityFeeMicroLamports: 0n,
+          version: legacy ? "legacy" : 0,
+        }),
+        origin,
+      );
+    };
+    const start = await ownerTx(
+      sdk.buildCreateAndFundInstruction(r, intent),
+      true,
+    );
+    start.token(wallet, mint, 500000000n, 400000000n);
+    start.token(vault, mint, null, 100000000n);
+    start.native(wallet, 10000000n, extraCaps ? 6445000n : 7945000n);
+    start.native(deriveAta(vault, mint), 0n, 750000n);
+    start.native(vault, 0n, 1300000n);
+    // A grant attests to inventory earlier. Only the owner's actual setup
+    // rows can demonstrate a positive protected holding at authorization.
+    if (extraCaps) {
+      for (const i of [1, 2] as const) {
+        const other = r.sources[i].mint;
+        start.token(wallet, other, 500000000n, 499000000n);
+        start.token(vault, other, null, 1000000n);
+        start.native(deriveAta(vault, other), 0n, 750000n);
+      }
+    } else {
+      start.token(wallet, r.sources[1].mint, 500000000n, 500000000n);
+    }
+    const prior = 9007199254740993n;
+    start.token(beneficiary, r.settlementMint, prior, prior);
+    const fills: ExecutionReceipt[] = [];
+    let spent = 0n,
+      raised = 0n;
+    for (const debit of partial
+      ? twoPartials
+        ? [30000000n, 20000000n]
+        : [50000000n]
+      : [90000000n]) {
+      const seq = BigInt(fills.length),
+        credit = debit - 1000000n;
+      const kind = partial ? ("partial" as const) : ("complete" as const);
+      const params = {
+        expectedSequence: String(seq),
+        validUntilSlot: "100",
+        kind,
+        legs: [
+          {
+            sourceIndex: 0 as const,
+            amountIn: String(debit),
+            minOut: String(credit),
+          },
+        ],
+      };
+      const sale = await add(
+        buildTransaction({
+          blockhash,
+          instructions: [sdk.buildExecuteBatchInstruction(r, m, params)],
+          feePayer: feePayer.publicKey.toBase58(),
+          computeUnitLimit: cli ? 400000 : 600000,
+          priorityFeeMicroLamports: 0n,
+        }),
+        feePayer,
+        agent,
+      );
+      const event = Buffer.alloc(75);
+      event.write("FLCRCP01");
+      event.set(new PublicKey(vault).toBytes(), 8);
+      event.writeBigUInt64LE(seq, 40);
+      event.writeBigUInt64LE(raised, 48);
+      event.set([partial ? 0 : 1, 1, 0], 56);
+      event.writeBigUInt64LE(debit, 59);
+      event.writeBigUInt64LE(credit, 67);
+      sale.raw.meta.logMessages = [
+        "Program " + r.programAddress + " invoke [1]",
+        "Program " + r.cpmmProgram + " invoke [2]",
+        "Program " + r.cpmmProgram + " success",
+        "Program data: " + event.toString("base64"),
+        "Program " + r.programAddress + " success",
+      ];
+      sale.token(
+        beneficiary,
+        r.settlementMint,
+        prior + raised,
+        prior + raised + credit,
+      );
+      sale.token(vault, mint, 100000000n - spent, 100000000n - spent - debit);
+      sale.token(
+        r.cpmmAuthority,
+        mint,
+        10000000000n + spent,
+        10000000000n + spent + debit,
+        s.sourceVault,
+      );
+      sale.token(
+        r.cpmmAuthority,
+        r.settlementMint,
+        10000000000n - raised,
+        10000000000n - raised - credit,
+        s.settlementVault,
+      );
+      const receipt = {
+        ...sale.ref,
+        mandate: vault,
+        kind,
+        sequenceBefore: String(seq),
+        sequenceAfter: String(seq + 1n),
+        raisedBefore: String(raised),
+        raisedAfter: String(raised + credit),
+        legs: [
+          {
+            sourceIndex: 0 as const,
+            debit: String(debit),
+            credit: String(credit),
+          },
+        ],
+      };
+      fills.push(receipt);
+      spent += debit;
+      raised += credit;
+    }
+    const cancellation = partial
+      ? (await ownerTx(sdk.buildCancelInstruction(m))).ref
+      : null;
+    m.accounting = {
+      sequence: String(fills.length),
+      raised: String(raised),
+      spent: [String(spent), "0", "0"],
+      lifecycle: partial ? "cancelled" : "completed",
+    };
+    accounts.set(vault, account(vault, encodeMandate(m), r.programAddress));
+    const ret = await ownerTx(sdk.buildRecoverInstruction(r, m, 0, true));
+    const returned = 100000000n - spent + (cli ? 7n : 0n);
+    ret.token(vault, mint, returned, null);
+    ret.token(wallet, mint, 400000000n, 400000000n + returned);
+    ret.native(deriveAta(vault, mint), 750000n, 0n);
+    ret.native(wallet, 5000000n, 5745000n);
+    const recoveries = [
+      { ...ret.ref, sourceIndex: 0, returned: String(returned) },
+    ];
+    if (extraCaps) {
+      for (const i of [1, 2] as const) {
+        const other = r.sources[i].mint;
+        const extra = await ownerTx(sdk.buildRecoverInstruction(r, m, i, true));
+        extra.token(vault, other, 1000000n, null);
+        extra.token(wallet, other, 499000000n, 500000000n);
+        extra.native(deriveAta(vault, other), 750000n, 0n);
+        extra.native(wallet, 5000000n, 5745000n);
+        recoveries.push({ ...extra.ref, sourceIndex: i, returned: "1000000" });
+      }
+    }
+    return {
+      mandate: vault,
+      setup: { ...start.ref, bytes: start.size, signatures: 1 },
+      fills,
+      cancellation,
+      recoveries,
+    };
+  }
+  const patient = await flow("patient", "01"),
+    completeOnly = await flow("completeOnly", "02"),
+    cli = await flow("cli", "03");
+  const input = JourneyEvidenceSchema.parse({
+    version: 1,
+    genesisHash: DEVNET_GENESIS_HASH,
+    programAddress: r.programAddress,
+    registryHash: r.registryHash,
+    patient: { ...patient, grant: starter.ref },
+    completeOnly: { ...completeOnly, grant: starter.ref },
+    cli: {
+      ...cli,
+      relayer: cliRelayer.publicKey.toBase58(),
+      maxAttemptFeeLamports: "10000",
+    },
+  });
+  const config = {
+    genesisHash: DEVNET_GENESIS_HASH,
+    registry: r,
+    planner: b.planner,
+  } as const;
+  const verify = () =>
+    verifyJourneys(
+      input,
+      rpc,
+      config,
+      twoPartials ? { ...b, relayerBudgetLamports: "30000" } : b,
+    );
+  const record = (ref: { signature: string }) => records.get(ref.signature)!;
+  return {
+    verify,
+    input,
+    config,
+    accounts,
+    state,
+    actors,
+    rpc,
+    records,
+    record,
+  };
+}
+
+test("three signed journeys reconcile one starter, prior cash, independent beneficiary and donated units", async () => {
+  const { verify, input, state, records } = await fixtures();
+  expect(records.size).toBe(11);
+  expect(input.patient.setup.bytes).toBe(901);
+  expect(input.cli.setup.bytes).toBe(931);
+  expect(input.cli.recoveries[0].returned).toBe("10000007");
+  await verify();
+  state.missingStatus = true;
+  await verify();
+});
+
+test("reports carry canonical amounts and public transaction references only", async () => {
+  const { input } = await fixtures();
+  for (const patch of [
+    { genesisHash: key("local") },
+    { patient: { ...input.patient, cancellation: null } },
+    { cli: { ...input.cli, maxAttemptFeeLamports: 10000 } },
+    { cli: { ...input.cli, maxAttemptFeeLamports: "010000" } },
+    { completeOnly: { ...input.completeOnly, fills: [] } },
+    {
+      patient: {
+        ...input.patient,
+        grant: { ...input.patient.grant, privateId: "hidden" },
+      },
+    },
+    {
+      patient: {
+        ...input.patient,
+        setup: { ...input.patient.setup, signatures: 2 },
+      },
+    },
+    {
+      patient: {
+        ...input.patient,
+        setup: { ...input.patient.setup, signedBase64: "private" },
+      },
+    },
+    {
+      cli: {
+        ...input.cli,
+        recoveries: [{ ...input.cli.recoveries[0], returned: "0000001" }],
+      },
+    },
+  ])
+    expect(
+      JourneyEvidenceSchema.safeParse({ ...input, ...patch }).success,
+    ).toBeFalse();
+});
+
+type Fixture = Awaited<ReturnType<typeof fixtures>>;
+async function failures(mutations: ((f: Fixture) => void)[]) {
+  for (const mutate of mutations) {
+    const f = await fixtures();
+    mutate(f);
+    await expect(f.verify()).rejects.toThrow();
+  }
+}
+test("local ledgers, role substitution, rejected or pending signatures and missing final records cannot pass", async () => {
+  await failures([
+    (f) => {
+      f.state.genesis = key("local");
+      f.rpc.assertDevnet = async () => {};
+    },
+    (f) => (f.input.programAddress = key("other")),
+    (f) => (f.input.registryHash = "0".repeat(64)),
+    (f) => (f.input.cli.relayer = b.relayer),
+    (f) => (f.input.cli.relayer = f.actors.cli.planner),
+    (f) => (f.input.cli.maxAttemptFeeLamports = "9999"),
+    (f) => (f.input.patient.grant = f.input.patient.setup),
+    (f) =>
+      (f.input.completeOnly.grant = {
+        signature: f.input.patient.setup.signature,
+        slot: f.input.patient.setup.slot,
+      }),
+    (f) => (f.state.pending = f.input.patient.cancellation.signature),
+    (f) => f.records.delete(f.input.completeOnly.setup.signature),
+    (f) =>
+      (f.record(f.input.patient.grant).meta.err = {
+        InstructionError: ["2", { Custom: "1" }],
+      }),
+    (f) =>
+      (f.record(f.input.patient.grant).meta.status = {
+        Err: "TransactionError",
+      }),
+    (f) => (f.record(f.input.patient.cancellation).slot = "5"),
+    (f) =>
+      (f.input.cli.recoveries[0].signature =
+        f.input.patient.recoveries[0].signature),
+    (f) => f.accounts.delete(f.input.completeOnly.mandate),
+  ]);
+});
+
+test("altered setup or grants, misattributed receipts and mismatched terminal state are rejected", async () => {
+  await failures([
+    (f) => f.input.patient.setup.bytes++,
+    (f) => {
+      const raw = f.record(f.input.patient.setup);
+      const bytes = Buffer.from(raw.transaction[0], "base64");
+      bytes[2] ^= 1;
+      raw.transaction[0] = bytes.toString("base64");
+    },
+    (f) =>
+      (f.record(
+        f.input.patient.grant,
+      ).meta.postTokenBalances[0].uiTokenAmount.amount = "500000001"),
+    (f) =>
+      (f
+        .record(f.input.patient.grant)
+        .meta.postTokenBalances.at(-1)!.uiTokenAmount.amount = "1"),
+    (f) =>
+      (f.record(
+        f.input.patient.setup,
+      ).meta.postTokenBalances[1].uiTokenAmount.amount = "99999999"),
+    (f) =>
+      (f
+        .record(f.input.patient.setup)
+        .meta.postTokenBalances.at(-1)!.uiTokenAmount.amount =
+        "9007199254740994"),
+    (f) =>
+      (f.record(
+        f.input.patient.fills[0],
+      ).meta.postTokenBalances[0].uiTokenAmount.amount = "9007199303740994"),
+    (f) => f.record(f.input.patient.fills[0]).meta.logMessages.splice(1, 1),
+    (f) => {
+      f.input.patient.fills[0].legs[0].credit = "49000001";
+      f.input.patient.fills[0].raisedAfter = "49000001";
+    },
+    (f) => {
+      const m = f.actors.patient;
+      m.accounting.spent[0] = "50000001";
+      f.accounts.set(
+        m.address,
+        account(m.address, encodeMandate(m), r.programAddress),
+      );
+    },
+    (f) => (f.record(f.input.completeOnly.fills[0]).meta.fee = "10001"),
+    (f) =>
+      (f.record(f.input.cli.fills[0]).meta.postTokenBalances[0].owner =
+        f.actors.cli.owner),
+  ]);
+});
+test("owner-only recovery requires each vault, exact excess balance, destination, closure and rent", async () => {
+  await failures([
+    (f) => (f.input.cli.recoveries[0].returned = "10000000"),
+    (f) => (f.input.patient.recoveries[0].sourceIndex = 1),
+    (f) =>
+      (f.record(
+        f.input.cli.recoveries[0],
+      ).meta.postTokenBalances[0].uiTokenAmount.amount = "410000000"),
+    (f) =>
+      (f.record(f.input.cli.recoveries[0]).meta.postTokenBalances[0].owner =
+        f.actors.cli.recipient),
+    (f) =>
+      (f.record(f.input.patient.recoveries[0]).meta.postBalances[0] =
+        "5744999"),
+    (f) => {
+      const addr = deriveAta(f.actors.completeOnly.address, r.sources[0].mint);
+      f.accounts.set(addr, account(addr, new Uint8Array(165)));
+    },
+  ]);
+});
+
+test("all Patient fills replay in order before independent CLI cancellation and recovery", async () => {
+  const f = await fixtures({ twoPartials: true, independentRecovery: true });
+  expect(f.input.patient.fills[1].raisedAfter).toBe("48000000");
+  await f.verify();
+  await expect(verifyJourneys(f.input, f.rpc, f.config, b)).rejects.toThrow(
+    "relayer budget",
+  );
+  f.input.patient.fills.reverse();
+  await expect(f.verify()).rejects.toThrow("out of order");
+  f.input.patient.fills.pop();
+  await expect(f.verify()).rejects.toThrow("sequence history");
+});
+
+test("a positive protected holding must be shown by an app setup even when the CLI protects a holding", async () => {
+  const all = await fixtures({ allAppCaps: true });
+  expect(all.actors.patient.terms.caps.every((cap) => cap !== "0")).toBeTrue();
+  expect(
+    all.actors.completeOnly.terms.caps.every((cap) => cap !== "0"),
+  ).toBeTrue();
+  await expect(all.verify()).rejects.toThrow("no positive protected holding");
+  const f = await fixtures();
+  const patient = f.record(f.input.patient.setup).meta,
+    complete = f.record(f.input.completeOnly.setup).meta;
+  const drop = (m: typeof patient) => {
+    m.preTokenBalances = m.preTokenBalances.filter(
+      (row) => row.mint !== r.sources[1].mint,
+    );
+    m.postTokenBalances = m.postTokenBalances.filter(
+      (row) => row.mint !== r.sources[1].mint,
+    );
+  };
+  drop(patient);
+  // Complete can provide this evidence by itself. Zero and absent rows from
+  // both app setups cannot be replaced with the earlier grant or CLI proof.
+  await f.verify();
+  const both = [
+    ...complete.preTokenBalances,
+    ...complete.postTokenBalances,
+  ].filter((row) => row.mint === r.sources[1].mint);
+  expect(both).toHaveLength(2);
+  for (const row of both) row.uiTokenAmount.amount = "0";
+  await expect(f.verify()).rejects.toThrow("no positive protected holding");
+  drop(complete);
+  await expect(f.verify()).rejects.toThrow("no positive protected holding");
+});
+
+test("one protected minor unit is enough, but a debit or a sale disqualifies the setup", async () => {
+  const f = await fixtures();
+  for (const flow of [f.input.patient, f.input.completeOnly]) {
+    const meta = f.record(flow.setup).meta;
+    for (const row of [...meta.preTokenBalances, ...meta.postTokenBalances]) {
+      if (row.mint === r.sources[1].mint)
+        row.uiTokenAmount.amount = flow === f.input.patient ? "1" : "0";
+    }
+  }
+  await f.verify();
+  const balance = f
+    .record(f.input.patient.setup)
+    .meta.postTokenBalances.find((row) => row.mint === r.sources[1].mint)!;
+  balance.uiTokenAmount.amount = "0";
+  await expect(f.verify()).rejects.toThrow("unexpected setup deposits");
+  balance.uiTokenAmount.amount = "1";
+  f.input.patient.fills[0].legs[0].sourceIndex = 1;
+  await expect(f.verify()).rejects.toThrow("protected source appears");
+});

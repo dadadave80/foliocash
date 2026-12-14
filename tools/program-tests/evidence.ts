@@ -1,3 +1,4 @@
+import { programInputs } from "./inputs";
 /** Assemble a local evidence snapshot from completed test logs, never a live gate. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -125,37 +126,9 @@ assert.deepEqual(
   [1, 2, 3],
 );
 
-const files = [
-  "Cargo.toml",
-  "Cargo.lock",
-  "tools/build-sbf.sh",
-  "tools/test-program.sh",
-  "tools/fetch-cpmm.sh",
-  "tools/program-tests/validator.ts",
-  "tools/program-tests/loopback.ts",
-  "tools/program-tests/fixtures.ts",
-  "tools/program-tests/validator-gates.ts",
-  "tools/program-tests/gate-input.ts",
-  "tools/program-tests/gate-evidence.ts",
-  "tools/program-tests/gate-journal.ts",
-  "tools/program-tests/gate-runner.ts",
-  "tools/devnet-execution-gates.ts",
-];
-for (const crate of [
-  "crates/mandate-wire",
-  "crates/mandate-core",
-  "programs/foliocash",
-]) {
-  files.push(crate + "/Cargo.toml");
-  for await (const name of new Bun.Glob("src/**/*.rs").scan(crate))
-    files.push(crate + "/" + name);
-}
-for await (const path of new Bun.Glob("programs/foliocash/tests/**/*.rs").scan(
-  ".",
-))
-  files.push(path);
+const files = programInputs();
 const hashes: Record<string, string> = {};
-for (const path of files.sort()) hashes[path] = digest(await readFile(path));
+for (const path of files) hashes[path] = digest(await readFile(path));
 const version = (...cmd: string[]) => {
   const result = Bun.spawnSync(cmd);
   assert.equal(result.exitCode, 0);
@@ -174,7 +147,12 @@ const program = {
         "/rust/bin/rustc",
       "--version",
     ),
-    validator: version("solana-test-validator", "--version"),
+    // This installation emits a different src suffix even on consecutive
+    // --version calls. Use the actual executable digest for reproducibility.
+    validator: version("solana-test-validator", "--version").split(" (")[0],
+    validatorSha256: digest(
+      await readFile(Bun.which("solana-test-validator")!),
+    ),
   },
   sourceSha256: hashes,
 };

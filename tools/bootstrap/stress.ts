@@ -38,7 +38,7 @@ const fees = z.strictObject({
   fund: U64Schema,
   creator: U64Schema,
 });
-const pool = z.strictObject({
+export const PoolEvidenceSchema = z.strictObject({
   pool: AddressSchema,
   ammConfig: AddressSchema,
   sourceMint: AddressSchema,
@@ -64,7 +64,7 @@ const pool = z.strictObject({
   status: z.int().min(0).max(255),
 });
 const initialSchema = z.strictObject({
-  pools: triple(pool),
+  pools: triple(PoolEvidenceSchema),
   contextSlot: U64Schema,
   unixTimestamp: I64Schema,
   fetchedAt: z.int().positive(),
