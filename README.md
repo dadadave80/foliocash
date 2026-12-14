@@ -1,0 +1,85 @@
+# FolioCash
+
+Raise a specific amount of **additional Test USD** from a Solana devnet portfolio. Choose what can be sold, protect the rest, and review the maximum quantity, minimum rate, recipient, expiry and surplus before funding one mandate. Each fill has a receipt. The owner can cancel and recover unsold inventory independently.
+
+**Local implementation, release blocked.** No live FolioCash deployment, public app, hosted CI run or video is attested here. The production app accepts devnet only. Its signed-out draft works without credentials. Real balances, starter grants, quotes and signing require the configured services and a verified launch. Test assets have no redemption value. See [acceptance](docs/acceptance.md) and the [implementation ledger](docs/PROGRESS.md).
+
+![Light desktop cash request, before sign-in](artifacts/demo/draft-desktop.png)
+
+[Dark mobile draft](artifacts/demo/draft-mobile.png) · [Holdings in an isolated browser test](artifacts/demo/holdings-isolated.png) · [Approval in an isolated browser test](artifacts/demo/review-isolated.png)
+
+The two signed-in previews use simulated services and a test wallet. They illustrate the review flow only.
+
+## Try the draft
+
+Use a full Git checkout with Bun 1.4.5 and Node 24.15.0. The [compatibility record](docs/toolchain-lock.md) also lists the Rust, Solana and Lean versions. Run commands from the repository root.
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+export NEXT_PUBLIC_SOLANA_CLUSTER=devnet
+export NEXT_PUBLIC_APP_URL=http://localhost:3000
+export NEXT_TELEMETRY_DISABLED=1
+bun run build
+bun run start -- --hostname 127.0.0.1 --port 3000
+```
+
+Open [the local app](http://localhost:3000). Enter a cash target, choose a mode and check the expiry and surplus. Change the appearance or follow the evidence link. Use `bun run dev -- --hostname 127.0.0.1` during development. A missing deployment leaves authorization paused.
+
+## How a mandate works
+
+| Mode | What can commit |
+| --- | --- |
+| Patient | One or more qualifying sales may raise part of the target. A later failed attempt leaves previously received cash intact. |
+| Complete | One transaction must cover the entire remaining target within the surplus limit. A shortfall rolls back every swap in that attempt. A failed transaction can cost a network fee. |
+
+1. Select a Privy Solana wallet or an existing wallet. The optional finite starter grant supplies devnet SOL and three test holdings. It contributes zero to raised cash.
+2. Compare proposals for the same cash requirement. Protect a source by setting its sale cap to zero. A completed search on healthy markets may find no qualifying sale. In either mode the owner can explicitly agree to wait with assets deposited until cancellation or expiry. Missing or stale inputs block approval.
+3. Review the exact terms separately. The owner funds dedicated vaults. The planner can submit qualifying batches while the browser is closed. It cannot change the terms. A new policy requires a new mandate.
+4. The Pinocchio program checks every declared account, executes directly against the registered Raydium CPMM pools and measures actual source debits and new credits to the fixed settlement account. It stops at target and enforces the approved ceiling. Prior cash, gifts and unrelated transfers never count.
+5. Compare [receipts and remaining inventory](docs/integrator-guide.md). After cancellation, completion or expiry, recover actual remaining balances, including excess deposits. [Owner recovery](examples/cli/README.md#cancel-and-recover-independently) requires the owner signer, trusted program ID and working devnet RPC. Retain access to the original wallet.
+
+**One authorization per mandate.** A local service test measured a 901-byte v0 setup and one signing call in each mode. The separate [signed capacity matrix](artifacts/transaction-capacity.json) covers layout variations. Three-source execution needs a verified lookup table in the tested composition. Actual Privy prompts and live transaction capacity remain open.
+
+## Where the numbers come from
+
+[Data provided by CoinGecko](https://www.coingecko.com/en/api). The Analyst integration reads production JUP, JTO and BONK prices, normalizes each against its fixed launch observation, and retains exact decimals and provider times. These references inform valuation, preapproval floor suggestions and candidate ranking. They cannot change signed floors. Current devnet reserves and fees determine estimated swap outputs. Only a successful transaction with verified effects establishes proceeds.
+
+The [search and data guide](docs/data-semantics.md) explains equal-goal comparisons, baselines, truncation and the unattended receipt minimum. A bounded search gives no guarantee of best execution. [Pool capacity](docs/market-capacity.md) and starter grant budgets are separate limits.
+
+## Configure in stages
+
+Use [the template](.env.example) as a list of settings. Copy only what each process needs into an ignored root `.env.local` or a private service environment. Keep secrets out of the browser, Git, command arguments and recording. Rebuild the web app when public build settings change.
+
+| Stage | Required work |
+| --- | --- |
+| Read-only access | Set `COINGECKO_PRO_API_KEY`, `SOLANA_RPC_URL`, `SOLANA_WS_URL`, `NEXT_PUBLIC_PRIVY_APP_ID`, optional `NEXT_PUBLIC_PRIVY_CLIENT_ID`, `NEXT_PUBLIC_SOLANA_CLUSTER`, `NEXT_PUBLIC_APP_URL` and `PRIVY_APP_SECRET`. Enable the sign-in methods and origin. Run `bun run data:check-live` and `bun run preflight`. [Check each result](docs/preflight.md). |
+| Program and markets | Follow [funding and deployment](docs/funding.md). Review separate devnet roles, release hash, finite payer limits and the dry run before any approval to sign. Fixture binaries and example configs are ineligible. |
+| Worker and web | Verify the signed launch files and independent identity pins. Configure the [persistent Bun worker](docs/worker-runbook.md) with its private SQLite database, encrypted backups, private service authentication and separate planner, relayer and grant keys. Enabling the configured worker permits spending within its approved budgets. |
+| Operations | [GitHub Actions and hosting](docs/deployment.md) require independent approvals, a tested persistent volume and an eligible recurring free allowance. Additional infrastructure spending is US$0. Public release and submission are separate decisions. |
+
+## Verify locally
+
+Start without credentials. The following checks use the pinned Rust toolchain, cached or downloadable dependencies, and test-only inputs. The browser suite requires Chromium. On Linux install its OS dependencies as described in [CI](.github/workflows/ci.yml).
+
+```sh
+set -e
+bun run typecheck
+for suite in contracts core sdk data planner auth cli worker gates ops journeys
+do
+  bun run "test:$suite"
+done
+bun run build
+bunx --no-install playwright install chromium
+FOLIOCASH_TEST_PRODUCTION=1 bun run test:browser
+bun run evidence:check -- --local
+```
+
+The local checker validates [indexed evidence](artifacts/evidence-index.json), source history, proof inputs and signed size measurements. The full `bun run evidence:check` exits nonzero while any release requirement is missing. See [how to reproduce validator tests safely](docs/program-tests.md#reproduce), [regenerate Lean proofs](docs/verification.md#reproduction) and [check the production containers](docs/deployment.md#verify-locally).
+
+**Lean-checked properties of the translated Rust accounting core.** Charon and Aeneas translated the Rust crate called by the program. The [proof report](artifacts/proof-status.json) lists 64 checked statements including lemmas and examples. Its scope excludes account authentication, external programs, Solana runtime behavior and the deployed binary. The upgrade authority and signed deployment remain trust assumptions.
+
+## Build another client
+
+Read the [integrator guide](docs/integrator-guide.md), [SDK walkthrough](examples/sdk/README.md), [independent CLI](examples/cli/README.md) and [v1 protocol](docs/protocol-v1.md). The reusable code is in [contracts](packages/contracts/), [SDK](packages/sdk/), [planner](packages/planner/), [Rust core](crates/mandate-core/) and [onchain program](programs/foliocash/). The [Next app](apps/web/), [worker](apps/worker/) and [CLI](apps/cli/) consume those interfaces.
+
+The [demo script](docs/demo-script.md) identifies the evidence required for a recording. The [release manifest](artifacts/release-manifest.json) carries the actual release state.

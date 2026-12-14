@@ -102,7 +102,7 @@ Only a tested, independent destination can clear the host gate. [Railway volume 
 
 The active worker makes a [consistent SQLite snapshot](https://sqlite.org/lang_vacuum.html) including committed WAL changes, checks the reviewed schema, integrity, foreign keys and launch identity, then encrypts with AES-256-GCM using a fresh nonce. The header and launch are authenticated. Temporary plaintext lives in private scratch space. Seven rotating daily slots plus a separate pre-deployment slot are scoped by launch. The worker reads the encrypted object back and compares its SHA-256 before checkpointing. Include upload egress, readback, retained objects, WAL, scratch space and growth in measurements.
 
-Before any change or migration, pause new work and let the one active signer finish reconciling. Preserve exact pending signatures, validity, budgets and claim records. Run the export from the worker environment. For a shell using sealed file contents, set `FOLIOCASH_BACKUP_KEY_PATH=/run/foliocash/FOLIOCASH_BACKUP_KEY_PATH` only after the launcher has created the private file. Keep the key outside the archive.
+Before any change or migration, pause new work and let the one active signer finish reconciling. Preserve exact pending signatures, validity, budgets and claim records. Run the export from the worker environment. For a shell using sealed file contents, point `FOLIOCASH_BACKUP_KEY_PATH` to the private file at `/run/foliocash/FOLIOCASH_BACKUP_KEY_PATH` only after the launcher has created it. Keep the key outside the archive.
 
 ```sh
 bun run backup:db -- --pre-deploy

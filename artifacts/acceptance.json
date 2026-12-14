@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "gates": [
+    {
+      "id": "G0",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/preflight.json",
+        "artifacts/public-devnet-probe.json",
+        "artifacts/bootstrap-local.json",
+        "artifacts/hosting-gate.json"
+      ],
+      "observed": "Public devnet HTTP, WebSocket, a confirmed transaction, CPMM configuration and fee and rent estimates were read. Operator preflight is incomplete.",
+      "remaining": [
+        "Analyst coverage and quota, private RPC and Privy account checks",
+        "Approved devnet funding, signed launch and opening reserve coverage",
+        "Recurring free hosting eligibility and storage"
+      ]
+    },
+    {
+      "id": "G1",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/program-local.json",
+        "artifacts/cli-local.json"
+      ],
+      "observed": "Local SBF sold from a mandate PDA to a separate beneficiary. The independent CLI journal contains finalized loopback transactions.",
+      "remaining": [
+        "Approved deployment and finalized equivalent on registered devnet pools"
+      ]
+    },
+    {
+      "id": "G2",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/program-local.json",
+        "artifacts/transaction-capacity.json"
+      ],
+      "observed": "Signed local one-, two- and three-leg transactions fit with a lookup table. A three-source legacy batch exceeded the packet size.",
+      "remaining": [
+        "Confirm full signed live transaction sizes, compute and finalization on the approved frozen table"
+      ]
+    },
+    {
+      "id": "G3",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/service-local.json",
+        "artifacts/transaction-capacity.json"
+      ],
+      "observed": "Each local service flow used a 901-byte v0 setup, one signature and one call to a test signer.",
+      "remaining": [
+        "Count real Privy and connected-wallet prompts through setup and unattended execution"
+      ]
+    },
+    {
+      "id": "G4",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/program-local.json",
+        "artifacts/service-local.json",
+        "artifacts/cli-local.json"
+      ],
+      "observed": "Local checks covered floor, cap and surplus boundaries, stopping, replay, Complete shortfall, a later CPI failure, attribution and owner exits.",
+      "remaining": [
+        "Finalize the negative and positive devnet probes, both user journeys and independent exits"
+      ]
+    },
+    {
+      "id": "G5",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/preflight.json",
+        "artifacts/bootstrap-local.json",
+        "artifacts/program-local.json"
+      ],
+      "observed": "Seven observed local swap legs matched the quote adapter. Historical score replay and bounded-search edge cases passed with isolated inputs.",
+      "remaining": [
+        "Record eligible Analyst prices, rate limits, current pool snapshots, required cases and sensitivity against launch references"
+      ]
+    },
+    {
+      "id": "G6",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/worker-local.json",
+        "artifacts/service-local.json",
+        "artifacts/restore-local.json",
+        "artifacts/hosting-gate.json"
+      ],
+      "observed": "SQLite survived local process interruption and container replacement. An isolated encrypted restore rehearsal covered stale and recoverable states.",
+      "remaining": [
+        "Measure the recurring Free deployment, browser closure, reconnect and interrupted sends",
+        "Rehearse an off-volume restore and check actual usage, quota and budget limits"
+      ]
+    },
+    {
+      "id": "G7",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/cli-local.json",
+        "artifacts/extraction-probe.json",
+        "artifacts/proof-status.json"
+      ],
+      "observed": "The independent CLI completed its local validator flow. Lean checked 64 statements over translated Rust accounting code with 52 reviewed input hashes.",
+      "remaining": [
+        "Independent CLI devnet transactions and final history plus successful proof CI at the reviewed source"
+      ]
+    },
+    {
+      "id": "G8",
+      "status": "blocked",
+      "evidence": [
+        "artifacts/release-manifest.json"
+      ],
+      "observed": "The local package includes setup instructions, separate evidence records, four labelled previews and a recording script.",
+      "remaining": [
+        "Separately authorized public repository, working app, hosted CI, actual devnet recording, public access checks and final human review"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "status": "blocked",
+  "network": "devnet",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "sourceCommit": "c4ebbd3797f8e27ae7888e0c8dc745e3556b0aab",
+  "additionalInfrastructureSpendUsd": "0",
+  "localProgram": {
+    "sha256": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
+    "bytes": 67024,
+    "fixture": true,
+    "cpmmSha256": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1"
+  },
+  "proof": {
+    "label": "Lean-checked properties of the translated Rust accounting core.",
+    "route": "translated_core",
+    "sourceCommit": "0bf3e12180d322e62a88cf49925ac3a7115d2ee3",
+    "theorems": 64,
+    "inputs": 52
+  },
+  "deployment": null,
+  "urls": {
+    "repository": null,
+    "app": null,
+    "video": null,
+    "ci": null
+  },
+  "publication": "requires_separate_authorization"
+}
