@@ -1,0 +1,99 @@
+// Isolated execution and restart fixtures only. Never connect synthetic signers to a network.
+import { afterEach } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  DEVNET_GENESIS_HASH,
+  LaunchBudgetSchema,
+  STARTER_AMOUNTS,
+} from "@foliocash/contracts";
+import {
+  registry,
+  signer,
+  planner,
+  payer,
+  mandate,
+  owner,
+  execute,
+  key,
+} from "../../../packages/sdk/tests/fixtures";
+import { Jobs, type AttemptIntent, type Funding } from "../src/jobs";
+
+export const r = registry(),
+  treasury = signer("grants");
+export const b = LaunchBudgetSchema.parse({
+  version: 1,
+  genesisHash: DEVNET_GENESIS_HASH,
+  registryHash: r.registryHash,
+  planner: planner.publicKey.toBase58(),
+  grantTreasury: treasury.publicKey.toBase58(),
+  relayer: payer.publicKey.toBase58(),
+  bootstrapAuthority: key("bootstrap"),
+  mintAuthority: key("mint"),
+  upgradeAuthority: key("upgrade"),
+  liquidityAuthority: key("lp"),
+  claimLimit: "2",
+  sourceAmounts: STARTER_AMOUNTS,
+  sourceBudgets: ["1000000000", "1000000000", "1000000000"],
+  lifecycleLamports: "6635025",
+  grantLamports: "9952538",
+  grantFeeAndRentLamports: "3022900",
+  grantBudgetLamports: "25950876",
+  maxAttemptFeeLamports: "10000",
+  relayerBudgetLamports: "20000",
+});
+export const funds: Funding = {
+  native: b.grantBudgetLamports,
+  sources: b.sourceBudgets,
+};
+export const principal = {
+  userHash: "1".repeat(64),
+  owner: owner.publicKey.toBase58(),
+};
+export const other = {
+  userHash: "2".repeat(64),
+  owner: signer("other").publicKey.toBase58(),
+};
+export const validity = {
+  blockhash: key("latest"),
+  lastValidBlockHeight: "160",
+  contextSlot: "111",
+};
+export function attempt(): AttemptIntent {
+  return {
+    mandate: mandate(r),
+    params: execute(1),
+    snapshot: {
+      id: "test",
+      fetchedAt: Date.now(),
+      accountDigest: "2".repeat(64),
+      contextSlot: "100",
+      registryHash: r.registryHash,
+      referenceObservationIds: ["a", "b", "c"],
+    },
+  };
+}
+const cleanup: { file: string; stores: Jobs[] }[] = [];
+export function db() {
+  const dir = mkdtempSync(join(tmpdir(), "folio-worker-")),
+    file = join(dir, "test.sqlite");
+  const jobs = new Jobs(file, b, "initialize"),
+    stores = [jobs];
+  cleanup.push({ file: dir, stores });
+  return {
+    file,
+    jobs,
+    reopen() {
+      const resumed = new Jobs(file, b);
+      stores.push(resumed);
+      return resumed;
+    },
+  };
+}
+afterEach(() => {
+  for (const { file, stores } of cleanup.splice(0)) {
+    for (const s of stores) s.close();
+    rmSync(file, { recursive: true, force: true });
+  }
+});

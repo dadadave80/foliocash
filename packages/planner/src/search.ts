@@ -558,10 +558,18 @@ function rank(
         : "Unable to revalidate the market snapshot after ranking.",
     );
   }
-  if (ordered[0].net < MIN_UNATTENDED_RECEIPT)
+  if (ordered[0].net < MIN_UNATTENDED_RECEIPT) {
     reasons.add(
       "Below the unattended minimum of 1 Test USD. No automatic attempt will be signed.",
     );
+    if (unavailable || searchTruncated)
+      return empty(
+        "unknown",
+        unavailable
+          ? "A permitted market is closed. Refresh once swaps resume before authorizing a wait."
+          : "Complete a new search before authorizing a wait.",
+      );
+  }
   return PlanningResultSchema.parse({
     feasibility: "feasible",
     candidates,

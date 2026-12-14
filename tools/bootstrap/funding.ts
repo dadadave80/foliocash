@@ -24,6 +24,7 @@ import {
   type DevnetRpc,
 } from "@foliocash/sdk";
 import { createHash } from "node:crypto";
+import { nativeBalance } from "../../apps/worker/src/chain";
 
 export const RESERVES = [
   "5000000000000",
@@ -112,12 +113,31 @@ export async function resources(rpc: DevnetRpc) {
     instructions: [ComputeBudgetProgram.setComputeUnitLimit({ units: 200000 })],
   }).compileToLegacyMessage();
   const baseFee = await feeFor(rpc, message.serialize());
-  const [mint, ata, mandate, registry, pool, observation, alt] =
-    await Promise.all(
-      [82, 165, 388, 821, CpmmPoolInfoLayout.span, 4075, 56 + 32 * 26].map(
-        (size) => rent(rpc, size),
-      ),
-    );
+  // Registry, six fixed roles, five distinct roles per source and one
+  // shared AMM config. Both directions use the same 23-entry frozen ALT.
+  const [
+    mint,
+    ata,
+    mandate,
+    registry,
+    pool,
+    observation,
+    alt,
+    walletRent,
+    metadataRent,
+  ] = await Promise.all(
+    [
+      82,
+      165,
+      388,
+      821,
+      CpmmPoolInfoLayout.span,
+      4075,
+      56 + 32 * 23,
+      0,
+      607,
+    ].map((size) => rent(rpc, size)),
+  );
   // Owner may need three vaults, a payout ATA, and all three recovery ATAs.
   const lifecycle = mandate + 7n * ata + 5n * baseFee;
   const grant = ownerGrant(lifecycle.toString());
@@ -132,17 +152,16 @@ export async function resources(rpc: DevnetRpc) {
     pool: String(pool),
     observation: String(observation),
     alt: String(alt),
+    walletRent: String(walletRent),
+    metadataRent: String(metadataRent),
     lifecycleLamports: String(lifecycle),
     grantLamports: grant,
     grantFeeAndRentLamports: String(grantFeeAndRent),
   };
 }
 export async function balance(rpc: DevnetRpc, address: string) {
-  const v = await rpc.request("getBalance", [
-    address,
-    { commitment: "confirmed" },
-  ]);
-  return BigInt(U64Schema.parse((v as { value: unknown }).value));
+  const v = await rpc.getAccount(address, { commitment: "confirmed" });
+  return BigInt(nativeBalance(v, address));
 }
 export async function treasuryCoverage(
   rpc: DevnetRpc,
@@ -158,12 +177,15 @@ export async function treasuryCoverage(
   const keys = config.registry.sources.map((s) =>
     deriveAta(b.grantTreasury, s.mint),
   );
-  const [{ accounts, contextSlot }, native, relayer] = await Promise.all([
-    rpc.getMultipleAccounts(keys),
-    balance(rpc, b.grantTreasury),
-    balance(rpc, b.relayer),
+  const [{ accounts, contextSlot }, walletRent] = await Promise.all([
+    rpc.getMultipleAccounts([...keys, b.grantTreasury, b.relayer], {
+      commitment: "finalized",
+    }),
+    rent(rpc, 0),
   ]);
-  const sources = accounts.map((a, i) =>
+  const native = BigInt(nativeBalance(accounts[3], b.grantTreasury)),
+    relayer = BigInt(nativeBalance(accounts[4], b.relayer));
+  const sources = accounts.slice(0, 3).map((a, i) =>
     a
       ? validateTokenAccount(a, {
           authority: b.grantTreasury,
@@ -175,7 +197,7 @@ export async function treasuryCoverage(
   const cost = BigInt(b.grantLamports) + BigInt(b.grantFeeAndRentLamports);
   const possible = [
     BigInt(b.claimLimit),
-    native / cost,
+    (native > walletRent ? native - walletRent : 0n) / cost,
     ...sources.map((n, i) => BigInt(n) / BigInt(b.sourceAmounts[i])),
   ].reduce((x, y) => (x < y ? x : y));
   return {
@@ -185,10 +207,28 @@ export async function treasuryCoverage(
     sourceBalances: sources,
     nativeLamports: String(native),
     relayerLamports: String(relayer),
+    minimumRetainedPerWallet: String(walletRent),
     remainingClaimCapacityByBalance: String(possible),
     fullyFunded:
-      native >= BigInt(b.grantBudgetLamports) &&
-      relayer >= BigInt(b.relayerBudgetLamports) &&
+      native >= BigInt(b.grantBudgetLamports) + walletRent &&
+      relayer >= BigInt(b.relayerBudgetLamports) + walletRent &&
       sources.every((x, i) => BigInt(x) >= BigInt(b.sourceBudgets[i])),
+  };
+}
+
+/** Upgradeable loader with --max-len set to the measured executable size.
+ * The temporary buffer is reported separately. No upload or signature here. */
+export async function programRent(rpc: DevnetRpc, bytes: number) {
+  if (!Number.isSafeInteger(bytes) || bytes < 64 || bytes > 10485760 - 45)
+    throw Error("Invalid executable length");
+  await rpc.assertDevnet();
+  const [program, data, buffer] = await Promise.all(
+    [36, 45 + bytes, 37 + bytes].map((n) => rent(rpc, n)),
+  );
+  return {
+    bytes,
+    accountRent: String(program + data),
+    temporaryBufferRent: String(buffer),
+    conservativeWorkingBalanceBeforeFees: String(program + data + buffer),
   };
 }

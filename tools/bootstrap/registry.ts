@@ -1,13 +1,18 @@
 import { auditFiles } from "./audit";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { AddressLookupTableProgram, PublicKey } from "@solana/web3.js";
+import {
+  AddressLookupTableProgram,
+  PublicKey,
+  SYSVAR_SLOT_HASHES_PUBKEY,
+} from "@solana/web3.js";
 import {
   DEVNET_GENESIS_HASH,
   DevnetConfigSchema,
   registryRoles,
   type RegistryView,
   type DevnetConfig,
+  type AccountRead,
 } from "@foliocash/contracts";
 import {
   decodeTransaction,
@@ -18,7 +23,12 @@ import {
   buildInitializeRegistryInstruction,
 } from "@foliocash/sdk";
 import { loadPools } from "@foliocash/planner";
-import { InputSchema, identities, type LaunchInput } from "./input";
+import {
+  InputSchema,
+  checkOperatorPins,
+  identities,
+  type LaunchInput,
+} from "./input";
 import { verifyMetadata } from "./mints";
 import { verifyLp } from "./pools";
 import type { Operator } from "./journal";
@@ -119,6 +129,30 @@ export function lookupSlot(bytes: Uint8Array) {
     throw Error("Invalid lookup table creation record");
   return String(Buffer.from(ix.data).readBigUInt64LE(4));
 }
+// The current bank is not in its own SlotHashes. Read its newest actual
+// ancestor instead of guessing a parent slot number across skipped slots.
+export function recentLookupSlot(account: AccountRead | null) {
+  if (
+    !account ||
+    account.address !== SYSVAR_SLOT_HASHES_PUBKEY.toBase58() ||
+    account.owner !== "Sysvar1111111111111111111111111111111111111" ||
+    account.executable ||
+    account.data.length < 48
+  )
+    throw Error("Missing slot history sysvar");
+  const data = Buffer.from(account.data),
+    count = data.readBigUInt64LE(0);
+  const slot = data.readBigUInt64LE(8);
+  if (
+    count < 1n ||
+    count > 512n ||
+    BigInt(data.length) < 8n + 40n * count ||
+    slot === 0n ||
+    slot >= BigInt(account.contextSlot)
+  )
+    throw Error("Invalid lookup table slot history");
+  return String(slot);
+}
 export async function installRegistry(
   op: Operator,
   r: RegistryView,
@@ -130,7 +164,11 @@ export async function installRegistry(
   // failed simulation leaves no slot behind to age out on a later retry.
   const slot = recorded
     ? lookupSlot(recorded.bytes)
-    : String(await op.rpc.request("getSlot", [{ commitment: "finalized" }]));
+    : recentLookupSlot(
+        await op.rpc.getAccount(SYSVAR_SLOT_HASHES_PUBKEY.toBase58(), {
+          commitment: "finalized",
+        }),
+      );
   if (!/^[1-9][0-9]*$/.test(slot)) throw Error("Missing finalized slot");
   const [create, lookupTable] = AddressLookupTableProgram.createLookupTable({
     authority,
@@ -174,10 +212,23 @@ export async function installRegistry(
   await verifyDeployment(op.rpc, config);
   return config;
 }
+export function checkSupply(
+  info: ReturnType<typeof validateMint>,
+  original: string,
+  phase: "initial" | "running",
+) {
+  if (
+    info.mintAuthority !== null ||
+    BigInt(info.supply) > BigInt(original) ||
+    (phase === "initial" && info.supply !== original)
+  )
+    throw Error("Mint supply or authority mismatch");
+}
 export async function verifyLaunch(
   rpc: DevnetRpc,
   input: LaunchInput,
   config: DevnetConfig,
+  phase: "initial" | "running" = "running",
 ) {
   const r = await verifyDeployment(rpc, config);
   const { registry, assets, allocation, markets } = await identities(input);
@@ -206,11 +257,11 @@ export async function verifyLaunch(
     const m = accounts[2 * i];
     if (!m) throw Error("Missing mint");
     const info = validateMint(m, a.mint.toBase58());
-    if (
-      info.mintAuthority !== null ||
-      info.supply !== (allocation.sources[i] ?? allocation.settlement).supply
-    )
-      throw Error("Mint supply or authority mismatch");
+    checkSupply(
+      info,
+      (allocation.sources[i] ?? allocation.settlement).supply,
+      phase,
+    );
     verifyMetadata(a, accounts[2 * i + 1], input.mintAuthority);
     return {
       ...info,
@@ -244,6 +295,7 @@ if (import.meta.main) {
         env.FOLIOCASH_BOOTSTRAP_INPUT_PATH ?? "config/launch-input.json",
       ).json(),
     );
+    checkOperatorPins(input, env);
     const executable = await verifyExecutable(
       rpc,
       input,

@@ -1,0 +1,171 @@
+import { expect, test } from "@playwright/test";
+import { checkAccessibility, checkLayout } from "./assertions";
+
+test.describe("Next.js without a configured identity or deployment", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/*", (route) =>
+      new URL(route.request().url()).hostname === "127.0.0.1"
+        ? route.continue()
+        : route.abort(),
+    );
+  });
+  test("a visitor can save exact cash terms, inspect help, reopen a draft and switch themes", async ({
+    page,
+  }) => {
+    const requests: string[] = [];
+    page.on("request", (r) => {
+      if (new URL(r.url()).pathname.startsWith("/api/"))
+        requests.push(new URL(r.url()).pathname);
+    });
+    await page.goto("/");
+    const target = page.getByLabel("Additional cash target");
+    await expect(target).toHaveValue("750");
+    await target.fill("792.123456");
+    await page.getByText("Complete only", { exact: true }).click();
+    await page.getByLabel("Time limit").selectOption("21600");
+    await expect(page.getByLabel("Max surplus")).toHaveValue("7.921234");
+    await expect(page.getByText("800.04469 Test USD")).toBeVisible();
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(
+      page.getByRole("button", { name: "Draft saved" }),
+    ).toBeVisible();
+    await page
+      .getByRole("banner")
+      .getByRole("button", { name: "Sign in" })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Devnet sign-in unavailable",
+    });
+    await expect(dialog).toContainText("Privy");
+    await expect(dialog).toContainText(
+      "Holdings, quotes and approvals require",
+    );
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(target).toHaveValue("792.123456");
+    await page.getByRole("button", { name: "How it works" }).click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Existing cash stays separate",
+    );
+    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Switch to dark mode" }).click();
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Switch to light mode" }),
+    ).toBeVisible();
+    await expect(target).toHaveValue("792.123456");
+    await expect(
+      page.getByRole("radio", { name: "Complete only" }),
+    ).toBeChecked();
+    await expect(page.getByLabel("Time limit")).toHaveValue("21600");
+    await expect(
+      page.getByRole("button", { name: "Compare plans" }),
+    ).toHaveCount(0);
+    await expect(page.getByText("Existing cash · excluded")).toHaveCount(0);
+    expect(requests.filter((p) => p !== "/api/config")).toEqual([]);
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await page.getByRole("button", { name: "Remove saved draft" }).click();
+    await page.reload();
+    await expect(target).toHaveValue("750");
+  });
+  test("context, help and exact amount validation remain usable at small widths", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/");
+    await expect(
+      page.getByRole("button", { name: "Switch to light mode" }),
+    ).toBeVisible();
+    await expect(page.locator(".network")).toHaveText("Devnet", {
+      useInnerText: true,
+    });
+    await page.getByLabel("Additional cash target").fill("5.0000001");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      "up to six decimals",
+    );
+    await checkLayout(page);
+    await checkAccessibility(page);
+    await page
+      .getByLabel("Additional cash target")
+      .fill("18446744073709.551615");
+    await page.getByLabel("Max surplus").fill("0");
+    await expect(
+      page.getByText("18,446,744,073,709.551615 Test USD"),
+    ).toBeVisible();
+    await checkLayout(page);
+  });
+  test("owner controls stay private and recovery instructions work through a service outage", async ({
+    page,
+  }) => {
+    await page.goto("/portfolio");
+    await expect(
+      page.getByRole("heading", { name: "Sign in to see your mandates" }),
+    ).toBeVisible();
+    await page.goto("/mandates/new");
+    await expect(
+      page.getByRole("button", { name: "Approve and fund" }),
+    ).toHaveCount(0);
+    await page.goto("/mandates/invalid");
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      "Invalid mandate address",
+    );
+    const verification = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === "/api/verification",
+    );
+    await page
+      .getByRole("contentinfo")
+      .getByRole("link", { name: "Owner recovery" })
+      .click();
+    await expect(page.locator("#recovery")).toBeInViewport();
+    await expect(page.locator("#recovery")).toContainText(
+      "--source all --close-empty",
+    );
+    const report = await (await verification).json();
+    await expect(page.getByText(report.label, { exact: true })).toBeVisible();
+    if (report.theoremCount > 0)
+      await expect(
+        page.getByText(report.sourceCommit, { exact: true }),
+      ).toBeVisible();
+    await expect(page.getByText("Planner ready")).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: "Save public configuration" }),
+    ).toHaveCount(0);
+    await checkLayout(page);
+    await checkAccessibility(page);
+  });
+  test("holdings and the draft sit side by side on desktop, and stack on mobile", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of [
+      [1366, 768],
+      [1120, 880],
+      [825, 1040],
+      [780, 1040],
+      [390, 844],
+      [320, 740],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await checkLayout(page);
+      const holdings = await page
+        .getByRole("heading", { name: "Wallet holdings" })
+        .boundingBox();
+      const request = await page
+        .getByRole("heading", { name: "Cash request" })
+        .boundingBox();
+      if (width > 780) {
+        expect(holdings!.x).toBeLessThan(request!.x);
+        expect(Math.abs(holdings!.y - request!.y)).toBeLessThan(5);
+      } else expect(holdings!.y).toBeGreaterThan(request!.y);
+      if (width === 1366) {
+        await expect(
+          page.getByRole("button", { name: "Save draft" }),
+        ).toBeInViewport({ ratio: 1 });
+        await checkAccessibility(page);
+      }
+    }
+  });
+});

@@ -9,6 +9,7 @@ import {
 import { verifyRegistry } from "@foliocash/sdk";
 import {
   authenticate,
+  workerUrl,
   readLaunch,
   privyProvider,
   ServiceError,
@@ -42,22 +43,7 @@ function origin(env: Env) {
     throw Error();
   return value;
 }
-export function workerUrl(raw: string | undefined) {
-  if (!raw) throw Error();
-  const u = new URL(raw);
-  if (
-    !["http:", "https:"].includes(u.protocol) ||
-    u.pathname !== "/" ||
-    u.username ||
-    u.password ||
-    u.search ||
-    u.hash ||
-    (!["localhost", "127.0.0.1", "[::1]", "worker"].includes(u.hostname) &&
-      !/^[a-z0-9][a-z0-9-]*\.railway\.internal$/.test(u.hostname))
-  )
-    throw Error();
-  return u.origin;
-}
+export { workerUrl };
 
 /** Read-only public manifest. Owner recovery can read it during a worker outage. */
 export async function publicDeployment(env: Env) {
@@ -203,7 +189,7 @@ export async function handleWebRequest(
       )
         throw Error();
     }
-    return json(result);
+    return json(result, response.status === 202 ? 202 : 200);
   } catch (e) {
     return failure(e);
   }

@@ -96,6 +96,23 @@ export function requireService(headers: Headers, expected: string) {
   )
     unauthorized();
 }
+export function workerUrl(raw: string | undefined) {
+  if (!raw) throw Error();
+  const u = new URL(raw);
+  if (
+    !["http:", "https:"].includes(u.protocol) ||
+    u.pathname !== "/" ||
+    u.username ||
+    u.password ||
+    u.search ||
+    u.hash ||
+    (!["localhost", "127.0.0.1", "[::1]", "worker"].includes(u.hostname) &&
+      !/^[a-z0-9][a-z0-9-]*\.railway\.internal$/.test(u.hostname))
+  )
+    throw Error();
+  return u.origin;
+}
+
 export function validServiceKey(value: string | undefined): value is string {
   return typeof value === "string" && /^[A-Za-z0-9_+/=-]{32,256}$/.test(value);
 }

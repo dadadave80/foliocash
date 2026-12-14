@@ -1,4 +1,5 @@
 import {
+  MIN_UNATTENDED_RECEIPT,
   type CandidatePlan,
   type MandateTerms,
   type SourceIndex,
@@ -13,7 +14,7 @@ import { quote } from "./quote";
 import { scoreBasis, zeroes } from "./score";
 import type { MarketSnapshot } from "./types";
 
-export const MIN_UNATTENDED_RECEIPT = 1_000_000n;
+export { MIN_UNATTENDED_RECEIPT };
 
 export function chooseForExecution(
   result: PlanningResult,

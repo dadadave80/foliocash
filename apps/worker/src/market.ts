@@ -1,0 +1,312 @@
+import { isDeepStrictEqual as equal } from "node:util";
+import {
+  BuildResponseSchema,
+  CREATE_COMPUTE_LIMIT,
+  PlanResponseSchema,
+  routeState,
+  PortfolioSchema,
+  MandateStatusSchema,
+  type CreateMandateParams,
+  type DevnetConfig,
+  type MandateTerms,
+  type SourceIndex,
+} from "@foliocash/contracts";
+import {
+  buildCreateAndFundInstruction,
+  buildTransaction,
+  deriveMandateAddress,
+  verifyMandateAccount,
+} from "@foliocash/sdk";
+import {
+  loadSnapshot,
+  checkReferences,
+  plan,
+  assertFresh,
+  benchmarkValue,
+  suggestedFloor,
+  explainCandidate,
+  type ReferenceSeries,
+  type MarketSnapshot,
+  type ResearchPanel,
+} from "@foliocash/planner";
+import { ServiceError, type Principal } from "@foliocash/service-auth";
+import { Jobs } from "./jobs";
+import { assertOwner, grantFunding } from "./grants";
+import { WorkerHealth } from "./health";
+import {
+  nativeBalance,
+  spendable,
+  readPortfolio,
+  mandateState,
+  scanMandates,
+  feeFor,
+  rent,
+  type Chain,
+} from "./chain";
+
+export type ResearchProvider = {
+  references: () => Promise<ReferenceSeries>;
+  research: (index: SourceIndex) => Promise<ResearchPanel>;
+};
+export class Markets {
+  readonly health: WorkerHealth;
+  constructor(
+    readonly jobs: Jobs,
+    readonly rpc: Chain,
+    readonly config: DevnetConfig,
+    readonly data: ResearchProvider,
+  ) {
+    if (
+      config.registry.registryHash !== jobs.budget.registryHash ||
+      config.planner !== jobs.budget.planner
+    )
+      throw Error("Worker configuration and launch budget disagree");
+    this.health = new WorkerHealth(jobs);
+  }
+  async chain<T>(f: () => Promise<T>) {
+    return this.health.circuits.run("chain", async () => {
+      const v = await f();
+      this.health.observedChain();
+      return v;
+    });
+  }
+  async references() {
+    try {
+      return await this.health.circuits.run("reference", async () => {
+        const refs = checkReferences(
+          await this.data.references(),
+          this.config.registry.sources.map((s) => s.mint),
+        );
+        this.health.observedReferences(refs);
+        return refs;
+      });
+    } catch (e) {
+      this.health.expiresAt = 0;
+      throw e;
+    }
+  }
+  async balances() {
+    const b = this.jobs.budget;
+    // A failed read must not leave the previous budget signal green.
+    const retained = await rent(this.rpc, 0).catch((error) => {
+      this.health.relayerFunded = false;
+      this.health.grantService = "paused";
+      throw error;
+    });
+    const [grants, relayer] = await Promise.allSettled([
+      grantFunding(this.rpc, this.config.registry, b, retained),
+      this.rpc
+        .getAccount(b.relayer, { commitment: "confirmed" })
+        .then((account) =>
+          spendable(nativeBalance(account, b.relayer), retained),
+        ),
+    ]);
+    this.health.grantService =
+      grants.status === "rejected"
+        ? "paused"
+        : this.jobs.grantCapacity(grants.value) > 0n
+          ? "available"
+          : "exhausted";
+    const use = this.jobs.usage("attempt");
+    this.health.relayerFunded =
+      relayer.status === "fulfilled" &&
+      BigInt(relayer.value) >= use.held + BigInt(b.maxAttemptFeeLamports) &&
+      BigInt(b.relayerBudgetLamports) >=
+        use.total + BigInt(b.maxAttemptFeeLamports);
+  }
+  async portfolio(p: Principal) {
+    const { owner } = p,
+      r = this.config.registry;
+    const [summary, refs] = await Promise.all([
+      this.chain(async () => {
+        await this.rpc.assertDevnet();
+        const discovered = await scanMandates(this.rpc, r, "owner", owner);
+        const observed = await readPortfolio(
+          this.rpc,
+          r,
+          owner,
+          discovered.contextSlot,
+        );
+        return { ...observed, mandates: discovered.mandates };
+      }),
+      this.references().catch(() => null),
+      this.balances(),
+    ]);
+    return PortfolioSchema.parse({
+      owner,
+      config: this.config,
+      ...summary,
+      grant: this.jobs.grantFor(p),
+      health: this.health.read(),
+      references: refs,
+      suggestedFloors: refs?.map(suggestedFloor) ?? null,
+      benchmarkValues:
+        refs?.map((o, i) => benchmarkValue(summary.balances[i], o)) ?? null,
+    });
+  }
+  async status(p: Principal, address: string) {
+    const observed = await this.chain(async () => {
+      await this.rpc.assertDevnet();
+      return mandateState(this.rpc, this.config.registry, address);
+    });
+    if (!observed || observed.mandate.owner !== p.owner)
+      throw new ServiceError(
+        404,
+        "MANDATE_NOT_FOUND",
+        "This wallet has no matching mandate.",
+      );
+    const activity = this.jobs.read<{ message: string }>("activity:" + address);
+    return MandateStatusSchema.parse({
+      ...observed,
+      health: this.health.read(),
+      lastObservation: activity?.message ?? null,
+    });
+  }
+  async snapshot(params: {
+    owner?: string;
+    mandateAddress?: string;
+    minContextSlot?: string;
+  }) {
+    const references = await this.references();
+    return this.chain(() =>
+      loadSnapshot({
+        rpc: this.rpc,
+        registry: this.config.registry,
+        references,
+        ...params,
+      }),
+    );
+  }
+  compare(m: MarketSnapshot, terms: MandateTerms) {
+    const result = plan(m, terms);
+    const details = result.candidates
+      .filter((c) => c.feasibility === "feasible")
+      .map((c) => ({ id: c.id, ...explainCandidate(m, c, terms) }));
+    return PlanResponseSchema.parse({
+      owner: m.owner,
+      terms,
+      result,
+      details,
+      references: m.references,
+    });
+  }
+  async build(p: Principal, params: CreateMandateParams) {
+    const { owner } = p,
+      r = this.config.registry;
+    if (
+      params.owner !== owner ||
+      params.recipient !== owner ||
+      params.planner !== this.config.planner
+    )
+      throw new ServiceError(
+        403,
+        "WALLET_MISMATCH",
+        "The owner, recipient or planner does not match the deployment.",
+      );
+    assertOwner(owner, r, this.jobs.budget);
+    await this.balances();
+    const m = await this.snapshot({ owner });
+    this.health.requireReady();
+    const comparison = this.compare(m, params.terms);
+    if (routeState(comparison.result) === "blocked")
+      throw new ServiceError(
+        422,
+        "PLAN_UNAVAILABLE",
+        "Complete a current search with valid limits before approving.",
+        true,
+      );
+    const mandate = deriveMandateAddress(
+      r.programAddress,
+      owner,
+      params.nonceHex,
+    );
+    const lifetime = await this.rpc.getLatestBlockhash({
+      commitment: "confirmed",
+      minContextSlot: m.snapshot.contextSlot,
+    });
+    const tx = buildTransaction({
+      version: 0,
+      feePayer: owner,
+      blockhash: lifetime.blockhash,
+      computeUnitLimit: CREATE_COMPUTE_LIMIT,
+      priorityFeeMicroLamports: 0n,
+      instructions: [buildCreateAndFundInstruction(r, params)],
+    });
+    const addresses = [owner, mandate];
+    const [wallet, fee, accountRent, ataRent] = await Promise.all([
+      this.rpc.getMultipleAccounts(addresses, {
+        commitment: "confirmed",
+        minContextSlot: lifetime.contextSlot,
+      }),
+      feeFor(this.rpc, tx.message.serialize()),
+      rent(this.rpc, 388),
+      rent(this.rpc, 165),
+    ]);
+    const before = BigInt(nativeBalance(wallet.accounts[0], owner));
+    const max =
+      fee +
+      accountRent +
+      ataRent *
+        (1n + BigInt(params.terms.caps.filter((v) => v !== "0").length));
+    if (before < max)
+      throw new ServiceError(
+        409,
+        "INSUFFICIENT_SOL",
+        "This wallet needs more devnet SOL for account deposits and the fee.",
+      );
+    const bytes = tx.serialize();
+    const simulation = await this.rpc.simulate(bytes, {
+      minContextSlot: wallet.contextSlot,
+      accounts: addresses,
+    });
+    if (simulation.err !== null || !simulation.accounts?.[1])
+      throw new ServiceError(
+        409,
+        "SETUP_REJECTED",
+        "The full funding transaction failed simulation. Refresh balances and review your limits.",
+        true,
+      );
+    const created = verifyMandateAccount(simulation.accounts[1], mandate, r);
+    const estimated =
+      before - BigInt(nativeBalance(simulation.accounts[0], owner));
+    if (
+      estimated < fee ||
+      estimated > max ||
+      created.accounting.raised !== "0" ||
+      created.accounting.sequence !== "0" ||
+      created.accounting.lifecycle !== "active" ||
+      created.accounting.spent.some((s) => s !== "0") ||
+      created.recipient !== owner ||
+      created.owner !== owner ||
+      created.planner !== params.planner ||
+      !equal(created.terms, params.terms)
+    )
+      throw Error("Simulated funding mismatch");
+    this.health.requireReady();
+    assertFresh(m);
+    this.jobs.remember(
+      m.snapshot,
+      {
+        snapshot: m.snapshot,
+        pools: m.pools,
+        unixTimestamp: m.unixTimestamp,
+        balances: m.balances,
+        comparison,
+      },
+      m.references,
+    );
+    return BuildResponseSchema.parse({
+      params,
+      mandate,
+      blockhash: lifetime.blockhash,
+      lastValidBlockHeight: lifetime.lastValidBlockHeight,
+      contextSlot: simulation.contextSlot,
+      transactionBase64: Buffer.from(bytes).toString("base64"),
+      feeLamports: String(fee),
+      estimatedDebitLamports: String(estimated),
+      maximumDebitLamports: String(max),
+      lookupTableAddress: null,
+      plan: comparison,
+    });
+  }
+}

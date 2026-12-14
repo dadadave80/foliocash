@@ -50,6 +50,8 @@ const costsSchema = z.strictObject({
   pool: PositiveU64Schema,
   observation: PositiveU64Schema,
   alt: PositiveU64Schema,
+  walletRent: PositiveU64Schema,
+  metadataRent: PositiveU64Schema,
   lifecycleLamports: PositiveU64Schema,
   grantLamports: PositiveU64Schema,
   grantFeeAndRentLamports: PositiveU64Schema,
@@ -94,8 +96,9 @@ export function verifyTerms(
   )
     throw Error("Original authorities, limits or funding terms differ");
 }
-export function prefund(x: LaunchInput, b: LaunchBudget) {
+export function prefund(x: LaunchInput, b: LaunchBudget, walletRent: string) {
   const fromPubkey = new PublicKey(x.bootstrapAuthority);
+  const retained = BigInt(PositiveU64Schema.parse(walletRent));
   return [
     [x.grantTreasury, b.grantBudgetLamports],
     [x.relayer, b.relayerBudgetLamports],
@@ -103,7 +106,7 @@ export function prefund(x: LaunchInput, b: LaunchBudget) {
     SystemProgram.transfer({
       fromPubkey,
       toPubkey: new PublicKey(address),
-      lamports: BigInt(amount),
+      lamports: BigInt(U64Schema.parse(String(BigInt(amount) + retained))),
     }),
   );
 }
@@ -155,7 +158,7 @@ export async function expectedSteps(
         poolInstruction(m, new PublicKey(x.liquidityAuthority), RESERVES[i]),
       ],
     });
-  steps.set("prefund", { instructions: prefund(x, b) });
+  steps.set("prefund", { instructions: prefund(x, b, costs.walletRent) });
   for (const [i, a] of assets.entries())
     steps.set("revoke-" + i, { instructions: [revokeMint(a.mint, issuer)] });
   const [create, lookupTable] = AddressLookupTableProgram.createLookupTable({
@@ -316,7 +319,13 @@ export async function auditLaunch(
       report.feeConfig,
     ) ||
     !equal(report.allocation, allocation) ||
-    !equal(report.mints, verified.mints) ||
+    !equal(
+      report.mints,
+      verified.mints.map((m, i) => ({
+        ...m,
+        supply: (allocation.sources[i] ?? allocation.settlement).supply,
+      })),
+    ) ||
     !equal(report.lps, verified.lps) ||
     report.lookupTable !== verified.lookupTable ||
     !initial.pools.every(

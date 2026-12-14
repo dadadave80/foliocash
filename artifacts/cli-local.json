@@ -1,0 +1,537 @@
+{
+  "scope": "Isolated loopback validator, synthetic genesis, ephemeral CLI key files and synthetic reference responses. No live devnet or CoinGecko claim.",
+  "checkedAt": "2026-12-14T22:14:54.372Z",
+  "genesis": "EFLSie14piCgaTCpqHtGNR2BAUNdLmxtd84RbqYondkx",
+  "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
+  "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
+  "owner": "6vHEjqpcfWYTViLgWGq8ZB1mewXNwZNiVdcGyDTUNFub",
+  "planner": "GCA5UEb4Z2ibNHn8rRRmLi9CJXJaQY6SHcyJJSufby5z",
+  "appPlanner": "BXFweMXvG5cs7ECYB7PwqZAiiN8vJbxkkarR88bEjfuP",
+  "recipient": "2mHc42VoE5YcpfX9p5XxCPLDrMQwQ2S2p3BDoawnneuV",
+  "relayer": "5GZzHxYVDGEzq9g1rZaVNnLaK83H9RxtCitbBbFm7Axu",
+  "flows": [
+    {
+      "mode": "patient",
+      "target": "750000000",
+      "surplus": "7500000",
+      "caps": [
+        "500000000",
+        "500000000",
+        "0"
+      ],
+      "floors": [
+        {
+          "num": "9",
+          "den": "10"
+        },
+        {
+          "num": "9",
+          "den": "10"
+        },
+        {
+          "num": "0",
+          "den": "1"
+        }
+      ],
+      "settlementBefore": "0",
+      "settlementAfter": "498700029",
+      "receipt": {
+        "signature": "36tKwsYHRsgid7ZepYzRbgbrfu4eckHFzNSUXqudkXSX3sGhG5iFghujqT9HSrZHJPKo9i25czb5WveEGS4UsZ2f",
+        "slot": "12",
+        "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+        "kind": "partial",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "498700029",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "499999775",
+            "credit": "498700029"
+          }
+        ]
+      },
+      "lifecycle": "cancelled",
+      "recoveredVaults": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "mode": "complete_only",
+      "target": "700000000",
+      "surplus": "7500000",
+      "caps": [
+        "300000000",
+        "300000000",
+        "300000000"
+      ],
+      "floors": [
+        {
+          "num": "9",
+          "den": "10"
+        },
+        {
+          "num": "9",
+          "den": "10"
+        },
+        {
+          "num": "9",
+          "den": "10"
+        }
+      ],
+      "settlementBefore": "498700029",
+      "settlementAfter": "1198700029",
+      "receipt": {
+        "signature": "7YyJmRmcH64pELpq4CC3Bf1LuMzu2pqW7iwc52E89K4deHna2GdLS9Yy2dhrsizcHoAvPBfzMyWtjwBHnGzA1Qt",
+        "slot": "32",
+        "mandate": "BKwytssnwxbvVLXP6io2fZmqq9VnkMy86JVTFfBw9YoF",
+        "kind": "complete",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "700000000",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "299999980",
+            "credit": "299172322"
+          },
+          {
+            "sourceIndex": 1,
+            "debit": "300000000",
+            "credit": "298860655"
+          },
+          {
+            "sourceIndex": 2,
+            "debit": "104457278",
+            "credit": "101967023"
+          }
+        ]
+      },
+      "lifecycle": "completed",
+      "recoveredVaults": [
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "action": "create",
+      "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+      "signature": "2gGrcUa5KLx8yEnAZXJ2bdSSgqyayMomnGW7BkszKMiBsjqd6pgJapt2nQLPwsq5ZxA5pTLizZFY136foLcUEGjM",
+      "slot": "9",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 931,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "9714200",
+      "reservedLamports": "9714200",
+      "computeUnits": "92838",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "fundedCaps": [
+          "500000000",
+          "500000000",
+          "0"
+        ],
+        "planner": "GCA5UEb4Z2ibNHn8rRRmLi9CJXJaQY6SHcyJJSufby5z",
+        "recipient": "2mHc42VoE5YcpfX9p5XxCPLDrMQwQ2S2p3BDoawnneuV"
+      }
+    },
+    {
+      "action": "execute",
+      "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+      "signature": "36tKwsYHRsgid7ZepYzRbgbrfu4eckHFzNSUXqudkXSX3sGhG5iFghujqT9HSrZHJPKo9i25czb5WveEGS4UsZ2f",
+      "slot": "12",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "relayer",
+      "signatures": 2,
+      "bytes": 817,
+      "lookupTables": 0,
+      "feeLamports": "10000",
+      "payerDebitLamports": "10000",
+      "reservedLamports": "10000",
+      "computeUnits": "43527",
+      "successfulSwapCpis": 1,
+      "evidence": {
+        "receipt": {
+          "signature": "36tKwsYHRsgid7ZepYzRbgbrfu4eckHFzNSUXqudkXSX3sGhG5iFghujqT9HSrZHJPKo9i25czb5WveEGS4UsZ2f",
+          "slot": "12",
+          "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+          "kind": "partial",
+          "sequenceBefore": "0",
+          "sequenceAfter": "1",
+          "raisedBefore": "0",
+          "raisedAfter": "498700029",
+          "legs": [
+            {
+              "sourceIndex": 0,
+              "debit": "499999775",
+              "credit": "498700029"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "action": "stale-probe",
+      "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+      "signature": "47tXHkqTWEMasjrWWb63BVwspuTMqLW3yvoeuKCUZcChGmfSKmr8SakgTboaVw5zsuGxeML2q8Hzfz6ruwM4NHZG",
+      "slot": "15",
+      "stage": "failed",
+      "finalized": true,
+      "payer": "relayer",
+      "signatures": 2,
+      "bytes": 817,
+      "lookupTables": 0,
+      "feeLamports": "10000",
+      "payerDebitLamports": "10000",
+      "reservedLamports": "10000",
+      "computeUnits": "4454",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "expectedRejection": "StaleSequence",
+        "transactionError": {
+          "InstructionError": [
+            "2",
+            {
+              "Custom": "6110"
+            }
+          ]
+        },
+        "customCode": 6110,
+        "feesLamports": "10000"
+      }
+    },
+    {
+      "action": "cancel",
+      "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+      "signature": "24Eefyxg3p6CZPDrprE3fx39xKneDfWiWCqTNwGCMpcTJcR1pdGLj87N84zatNmS6h1aPtm4MrWVtWtjHYgQckT9",
+      "slot": "19",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 257,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "5000",
+      "reservedLamports": "5000",
+      "computeUnits": "4117",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "lifecycle": "cancelled",
+        "raised": "498700029",
+        "sequence": "1"
+      }
+    },
+    {
+      "action": "recover",
+      "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+      "signature": "3uv2xxXmFy4NpT8zbCsaPMt8syirxwSCvQJavKXDaQnU8G4cBXmjfFAbnd7B6e1c5BKFEbHzzgxxQPTUyLT1BxfW",
+      "slot": "22",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 490,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "-2034280",
+      "reservedLamports": "2044280",
+      "computeUnits": "18387",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "destinationDepositLamports": "0",
+        "vaultRefundLamports": "2039280",
+        "sourceIndex": 0,
+        "returned": "225",
+        "destination": "4bw68qCcJvxrZcei5b9tgikMP2enKgso6DJqJu66pp3u",
+        "closed": true
+      }
+    },
+    {
+      "action": "recover",
+      "mandate": "23UkxrcK5cCusxC1qjaE6wrWi417Czovsb6EWn2Uyuee",
+      "signature": "uRQFPJAfBzTL9B9AGqfApauU9QH5h6eKoBK3Un4vJmq3KaeYV7D6XLnfH4uTvFPvQ9axSSyVwP5SrPexvwUT8Sc",
+      "slot": "25",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 490,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "-2034280",
+      "reservedLamports": "2044280",
+      "computeUnits": "18387",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "destinationDepositLamports": "0",
+        "vaultRefundLamports": "2039280",
+        "sourceIndex": 1,
+        "returned": "500000000",
+        "destination": "AJh74Baw1wRaFHtG1cYnAvnQscq3jbVq47DEV8w1L96h",
+        "closed": true
+      }
+    },
+    {
+      "action": "create",
+      "mandate": "BKwytssnwxbvVLXP6io2fZmqq9VnkMy86JVTFfBw9YoF",
+      "signature": "4GQ6Zp3qkP4eM1rubB5aa6ErUvMnd8XEhAXXdZEqzvGeNT2Vti1nDC1ubPHEEwwAuEppDGQo5qbPEyPFFTnBxMwW",
+      "slot": "28",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 931,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "9714200",
+      "reservedLamports": "11753480",
+      "computeUnits": "101934",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "fundedCaps": [
+          "300000000",
+          "300000000",
+          "300000000"
+        ],
+        "planner": "GCA5UEb4Z2ibNHn8rRRmLi9CJXJaQY6SHcyJJSufby5z",
+        "recipient": "2mHc42VoE5YcpfX9p5XxCPLDrMQwQ2S2p3BDoawnneuV"
+      }
+    },
+    {
+      "action": "execute",
+      "mandate": "BKwytssnwxbvVLXP6io2fZmqq9VnkMy86JVTFfBw9YoF",
+      "signature": "7YyJmRmcH64pELpq4CC3Bf1LuMzu2pqW7iwc52E89K4deHna2GdLS9Yy2dhrsizcHoAvPBfzMyWtjwBHnGzA1Qt",
+      "slot": "32",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "relayer",
+      "signatures": 2,
+      "bytes": 634,
+      "lookupTables": 1,
+      "feeLamports": "10000",
+      "payerDebitLamports": "10000",
+      "reservedLamports": "10000",
+      "computeUnits": "100658",
+      "successfulSwapCpis": 3,
+      "evidence": {
+        "receipt": {
+          "signature": "7YyJmRmcH64pELpq4CC3Bf1LuMzu2pqW7iwc52E89K4deHna2GdLS9Yy2dhrsizcHoAvPBfzMyWtjwBHnGzA1Qt",
+          "slot": "32",
+          "mandate": "BKwytssnwxbvVLXP6io2fZmqq9VnkMy86JVTFfBw9YoF",
+          "kind": "complete",
+          "sequenceBefore": "0",
+          "sequenceAfter": "1",
+          "raisedBefore": "0",
+          "raisedAfter": "700000000",
+          "legs": [
+            {
+              "sourceIndex": 0,
+              "debit": "299999980",
+              "credit": "299172322"
+            },
+            {
+              "sourceIndex": 1,
+              "debit": "300000000",
+              "credit": "298860655"
+            },
+            {
+              "sourceIndex": 2,
+              "debit": "104457278",
+              "credit": "101967023"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "action": "recover",
+      "mandate": "BKwytssnwxbvVLXP6io2fZmqq9VnkMy86JVTFfBw9YoF",
+      "signature": "38Ws7SoZiv8EjVhDTjHp92LxPru5GCqjwnVevN1pQvTDp4j321yDveYTA8oL6hX4zCMh4Gdb3Kx9FgHfLbHLBuTJ",
+      "slot": "33",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 490,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "-2034280",
+      "reservedLamports": "2044280",
+      "computeUnits": "19884",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "destinationDepositLamports": "0",
+        "vaultRefundLamports": "2039280",
+        "sourceIndex": 0,
+        "returned": "20",
+        "destination": "4bw68qCcJvxrZcei5b9tgikMP2enKgso6DJqJu66pp3u",
+        "closed": true
+      }
+    },
+    {
+      "action": "recover",
+      "mandate": "BKwytssnwxbvVLXP6io2fZmqq9VnkMy86JVTFfBw9YoF",
+      "signature": "C46XwGSdVPP8GjuKrV4eFDqcRq3fS3vvBsqy4jAL2xTd5xp6sXQPghbqndaKzCdZ7x6zmnA6Min65bExPihxHY9",
+      "slot": "36",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 490,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "-2034280",
+      "reservedLamports": "2044280",
+      "computeUnits": "17073",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "destinationDepositLamports": "0",
+        "vaultRefundLamports": "2039280",
+        "sourceIndex": 1,
+        "returned": "0",
+        "destination": "AJh74Baw1wRaFHtG1cYnAvnQscq3jbVq47DEV8w1L96h",
+        "closed": true
+      }
+    },
+    {
+      "action": "recover",
+      "mandate": "BKwytssnwxbvVLXP6io2fZmqq9VnkMy86JVTFfBw9YoF",
+      "signature": "5C9WHzKtcyEdvmDVd9rXQWUsGPtXGY8LJ1XXftLGtAs1YroAVyhQSwPR8myAKfd6xAM2xrEEL3hU8hKmV4VSjea2",
+      "slot": "39",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 490,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "-2034280",
+      "reservedLamports": "2044280",
+      "computeUnits": "18384",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "destinationDepositLamports": "0",
+        "vaultRefundLamports": "2039280",
+        "sourceIndex": 2,
+        "returned": "195542722",
+        "destination": "3rXFGx3eaNq6mQ2wshasUxizpPn9rMG28dv6y8H5PkiU",
+        "closed": true
+      }
+    },
+    {
+      "action": "create",
+      "mandate": "7MVWCzwWfbnTDr8CCm97osbdxMQFRGnBJ3MehzKermwJ",
+      "signature": "rbTiTQQxCzfxWUv152jJ3etu9xT5rWdpFBaiVP7RXBqWEYoApW16BirvZziZZtcog1vMjcVKyZm2wNoHXw72Zfd",
+      "slot": "43",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 931,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "5635640",
+      "reservedLamports": "7674920",
+      "computeUnits": "66208",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "fundedCaps": [
+          "100000000",
+          "0",
+          "0"
+        ],
+        "planner": "GCA5UEb4Z2ibNHn8rRRmLi9CJXJaQY6SHcyJJSufby5z",
+        "recipient": "2mHc42VoE5YcpfX9p5XxCPLDrMQwQ2S2p3BDoawnneuV"
+      }
+    },
+    {
+      "action": "cancel",
+      "mandate": "7MVWCzwWfbnTDr8CCm97osbdxMQFRGnBJ3MehzKermwJ",
+      "signature": "PmC4M4zNk6H6xw6DLq7gh6eicQBo2EXa6EqnVSLJMfzXp4xdudvcvorUtDK2Dc6bxXx4gNMY3EzsZTcoTVfZbNX",
+      "slot": "47",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 257,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "5000",
+      "reservedLamports": "5000",
+      "computeUnits": "2623",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "lifecycle": "cancelled",
+        "raised": "0",
+        "sequence": "0"
+      }
+    },
+    {
+      "action": "recover",
+      "mandate": "7MVWCzwWfbnTDr8CCm97osbdxMQFRGnBJ3MehzKermwJ",
+      "signature": "29ASJLa17eDCZMhnmTkUWrhSiRSJ7R9qRfaRrxzT8uuyL7Q75yPKwjZhs5EH7UmrACXVanSSyKBJYVGQZdzNwm7P",
+      "slot": "50",
+      "stage": "finalized",
+      "finalized": true,
+      "payer": "owner",
+      "signatures": 1,
+      "bytes": 490,
+      "lookupTables": 0,
+      "feeLamports": "5000",
+      "payerDebitLamports": "-2034280",
+      "reservedLamports": "2044280",
+      "computeUnits": "18390",
+      "successfulSwapCpis": 0,
+      "evidence": {
+        "feesLamports": "5000",
+        "destinationDepositLamports": "0",
+        "vaultRefundLamports": "2039280",
+        "sourceIndex": 0,
+        "returned": "100000007",
+        "destination": "4bw68qCcJvxrZcei5b9tgikMP2enKgso6DJqJu66pp3u",
+        "closed": true
+      }
+    }
+  ],
+  "journalRestart": {
+    "lostReply": "7YyJmRmcH64pELpq4CC3Bf1LuMzu2pqW7iwc52E89K4deHna2GdLS9Yy2dhrsizcHoAvPBfzMyWtjwBHnGzA1Qt",
+    "reconciled": "7YyJmRmcH64pELpq4CC3Bf1LuMzu2pqW7iwc52E89K4deHna2GdLS9Yy2dhrsizcHoAvPBfzMyWtjwBHnGzA1Qt",
+    "byFinalizedHistoryOnly": true,
+    "pending": 0
+  },
+  "recovery": {
+    "mandate": "7MVWCzwWfbnTDr8CCm97osbdxMQFRGnBJ3MehzKermwJ",
+    "donationSignature": "5mVJkSWNdJQBe9wz8S6SzHzANPQCTb27uMajjqgQR95oKcUEWBc9SUowMUA2wUPZSCsAPfQkMtmgRnSGnRfuG4bG",
+    "donated": "7",
+    "returned": "100000007",
+    "raised": "0",
+    "vaults": [
+      null,
+      null,
+      null
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-14T21:05:21.759Z",
+  "checkedAt": "2026-12-14T22:18:45.079Z",
   "scope": "Read-only readiness. Account reviews and release gates remain separate.",
   "gates": [
     {
@@ -51,11 +51,10 @@
       "status": "blocked",
       "missing": [
         "SOLANA_RPC_URL",
-        "FOLIOCASH_REGISTRY_PATH",
-        "FOLIOCASH_BENCHMARKS_PATH",
-        "FOLIOCASH_LAUNCH_BUDGET_PATH"
+        "FOLIOCASH_PROGRAM_ID",
+        "FOLIOCASH_BOOTSTRAP_AUTHORITY"
       ],
-      "action": "Confirm immutable registry, active lookup table, fixed benchmarks and finite treasuries."
+      "action": "Verify the signed four-file launch, independent pins, frozen lookup table, reviewed programs and full opening budgets."
     },
     {
       "gate": "worker_settings",
@@ -63,12 +62,29 @@
       "missing": [
         "WORKER_SHARED_SECRET",
         "WORKER_INTERNAL_URL",
-        "DATABASE_PATH",
+        "DATABASE_PATH"
+      ],
+      "action": "Check a private service URL, service credential, RPC quota and initialized owner-only .sqlite file."
+    },
+    {
+      "gate": "worker_signers",
+      "status": "blocked",
+      "missing": [
+        "FOLIOCASH_PROGRAM_ID",
+        "FOLIOCASH_BOOTSTRAP_AUTHORITY",
         "PLANNER_KEYPAIR_PATH",
         "GRANT_TREASURY_KEYPAIR_PATH",
         "RELAYER_KEYPAIR_PATH"
       ],
-      "action": "Set private service configuration and three dedicated, distinct signer files."
+      "action": "Check three distinct private signer files against the authenticated launch budget."
+    },
+    {
+      "gate": "backup_settings",
+      "status": "blocked",
+      "missing": [
+        "FOLIOCASH_BACKUP_KEY_PATH"
+      ],
+      "action": "Check the backup key and destination. Production requires off-volume storage and a separate restore rehearsal."
     },
     {
       "gate": "rpc_and_privy_allowances",

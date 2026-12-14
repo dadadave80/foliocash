@@ -1,18 +1,18 @@
 {
   "scope": "Public devnet, read-only. No launch account or quota verification.",
   "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-  "checkedAt": "2026-12-14T21:04:01.025Z",
+  "checkedAt": "2026-12-14T22:26:33.993Z",
   "transport": {
-    "at": "2026-12-14T21:04:02.466Z",
+    "at": "2026-12-14T22:26:35.412Z",
     "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-    "slot": "533110751",
-    "wsSlot": "533110757",
+    "slot": "533131397",
+    "wsSlot": "533131403",
     "transactionRead": true
   },
   "feeConfig": {
     "address": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
     "feeAccount": "3oE58BKVt8KuYkGxx8zBojugnymWmBiyafWgMrnb6eYy",
-    "contextSlot": "533110757",
+    "contextSlot": "533131401",
     "index": 0,
     "createPoolFee": "150000000",
     "tradeFeeRate": "2500",
@@ -22,7 +22,7 @@
     "creatorFeeShareRate": "0"
   },
   "costs": {
-    "contextSlot": "533110758",
+    "contextSlot": "533131403",
     "baseFee": "5000",
     "mint": "540750",
     "ata": "754475",
@@ -30,9 +30,18 @@
     "registry": "2443675",
     "pool": "1969875",
     "observation": "10822725",
-    "alt": "2616200",
+    "alt": "2369000",
+    "walletRent": "329600",
+    "metadataRent": "1892625",
     "lifecycleLamports": "6635025",
     "grantLamports": "9952538",
     "grantFeeAndRentLamports": "3022900"
+  },
+  "localSizeRent": {
+    "scope": "Read-only rent for the local fixture length only. Release bytes and transaction fees remain unverified.",
+    "bytes": 67024,
+    "accountRent": "173454575",
+    "temporaryBufferRent": "173011675",
+    "conservativeWorkingBalanceBeforeFees": "346466250"
   }
 }

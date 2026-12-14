@@ -4,7 +4,7 @@ import {
   U64Schema,
 } from "@foliocash/contracts";
 import { DevnetRpc, parseRpcJson } from "@foliocash/sdk";
-import { readFeeConfig, resources } from "./bootstrap/funding";
+import { readFeeConfig, resources, programRent } from "./bootstrap/funding";
 
 export async function probeSubscription(
   url: string,
@@ -114,6 +114,14 @@ if (import.meta.main) {
       };
       process.exitCode = 1;
     }
+  }
+  const fixture = Bun.file("target/test-program/fixture/foliocash.so");
+  if (await fixture.exists()) {
+    result.localSizeRent = {
+      scope:
+        "Read-only rent for the local fixture length only. Release bytes and transaction fees remain unverified.",
+      ...(await programRent(rpc, fixture.size)),
+    };
   }
   console.log(JSON.stringify(result, null, 2));
 }

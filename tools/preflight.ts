@@ -1,20 +1,18 @@
 import { PrivyClient } from "@privy-io/node";
+import { U64Schema } from "@foliocash/contracts";
+import { DevnetRpc, parseRpcJson } from "@foliocash/sdk";
 import {
-  DevnetConfigSchema,
-  LaunchBudgetSchema,
-  registryRoles,
-  U64Schema,
-} from "@foliocash/contracts";
-import {
-  verifyDeployment,
-  DevnetRpc,
-  parseRpcJson,
-  readLookupTable,
-} from "@foliocash/sdk";
+  readLaunch,
+  validServiceKey,
+  workerUrl,
+} from "@foliocash/service-auth";
+import { checkLaunch } from "../apps/worker/src/launch";
+import { signer, meteredFetch } from "../apps/worker/src/runtime";
+import { checkDatabaseFile } from "../apps/worker/src/db";
+import { checkBackupSettings } from "./backup-db";
 import {
   checkCoverage,
   CoinGeckoClient,
-  parseBenchmarks,
   PlannerError,
 } from "@foliocash/planner";
 import {
@@ -158,6 +156,8 @@ export async function preflight(env: Env) {
       const appId = need("NEXT_PUBLIC_PRIVY_APP_ID");
       const client = new PrivyClient({
         appId,
+        logLevel: "off",
+        apiUrl: "https://api.privy.io",
         appSecret: need("PRIVY_APP_SECRET"),
         maxRetries: 0,
         timeout: 10000,
@@ -184,41 +184,24 @@ export async function preflight(env: Env) {
       };
     },
   );
-  const deployment = async () =>
-    DevnetConfigSchema.parse(
-      await Bun.file(need("FOLIOCASH_REGISTRY_PATH")).json(),
-    );
-  const paths = [
-    "FOLIOCASH_REGISTRY_PATH",
-    "FOLIOCASH_BENCHMARKS_PATH",
-    "FOLIOCASH_LAUNCH_BUDGET_PATH",
-  ];
+  const pins = ["FOLIOCASH_PROGRAM_ID", "FOLIOCASH_BOOTSTRAP_AUTHORITY"];
+  const launch = () => readLaunch(env, process.cwd());
   await gate(
     "deployment_and_funds",
-    [...http, ...paths],
-    "Confirm immutable registry, active lookup table, fixed benchmarks and finite treasuries.",
+    [...http, ...pins],
+    "Verify the signed four-file launch, independent pins, frozen lookup table, reviewed programs and full opening budgets.",
     async () => {
       const r = rpc(),
-        config = await deployment();
-      const registry = await verifyDeployment(r, config);
-      const table = registry.clientMetadata?.lookupTableAddress;
-      if (!table) throw Error();
-      await readLookupTable(r, table, [
-        registry.address,
-        ...registryRoles(registry),
-      ]);
-      const mapping = parseBenchmarks(
-        await Bun.file(need(paths[1])).json(),
-        registry.sources.map((s) => s.mint),
-      );
-      const budget = LaunchBudgetSchema.parse(
-        await Bun.file(need(paths[2])).json(),
-      );
+        current = await launch();
+      const { config, budget } = current,
+        { registry } = config;
+      const mapping = await checkLaunch(r, current);
       const costs = await resources(r);
       if (
         BigInt(costs.lifecycleLamports) > BigInt(budget.lifecycleLamports) ||
         BigInt(costs.grantFeeAndRentLamports) >
-          BigInt(budget.grantFeeAndRentLamports)
+          BigInt(budget.grantFeeAndRentLamports) ||
+        BigInt(costs.baseFee) * 2n > BigInt(budget.maxAttemptFeeLamports)
       )
         throw Error();
       const funds = await treasuryCoverage(r, config, budget);
@@ -228,36 +211,51 @@ export async function preflight(env: Env) {
         registryHash: registry.registryHash,
         mappingVersion: mapping.mappingVersion,
         funds,
+        launchSignatureVerified: true,
       };
     },
   );
   await gate(
     "worker_settings",
+    ["WORKER_SHARED_SECRET", "WORKER_INTERNAL_URL", "DATABASE_PATH"],
+    "Check a private service URL, service credential, RPC quota and initialized owner-only .sqlite file.",
+    async () => {
+      if (!validServiceKey(env.WORKER_SHARED_SECRET)) throw Error();
+      workerUrl(env.WORKER_INTERNAL_URL);
+      meteredFetch(env.SOLANA_RPC_REQUESTS_PER_MINUTE);
+      checkDatabaseFile(env.DATABASE_PATH!);
+      return {
+        privateService: true,
+        privateDatabaseFile: true,
+        schemaAndLaunch: "checked at worker startup",
+      };
+    },
+  );
+  await gate(
+    "worker_signers",
     [
-      "WORKER_SHARED_SECRET",
-      "WORKER_INTERNAL_URL",
-      "DATABASE_PATH",
+      ...pins,
       "PLANNER_KEYPAIR_PATH",
       "GRANT_TREASURY_KEYPAIR_PATH",
       "RELAYER_KEYPAIR_PATH",
     ],
-    "Set private service configuration and three dedicated, distinct signer files.",
+    "Check three distinct private signer files against the authenticated launch budget.",
     async () => {
-      if (need("WORKER_SHARED_SECRET").length < 32) throw Error();
-      const paths = [
-        "PLANNER_KEYPAIR_PATH",
-        "RELAYER_KEYPAIR_PATH",
-        "GRANT_TREASURY_KEYPAIR_PATH",
-      ].map(need);
-      if (
-        new Set(paths).size !== 3 ||
-        !(await Promise.all(paths.map((s) => Bun.file(s).exists()))).every(
-          Boolean,
-        )
-      )
-        throw Error();
-      return { filesPresent: true, keyMatch: "checked at worker startup" };
+      const { budget } = await launch();
+      for (const [path, expected] of [
+        ["PLANNER_KEYPAIR_PATH", budget.planner],
+        ["GRANT_TREASURY_KEYPAIR_PATH", budget.grantTreasury],
+        ["RELAYER_KEYPAIR_PATH", budget.relayer],
+      ])
+        await signer(env[path]!, expected);
+      return { keyMatch: true };
     },
+  );
+  await gate(
+    "backup_settings",
+    ["FOLIOCASH_BACKUP_KEY_PATH"],
+    "Check the backup key and destination. Production requires off-volume storage and a separate restore rehearsal.",
+    async () => checkBackupSettings(env),
   );
   for (const [gate, action] of [
     [

@@ -1,0 +1,105 @@
+{
+  "scope": "Isolated local validator and encrypted local SQLite files. Synthetic keys, reserves and benchmark inputs. No hosted storage, off-volume rehearsal or devnet claim.",
+  "checkedAt": "2026-12-14T22:24:00.679Z",
+  "genesis": "F8yvV744BjxBrTjxcadxfxc8s74N3geBwzzUaLdtwQ8f",
+  "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
+  "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
+  "anchor": {
+    "name": "prefund",
+    "signature": "4t8ZLEeKo3w6RhspMrHxUpYvm8XgBzzDQPXFciVUHgMS6U6vDCSryYb1USfC9eSyDuws6NMHnDgMyA8cb2eAaj9x",
+    "state": "finalized",
+    "slot": "9",
+    "minimumRetainedPerWallet": "890880",
+    "grantTreasuryLamports": "1750845880",
+    "relayerLamports": "900880"
+  },
+  "earlyBank": {
+    "absoluteSlot": "14",
+    "blockHeight": "14"
+  },
+  "eligibleBank": {
+    "absoluteSlot": "166",
+    "blockHeight": "166"
+  },
+  "balancesAfter": {
+    "treasurySpendableLamports": "1714955900",
+    "relayerLamports": "890880",
+    "relayerSpendableLamports": "0"
+  },
+  "starter": {
+    "signature": "5ijWhLVfvFMGckHVA4Tbz8Wvi5oZoWB8PyDAJnB1sCbdVdS35JU8peWKkMmNCfXDscNzd2kbE8LAhV884yLTEzJe",
+    "stage": "finalized",
+    "slot": "10",
+    "sha256": "d06c72beb7030b8bff6cd70f479ec66eadb5d612a58777e8d886ea68cd47970a",
+    "reserved": "34999100"
+  },
+  "attempt": {
+    "signature": "4gDL6duaiNC7FNM5yejWaaYSmQVDpAxG9VMSXqRMbRde2hCzA16kMS1f1jXJXC2bbgRTf7Xb5ZpwRvfsxotx2Lbp",
+    "stage": "finalized",
+    "slot": "13",
+    "sha256": "b043562a68cd4c288d185c93c4a00f5c13b871eb153c5198225d050ae95c7922",
+    "reserved": "10000",
+    "legs": 3,
+    "newCash": "700000000",
+    "sequence": "1"
+  },
+  "snapshots": [
+    {
+      "name": "beforeGrant",
+      "lastBackupAt": 1797286995668,
+      "sha256": "f7a351bcb728717dc39a75bf2e13e1c2b8be53065758274cc5865a76b3c1dcaa",
+      "bytes": 127020,
+      "contextSlot": "14",
+      "lastValidBlockHeight": "164",
+      "earlyReleaseDenied": true,
+      "status": "held",
+      "reason": "ROLE_HISTORY_OUTSIDE_ARCHIVE"
+    },
+    {
+      "name": "beforeAttempt",
+      "lastBackupAt": 1797286996096,
+      "sha256": "17aadf5b33107fd16b710ce67138ea5960b6a9eb28927d3a7eecbd1a6859531d",
+      "bytes": 127020,
+      "contextSlot": "14",
+      "lastValidBlockHeight": "164",
+      "earlyReleaseDenied": true,
+      "status": "held",
+      "reason": "ROLE_HISTORY_OUTSIDE_ARCHIVE"
+    },
+    {
+      "name": "unknownAttempt",
+      "lastBackupAt": 1797286996466,
+      "sha256": "48414c26c8451cf42ee28c436ff1fd4e04b6ebdae04030e282818cd0af98d72f",
+      "bytes": 131116,
+      "contextSlot": "14",
+      "lastValidBlockHeight": "164",
+      "earlyReleaseDenied": true,
+      "status": "reconciled",
+      "archiveSha256": "48414c26c8451cf42ee28c436ff1fd4e04b6ebdae04030e282818cd0af98d72f",
+      "finalizedHeight": "166",
+      "finalizedSlot": "166",
+      "grants": 1,
+      "attempts": 1,
+      "checkedAt": 1797287040655
+    },
+    {
+      "name": "finalized",
+      "lastBackupAt": 1797286996884,
+      "sha256": "8d348b7db578e1024dc06035545529ef5147d1473e1ec60f885d8edc06a9427a",
+      "bytes": 131116,
+      "contextSlot": "14",
+      "lastValidBlockHeight": "164",
+      "earlyReleaseDenied": true,
+      "status": "reconciled",
+      "archiveSha256": "8d348b7db578e1024dc06035545529ef5147d1473e1ec60f885d8edc06a9427a",
+      "finalizedHeight": "166",
+      "finalizedSlot": "166",
+      "grants": 1,
+      "attempts": 1,
+      "checkedAt": 1797287040674
+    }
+  ],
+  "restoredGrantCount": "1",
+  "restoredAttemptCount": "1",
+  "rebroadcasts": 0
+}

@@ -268,3 +268,56 @@ test("a quick RPC response cannot conceal an old or future chain Clock", async (
     await expect(fixture.load()).rejects.toThrow("out of sync");
   }
 });
+
+test("a sub-minimum quote cannot authorize waiting when another eligible pool is closed", async () => {
+  for (const mode of ["patient", "complete_only"] as const) {
+    const f = marketFixture();
+    const t = terms({
+      mode,
+      caps: ["900000", "500000000", "0"],
+      floors: [floor, floor, protect],
+      ...(mode === "complete_only"
+        ? { target: "500000", surplus: "5000" }
+        : {}),
+    });
+    f.records.get(f.registry.sources[1].pool)!.data[329] = 4;
+    const m = await f.load();
+    const result = plan(m, t);
+    expect(result.feasibility).toBe("unknown");
+    expect(result.reasons.join(" ")).toContain("closed");
+    expect(result.reasons.join(" ")).toContain("unattended minimum");
+    expect(chooseForExecution(result)).toBeNull();
+    const healthy = plan(m, {
+      ...t,
+      caps: ["900000", "0", "0"],
+      floors: [floor, protect, protect],
+    });
+    expect(healthy.feasibility).toBe("feasible");
+    expect(BigInt(healthy.candidates[0].quotedNet)).toBeLessThan(1_000_000n);
+    expect(chooseForExecution(healthy)).toBeNull();
+  }
+});
+
+test("an incomplete search with a tiny best result cannot authorize a wait", async () => {
+  for (const mode of ["patient", "complete_only"] as const) {
+    const m = await marketFixture().load(),
+      t = onlyA("900000", {
+        mode,
+        ...(mode === "complete_only"
+          ? { target: "500000", surplus: "5000" }
+          : {}),
+      });
+    let count = 0;
+    const interrupted = plan(m, t, {
+      clock: () => count++,
+      budgetMs: mode === "patient" ? 750 : 25,
+    });
+    expect(interrupted.searchTruncated).toBeTrue();
+    expect(interrupted.feasibility).toBe("unknown");
+    expect(interrupted.reasons.join(" ")).toContain("unattended minimum");
+    expect(chooseForExecution(interrupted)).toBeNull();
+    const complete = plan(m, t);
+    expect(complete.searchTruncated).toBeFalse();
+    expect(complete.feasibility).toBe("feasible");
+  }
+});

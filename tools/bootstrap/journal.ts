@@ -7,7 +7,6 @@ import {
   mkdirSync,
   openSync,
   realpathSync,
-  statSync,
 } from "node:fs";
 import { dirname, isAbsolute, relative } from "node:path";
 import { Keypair } from "@solana/web3.js";
@@ -16,6 +15,7 @@ import {
   buildTransaction,
   decodeTransaction,
   verifySignedTransaction,
+  type SignatureStatus,
   type DevnetRpc,
   type TransactionInput,
 } from "@foliocash/sdk";
@@ -33,11 +33,15 @@ export type BuildStep = Omit<TransactionInput, "feePayer" | "blockhash">;
 export function operatorKey(path: string, expected: string) {
   if (!isAbsolute(path))
     throw Error("Set an absolute operator key path outside this project");
-  const actual = realpathSync(path);
+  const actual = realpathSync(path),
+    stat = lstatSync(path);
   if (
     !relative(realpathSync("."), actual).startsWith("../") ||
-    !statSync(actual).isFile() ||
-    (statSync(actual).mode & 0o077) !== 0
+    !stat.isFile() ||
+    stat.uid !== process.getuid?.() ||
+    stat.nlink !== 1 ||
+    stat.size > 1024 ||
+    (stat.mode & 0o077) !== 0
   )
     throw Error("Keep operator keys private outside the project");
   return Bun.file(actual)
@@ -71,7 +75,12 @@ export class BootstrapJournal {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
     if (!existsSync(path)) closeSync(openSync(path, "wx", 0o600));
     const file = lstatSync(path);
-    if (!file.isFile() || (file.mode & 0o077) !== 0)
+    if (
+      !file.isFile() ||
+      file.nlink !== 1 ||
+      file.uid !== process.getuid?.() ||
+      (file.mode & 0o077) !== 0
+    )
       throw Error("Expected private bootstrap journal");
     this.db = new Database(path, { create: true, strict: true });
     if (
@@ -189,6 +198,49 @@ export class Operator {
     if (!debit) throw Error("No fee observed in simulation");
     return debit;
   }
+  private async finalized(row: Row, status: SignatureStatus | null) {
+    if (status && status.confirmationStatus !== "finalized") return null;
+    const landed = (await this.rpc.request("getTransaction", [
+      row.signature,
+      {
+        commitment: "finalized",
+        encoding: "base64",
+        maxSupportedTransactionVersion: 0,
+      },
+    ])) as {
+      slot: string;
+      meta: { err: unknown; preBalances: string[]; postBalances: string[] };
+      transaction: [string, string];
+    } | null;
+    if (landed === null && !status && row.state !== "finalized") return null;
+    if (
+      !landed ||
+      !PositiveU64Schema.safeParse(landed.slot).success ||
+      (row.slot !== null && landed.slot !== row.slot) ||
+      (status &&
+        (landed.slot !== status.slot ||
+          (status.err === null) !== (landed.meta?.err === null))) ||
+      landed.meta?.err === undefined ||
+      !Array.isArray(landed.transaction) ||
+      landed.transaction.length !== 2 ||
+      landed.transaction[1] !== "base64" ||
+      landed.transaction[0] !== Buffer.from(row.bytes).toString("base64")
+    )
+      throw Error("Unverified finalized transaction");
+    const cost = signerCost(row.bytes, landed.meta);
+    if (cost > BigInt(row.cost))
+      throw Error(
+        "Landed debit exceeded the reservation. Stop for operator review.",
+      );
+    const ok = landed.meta.err === null;
+    if (row.state === "finalized" && !ok)
+      throw Error("Conflicting finalized history");
+    this.journal.db
+      .query("UPDATE steps SET state=?,slot=? WHERE name=? AND signature=?")
+      .run(ok ? "finalized" : "failed", landed.slot, row.name, row.signature);
+    if (!ok) throw Error("Finalized bootstrap failure");
+    return { signature: row.signature, slot: landed.slot };
+  }
   async perform(name: string, input: BuildStep, extra: Keypair[] = []) {
     await this.rpc.assertDevnet();
     const signers = [this.payer, ...extra],
@@ -234,70 +286,42 @@ export class Operator {
       throw Error(
         "Previous bootstrap transaction failed. Review before continuing.",
       );
-    if (row.state === "prepared" || row.state === "submitted") {
-      const status = await this.rpc.getSignatureStatus(signature);
-      if (!status) {
-        const height = U64Schema.parse(
-          await this.rpc.request("getBlockHeight", [
-            { commitment: "confirmed" },
-          ]),
+    if (row.state === "finalized") return (await this.finalized(row, null))!;
+    if (row.state !== "prepared" && row.state !== "submitted")
+      throw Error("Unknown bootstrap state");
+    const observed = await this.rpc.getSignatureStatus(signature);
+    if (observed || row.state === "submitted") {
+      const landed = await this.finalized(row, observed);
+      if (landed) return landed;
+    }
+    if (!observed) {
+      const height = U64Schema.parse(
+        await this.rpc.request("getBlockHeight", [{ commitment: "confirmed" }]),
+      );
+      if (BigInt(height) > BigInt(row.last_height))
+        throw Error(
+          "Expired, unresolved bootstrap signature. Reconcile the original identity.",
         );
-        if (BigInt(height) > BigInt(row.last_height))
-          throw Error(
-            "Expired, unresolved bootstrap signature. Reconcile the original identity.",
-          );
-        if ((await this.simulateDebit(bytes, signers, true)) > BigInt(row.cost))
-          throw Error("Current signed simulation exceeds reservation");
-        this.journal.db
-          .query("UPDATE steps SET state='submitted' WHERE name=?")
-          .run(name);
-        try {
-          await this.rpc.send(bytes);
-        } catch {
-          /* reconcile this exact signature even on a transport error */
-        }
+      if ((await this.simulateDebit(bytes, signers, true)) > BigInt(row.cost))
+        throw Error("Current signed simulation exceeds reservation");
+      const changed = this.journal.db
+        .query(
+          "UPDATE steps SET state='submitted' WHERE name=? AND signature=? AND state IN ('prepared','submitted')",
+        )
+        .run(name, signature);
+      if (changed.changes !== 1)
+        throw Error("Another operator changed this step");
+      try {
+        await this.rpc.send(bytes);
+      } catch {
+        /* Reconcile the original signature on a transport error. */
       }
     }
     const until = Date.now() + 90000;
     do {
       const status = await this.rpc.getSignatureStatus(signature);
-      if (status?.confirmationStatus === "finalized") {
-        if (status.err !== null) {
-          this.journal.db
-            .query("UPDATE steps SET state='failed',slot=? WHERE name=?")
-            .run(status.slot, name);
-          throw Error("Finalized bootstrap failure");
-        }
-        const landed = (await this.rpc.request("getTransaction", [
-          signature,
-          {
-            commitment: "finalized",
-            encoding: "base64",
-            maxSupportedTransactionVersion: 0,
-          },
-        ])) as {
-          slot: string;
-          meta: { err: unknown; preBalances: string[]; postBalances: string[] };
-          transaction: [string, string];
-        } | null;
-        if (
-          !landed ||
-          landed.slot !== status.slot ||
-          landed.meta?.err !== null ||
-          landed.transaction[1] !== "base64" ||
-          landed.transaction[0] !== Buffer.from(bytes).toString("base64")
-        )
-          throw Error("Unverified finalized transaction");
-        const cost = signerCost(bytes, landed.meta);
-        if (cost > BigInt(row.cost))
-          throw Error(
-            "Landed debit exceeded the reservation. Stop for operator review.",
-          );
-        this.journal.db
-          .query("UPDATE steps SET state='finalized',slot=? WHERE name=?")
-          .run(status.slot, name);
-        return { signature, slot: status.slot };
-      }
+      const result = await this.finalized(row, status);
+      if (result) return result;
       await Bun.sleep(1300);
     } while (Date.now() < until);
     throw Error(

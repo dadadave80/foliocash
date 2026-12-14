@@ -3,7 +3,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { Keypair, PublicKey, SystemProgram } from "@solana/web3.js";
+import {
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  SYSVAR_SLOT_HASHES_PUBKEY,
+} from "@solana/web3.js";
 import {
   TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
@@ -26,13 +31,18 @@ import {
   allocations,
   identities,
   budgetFor,
+  checkOperatorPins,
   InputSchema,
   type LaunchInput,
 } from "../bootstrap/input";
 import { preview, parseArgs } from "../bootstrap";
-import { RESERVES } from "../bootstrap/funding";
+import { RESERVES, programRent } from "../bootstrap/funding";
 import { createMint, allocateSupply, revokeMint } from "../bootstrap/mints";
-import { checkBuild } from "../bootstrap/registry";
+import {
+  checkBuild,
+  checkSupply,
+  recentLookupSlot,
+} from "../bootstrap/registry";
 import { poolInstruction } from "../bootstrap/pools";
 import { BootstrapJournal, Operator } from "../bootstrap/journal";
 import snapshot from "../../artifacts/public-devnet-probe.json";
@@ -83,7 +93,13 @@ test("bootstrap is explicit, finite, named and read-only by default", async () =
   });
   const a = await preview(input);
   expect(a.signed || a.submitted || a.readyForDeployment).toBe(false);
-  expect(a.estimates.grantTreasury).toBe("648771900");
+  expect(a.estimates.spendableGrantLimit).toBe("648771900");
+  expect(a.estimates.grantTreasury).toBe(
+    String(648771900n + BigInt(snapshot.costs.walletRent)),
+  );
+  expect(a.estimates.relayer).toBe(
+    String(10000000n + BigInt(snapshot.costs.walletRent)),
+  );
   expect(a.registry?.settlementDecimals).toBe(6);
   expect(a.registry?.sources.map((s) => s.ammConfig)).toEqual(
     Array(3).fill(snapshot.feeConfig.address),
@@ -281,6 +297,7 @@ function harness(file: string, max = 6000n) {
     },
     height: "22",
     debit: 5001n,
+    historyOnly: false,
   };
   const rpc = {
     assertDevnet: async () => {},
@@ -316,15 +333,17 @@ function harness(file: string, max = 6000n) {
     request: async (method: string) =>
       method === "getBlockHeight"
         ? state.height
-        : {
-            slot: "17",
-            transaction: [Buffer.from(signed!).toString("base64"), "base64"],
-            meta: {
-              err: null,
-              preBalances: ["10000"],
-              postBalances: [String(10000n - state.debit)],
+        : !state.historyOnly && !state.status
+          ? null
+          : {
+              slot: "17",
+              transaction: [Buffer.from(signed!).toString("base64"), "base64"],
+              meta: {
+                err: state.status?.err ?? null,
+                preBalances: ["10000"],
+                postBalances: [String(10000n - state.debit)],
+              },
             },
-          },
   } as unknown as DevnetRpc;
   const ix = SystemProgram.transfer({
     fromPubkey: payer.publicKey,
@@ -383,6 +402,7 @@ test("max debit, invalidity, observed overrun and failed finality block continua
   h.state.status = { slot: "17", confirmationStatus: "finalized", err: null };
   h.state.debit = 5002n;
   await expect(h.run()).rejects.toThrow("reservation");
+  h.state.debit = 5000n;
   h.state.status.err = { failed: true };
   await expect(h.run()).rejects.toThrow("Finalized bootstrap failure");
   expect(h.store.get("step")?.state).toBe("failed");
@@ -399,6 +419,7 @@ import {
 } from "@foliocash/service-auth";
 import {
   attest,
+  prefund,
   expectedSteps,
   verifyTerms,
   verifySteps,
@@ -596,4 +617,125 @@ test("all 21 bootstrap messages can be independently reconstructed, signed and b
   await expect(
     verifySteps(rpc, x.bootstrapAuthority, steps, rows, "210000"),
   ).rejects.toThrow();
+});
+
+test("prefunding preserves each payer's rent outside the spending limits, including one attempt", async () => {
+  const x = { ...input, relayerBudgetLamports: "10000" };
+  const { registry } = await identities(x);
+  const b = budgetFor(x, registry, snapshot.costs);
+  const instructions = prefund(x, b, snapshot.costs.walletRent);
+  const reserve = BigInt(snapshot.costs.walletRent);
+  expect(reserve).toBeGreaterThan(0n);
+  expect(b.relayerBudgetLamports).toBe("10000");
+  expect(instructions[0].data.readBigUInt64LE(4)).toBe(
+    BigInt(b.grantBudgetLamports) + reserve,
+  );
+  expect(instructions[1].data.readBigUInt64LE(4)).toBe(10000n + reserve);
+  expect(() =>
+    budgetFor(
+      { ...x, relayerBudgetLamports: String(U64_MAX) },
+      registry,
+      snapshot.costs,
+    ),
+  ).toThrow();
+  expect(() => prefund(x, b, "0")).toThrow();
+});
+test("bootstrap enforces the reserve wallet pin and exact supply, later audits permit burns only", () => {
+  const pins = {
+    FOLIOCASH_BOOTSTRAP_AUTHORITY: input.bootstrapAuthority,
+    FOLIOCASH_PROGRAM_ID: input.programAddress,
+    FOLIOCASH_UPGRADE_AUTHORITY: input.upgradeAuthority,
+    FOLIOCASH_TEST_RESERVE_OWNER: input.testReserveOwner,
+  };
+  checkOperatorPins(input, pins);
+  expect(() =>
+    checkOperatorPins(input, {
+      ...pins,
+      FOLIOCASH_TEST_RESERVE_OWNER: offline(),
+    }),
+  ).toThrow();
+  const mint = {
+    supply: "100",
+    mintAuthority: null,
+    address: offline(),
+    decimals: 6 as const,
+  };
+  checkSupply(mint, "100", "initial");
+  checkSupply({ ...mint, supply: "99" }, "100", "running");
+  expect(() =>
+    checkSupply({ ...mint, supply: "99" }, "100", "initial"),
+  ).toThrow();
+  expect(() =>
+    checkSupply({ ...mint, supply: "101" }, "100", "running"),
+  ).toThrow();
+  expect(() =>
+    checkSupply({ ...mint, mintAuthority: offline() }, "100", "running"),
+  ).toThrow();
+});
+
+test("bootstrap recovers a finalized signature whose status cache is empty after expiry", async () => {
+  const h = harness(path());
+  await expect(h.run()).rejects.toThrow("connection lost");
+  const sig = h.store.get("step")!.signature;
+  h.restart();
+  h.state.height = "41";
+  h.state.historyOnly = true;
+  expect((await h.run()).signature).toBe(sig);
+  expect(h.store.get("step")?.state).toBe("finalized");
+  expect((await h.run()).slot).toBe("17");
+  expect(h.sends).toBe(1);
+  h.store.close();
+});
+
+test("the lookup seed must come from finalized slot history even after skipped banks", () => {
+  const data = Buffer.alloc(88);
+  data.writeBigUInt64LE(2n);
+  data.writeBigUInt64LE(111n, 8);
+  data.writeBigUInt64LE(108n, 48);
+  const account = {
+    address: SYSVAR_SLOT_HASHES_PUBKEY.toBase58(),
+    owner: "Sysvar1111111111111111111111111111111111111",
+    executable: false,
+    lamports: "1",
+    data,
+    contextSlot: "113",
+  };
+  expect(recentLookupSlot(account)).toBe("111");
+  expect(() => recentLookupSlot({ ...account, contextSlot: "111" })).toThrow();
+  expect(() => recentLookupSlot({ ...account, address: offline() })).toThrow();
+  expect(() => recentLookupSlot({ ...account, owner: offline() })).toThrow();
+  expect(() =>
+    recentLookupSlot({ ...account, data: data.subarray(0, 48) }),
+  ).toThrow();
+  data.writeBigUInt64LE(0n);
+  expect(() => recentLookupSlot(account)).toThrow();
+});
+
+test("deployment estimate reads the exact loader, ProgramData and temporary buffer lengths only on devnet", async () => {
+  const sizes: number[] = [];
+  let checked = false;
+  const rpc = {
+    assertDevnet: async () => {
+      checked = true;
+    },
+    request: async (method: string, params: unknown[]) => {
+      expect(checked).toBeTrue();
+      expect(method).toBe("getMinimumBalanceForRentExemption");
+      sizes.push(params[0] as number);
+      return String(params[0]);
+    },
+  } as unknown as DevnetRpc;
+  expect(await programRent(rpc, 67024)).toEqual({
+    bytes: 67024,
+    accountRent: "67105",
+    temporaryBufferRent: "67061",
+    conservativeWorkingBalanceBeforeFees: "134166",
+  });
+  expect(sizes).toEqual([36, 67069, 67061]);
+  await expect(programRent(rpc, 0)).rejects.toThrow();
+  rpc.assertDevnet = async () => {
+    throw Error("Wrong network");
+  };
+  await expect(programRent(rpc, 67024)).rejects.toThrow("Wrong network");
+  expect(sizes).toHaveLength(3);
 });

@@ -1,0 +1,171 @@
+{
+  "scope": "Loopback validator with real SBF and token effects. Injected test identity, synthetic references, local fileless signer and in-memory IndexedDB. No Privy wallet prompt or live launch.",
+  "checkedAt": "2026-12-14T22:33:06.467Z",
+  "genesis": "5Zcx9iWSyfJQQ5PcLhJ4RrbuEhDjqtzcp52CVovMiicc",
+  "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
+  "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
+  "starter": {
+    "progress": {
+      "createdAt": 1797287523623,
+      "updatedAt": 1797287538674,
+      "signature": "2yT97Z3KuiXPPred5qJAAktdKV1phVMBEYPCV48yyuixq3JT8HjPRAqGVimQJBpjW8iWCcgByq3tvwomWdUC4T94",
+      "blockhash": "EDR9GyeHmui6tY8fzRskgybRm2wgLQDCqh488Sqm7xiE",
+      "lastValidBlockHeight": "158",
+      "submittedAt": 1797287523632,
+      "slot": "9",
+      "stage": "finalized"
+    },
+    "received": [
+      "500000000",
+      "500000000",
+      "500000000"
+    ],
+    "settlement": "0"
+  },
+  "flows": [
+    {
+      "mode": "patient",
+      "staleDataBlocked": true,
+      "waitingReview": "no_plan_found",
+      "setup": {
+        "bytes": 901,
+        "format": "v0",
+        "lookupTables": 0,
+        "requiredSignatures": 1,
+        "authorizationCalls": 1
+      },
+      "unattendedMs": 30611,
+      "settlementBefore": "0",
+      "settlementAfter": "99748010",
+      "receipt": {
+        "signature": "4hLPZEFPTAbS4ZU9zvw7NViuVodxPYC8Uo9pf2Kc61vPo3y9jxsGhh3XUmdt3jZtnxJkBrC8SAG8HqZ2uicyXqc9",
+        "slot": "116",
+        "mandate": "DiS3ywQpWZ4X5xSGvxk4nbSbbu1aJBmitCtLYwicxQiQ",
+        "kind": "partial",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "99748010",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "100000000",
+            "credit": "99748010"
+          }
+        ]
+      },
+      "stage": "finalized",
+      "recoveredVaults": [
+        null,
+        null,
+        null
+      ]
+    },
+    {
+      "mode": "complete_only",
+      "staleDataBlocked": true,
+      "waitingReview": "no_plan_found",
+      "setup": {
+        "bytes": 901,
+        "format": "v0",
+        "lookupTables": 0,
+        "requiredSignatures": 1,
+        "authorizationCalls": 1
+      },
+      "unattendedMs": 15300,
+      "settlementBefore": "99748010",
+      "settlementAfter": "799748010",
+      "receipt": {
+        "signature": "2WVgYTrzc53ANBS8J5NMkSfpfb2mjvxef28T2dVwktevsSAxKJfZofnY8fbc3Gx15v6vsD4B6EAqcfsyCDRDc5fg",
+        "slot": "172",
+        "mandate": "AxCDTECuYbu3k3YToYBEpWTjkWqTx18uqj4Vq5t2uk8L",
+        "kind": "complete",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "700000000",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "299999994",
+            "credit": "299220133"
+          },
+          {
+            "sourceIndex": 1,
+            "debit": "300000000",
+            "credit": "298860655"
+          },
+          {
+            "sourceIndex": 2,
+            "debit": "104407279",
+            "credit": "101919212"
+          }
+        ]
+      },
+      "stage": "finalized",
+      "recoveredVaults": [
+        null,
+        null,
+        null
+      ]
+    }
+  ],
+  "ownerTransactions": [
+    {
+      "kind": "create",
+      "slot": "62",
+      "stage": "finalized",
+      "signature": "614fBLijGeeEB33F6MGVmW9DHj33AwbVDVdL2HGoaiE8VC5QywMYEb6gpVzYGA8WJCwWJyihYxZqUHhLSi3RYHR6",
+      "bytes": 901,
+      "returned": null
+    },
+    {
+      "kind": "cancel",
+      "slot": "169",
+      "stage": "finalized",
+      "signature": "33f6fZ1u15qRNoWWrRMHmHnaZVvR2yX6PG5yFWUiMViHxsx1BFzx3Q9hWapZQ12417XfTYEt4YYgNrXCAGsFudZy",
+      "bytes": 259,
+      "returned": null
+    },
+    {
+      "kind": "recover",
+      "slot": "170",
+      "stage": "finalized",
+      "signature": "4cvWN8p3FcmfYDVMh5cooFc8MZ2JPTSM79PW6bTzf96gQh9sdpTYUxeumeRum6umVQZa3P7b6KjA3pBUB8GFmpaP",
+      "bytes": 492,
+      "returned": "0"
+    },
+    {
+      "kind": "create",
+      "slot": "171",
+      "stage": "finalized",
+      "signature": "2E4DWBUm7zqBzbNrShKcs5H6Ud81LqYBqvVgS66EDHeG8qN97jabXo74JvZSk245k7WLkURZr4HLMpXymozmd2LH",
+      "bytes": 901,
+      "returned": null
+    },
+    {
+      "kind": "recover",
+      "slot": "225",
+      "stage": "finalized",
+      "signature": "2SvB72o8wpEXk5LHLNbA4HdnRBB1uwUdtxB5ADwS9CMfySEbS7hAQXXQGi6vR83AE1Q9NkvUZv4mrtqJeWgaePJR",
+      "bytes": 492,
+      "returned": "6"
+    },
+    {
+      "kind": "recover",
+      "slot": "226",
+      "stage": "finalized",
+      "signature": "U1fieth6pzp9PrYXcoysgSstYbZdZF6LpNe8xuZ1b2KgDFnvEhQhospmKfbT3ZwNpyCUbfFiajU8jPGDXHU58Yq",
+      "bytes": 492,
+      "returned": "0"
+    },
+    {
+      "kind": "recover",
+      "slot": "227",
+      "stage": "finalized",
+      "signature": "3GUYWmrHEhi1Yan7ZKVMo19dob77q2zzfbBuQyVqnRRvoEkVFpeG2mJnVAFUUTspLQMvzXxxVHd7tVL9XRCX2WAA",
+      "bytes": 492,
+      "returned": "195592721"
+    }
+  ]
+}

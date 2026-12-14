@@ -16,6 +16,7 @@ import {
   AttemptStatusSchema,
   GrantStatusSchema,
   PlanningResultSchema,
+  type PlanningResult,
   StoredReferenceObservationSchema,
   DecimalSchema,
   SignedDecimalSchema,
@@ -26,6 +27,23 @@ import {
 export const SERVICE_HEADER = "x-foliocash-service";
 export const WALLET_HEADER = "x-foliocash-wallet";
 export const CREATE_COMPUTE_LIMIT = 600_000;
+// Operational threshold only. It is not a new signed term or an onchain floor.
+export const MIN_UNATTENDED_RECEIPT = 1_000_000n;
+export function routeState(result: PlanningResult) {
+  if (!result.snapshot) return "blocked";
+  const winner = result.candidates[0];
+  if (result.feasibility === "feasible" && winner?.feasibility === "feasible") {
+    if (
+      BigInt(winner.quotedNet) < MIN_UNATTENDED_RECEIPT &&
+      (result.searchTruncated || winner.searchTruncated)
+    )
+      return "blocked";
+    return "quoted";
+  }
+  if (result.feasibility === "no_plan_found" && !result.searchTruncated)
+    return "waiting";
+  return "blocked";
+}
 const timestamp = z.int().nonnegative();
 const note = z.string().trim().min(1).max(500);
 export const HealthSchema = z.strictObject({

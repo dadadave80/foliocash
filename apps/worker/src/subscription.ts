@@ -1,0 +1,151 @@
+import { parseRpcJson } from "@foliocash/sdk";
+import type { DevnetConfig } from "@foliocash/contracts";
+type Socket = Pick<
+  WebSocket,
+  "close" | "onopen" | "onmessage" | "onerror" | "onclose" | "send"
+>;
+type Schedule = (f: () => void, delay: number) => () => void;
+const schedule: Schedule = (f, d) => {
+  const t = setTimeout(f, d);
+  return () => clearTimeout(t);
+};
+/** Notifications are hints only. Authentication, balances and signing always use HTTP reads. */
+export class Subscriptions {
+  #socket?: Socket;
+  #timer?: () => void;
+  #failures = 0;
+  #closed = true;
+  #markets = false;
+  connected = false;
+  constructor(
+    private url: string,
+    private config: DevnetConfig,
+    private wake: () => void,
+    private create: (s: string) => Socket = (s) => new WebSocket(s),
+    private later: Schedule = schedule,
+  ) {
+    const u = new URL(url);
+    if (u.protocol !== "wss:" || u.username || u.password || u.hash)
+      throw Error("A private devnet WSS endpoint is required");
+  }
+  setMarkets(active: boolean) {
+    if (this.#markets === active) return;
+    this.#markets = active;
+    if (!this.#closed) {
+      this.stop();
+      this.start();
+    }
+  }
+  start() {
+    if (!this.#closed) return;
+    this.#closed = false;
+    this.connect();
+  }
+  stop() {
+    this.#closed = true;
+    this.connected = false;
+    this.#timer?.();
+    this.#timer = undefined;
+    const socket = this.#socket;
+    this.#socket = undefined;
+    socket?.close();
+  }
+  private retry() {
+    if (this.#closed) return;
+    this.connected = false;
+    this.#timer?.();
+    const delay =
+      Math.min(60_000, 1000 * 2 ** Math.min(this.#failures++, 6)) +
+      Math.floor(Math.random() * 500);
+    this.#timer = this.later(() => this.connect(), delay);
+  }
+  private connect() {
+    if (this.#closed) return;
+    let socket: Socket;
+    try {
+      socket = this.create(this.url);
+    } catch {
+      return this.retry();
+    }
+    this.#socket = socket;
+    const current = () => !this.#closed && this.#socket === socket;
+    const reset = () => {
+      if (!current()) return;
+      this.#socket = undefined;
+      socket.close();
+      this.retry();
+    };
+    socket.onerror = socket.onclose = reset;
+    this.#timer = this.later(reset, 12000);
+    const pending = new Map<string, string>(),
+      active = new Map<string, string>();
+    const send = (method: string, params: unknown[]) => {
+      const id = String(pending.size + 1);
+      pending.set(id, method);
+      socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
+    };
+    socket.onopen = () => {
+      if (!current()) return;
+      const { registry: r, planner } = this.config;
+      const options = { commitment: "confirmed", encoding: "base64" };
+      send("programSubscribe", [
+        r.programAddress,
+        {
+          ...options,
+          filters: [
+            { dataSize: 388 },
+            { memcmp: { offset: 90, bytes: planner } },
+          ],
+        },
+      ]);
+      if (this.#markets) {
+        for (const key of new Set(
+          r.sources.flatMap((s) => [
+            s.pool,
+            s.sourceVault,
+            s.settlementVault,
+            s.ammConfig,
+          ]),
+        ))
+          send("accountSubscribe", [key, options]);
+      }
+    };
+    socket.onmessage = (event) => {
+      if (!current()) return;
+      try {
+        if (typeof event.data !== "string" || event.data.length > 65536)
+          throw Error();
+        const msg = parseRpcJson(event.data) as {
+          id?: string;
+          result?: string;
+          method?: string;
+          params?: { subscription?: string };
+          error?: unknown;
+        };
+        if (msg.error) throw Error();
+        if (msg.id && pending.has(msg.id)) {
+          if (!msg.result || !/^\d+$/.test(msg.result)) throw Error();
+          active.set(
+            msg.result,
+            pending.get(msg.id)!.replace("Subscribe", "Notification"),
+          );
+          pending.delete(msg.id);
+          if (!pending.size) {
+            this.#timer?.();
+            this.#timer = undefined;
+            this.connected = true;
+            this.#failures = 0;
+            this.wake();
+          }
+        } else if (
+          msg.params?.subscription &&
+          msg.method &&
+          active.get(msg.params.subscription) === msg.method
+        )
+          this.wake();
+      } catch {
+        reset();
+      }
+    };
+  }
+}

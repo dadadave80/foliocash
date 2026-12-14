@@ -18,7 +18,7 @@ import {
   readMandate,
   verifyMandate,
 } from "@foliocash/sdk";
-import { InputSchema } from "./bootstrap/input";
+import { InputSchema, checkOperatorPins } from "./bootstrap/input";
 import { verifyExecutable, verifyLaunch } from "./bootstrap/registry";
 import {
   Blocked,
@@ -36,6 +36,10 @@ import { runCase } from "./program-tests/gate-runner";
 const required = [
   "SOLANA_RPC_URL",
   "FOLIOCASH_BOOTSTRAP_INPUT_PATH",
+  "FOLIOCASH_PROGRAM_ID",
+  "FOLIOCASH_BOOTSTRAP_AUTHORITY",
+  "FOLIOCASH_UPGRADE_AUTHORITY",
+  "FOLIOCASH_TEST_RESERVE_OWNER",
   "FOLIOCASH_REGISTRY_PATH",
   "FOLIOCASH_GATE_INPUT_PATH",
   "FOLIOCASH_GATE_DB",
@@ -71,6 +75,7 @@ async function main(args: string[]) {
   const deployment = InputSchema.parse(
     await configFile("FOLIOCASH_BOOTSTRAP_INPUT_PATH"),
   );
+  checkOperatorPins(deployment, process.env);
   const config = DevnetConfigSchema.parse(
     await configFile("FOLIOCASH_REGISTRY_PATH"),
   );

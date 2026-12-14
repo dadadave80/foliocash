@@ -6,7 +6,6 @@ import { existsSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { PublicKey } from "@solana/web3.js";
 import {
-  DEVNET_GENESIS_HASH,
   PositiveU64Schema,
   STARTER_AMOUNTS,
   DevnetConfigSchema,
@@ -26,6 +25,7 @@ import {
 } from "@foliocash/planner";
 import {
   allocations,
+  checkOperatorPins,
   budgetFor,
   identities,
   InputSchema,
@@ -33,7 +33,7 @@ import {
 } from "./input";
 import {
   balance,
-  rent,
+  programRent,
   resources,
   readFeeConfig,
   treasuryCoverage,
@@ -113,29 +113,22 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
   const grants =
     BigInt(proposed.claimLimit) *
     (BigInt(cost.grantLamports) + BigInt(cost.grantFeeAndRentLamports));
+  const retained = BigInt(cost.walletRent);
+  // Verified in the isolated validator, including per-signer wallet deltas.
+  // Recheck each real transaction by simulation before signing it.
+  const metadata = 4n * (BigInt(cost.metadataRent) + 10_000_000n);
+  const signatureFees = 36n * BigInt(cost.baseFee);
   const bootstrap =
     4n * BigInt(cost.mint) +
     10n * BigInt(cost.ata) +
     BigInt(cost.registry) +
     BigInt(cost.alt) +
     grants +
+    2n * retained +
     BigInt(x?.relayerBudgetLamports ?? "0");
   const ids = x ? await identities(x) : null;
-  let deployment: null | {
-    bytes: number;
-    accountRent: string;
-    temporaryBufferRent: string;
-  } = null;
-  if (rpc && existsSync(elf)) {
-    const size = Bun.file(elf).size;
-    deployment = {
-      bytes: size,
-      accountRent: String(
-        (await rent(rpc, 36)) + (await rent(rpc, 45 + size * 2)),
-      ),
-      temporaryBufferRent: String(await rent(rpc, 37 + size)),
-    };
-  }
+  const deployment =
+    rpc && existsSync(elf) ? await programRent(rpc, Bun.file(elf).size) : null;
   return {
     mode: "dry-run",
     network: "devnet",
@@ -166,13 +159,20 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
     cost,
     fee,
     estimates: {
-      grantTreasury: String(grants),
+      grantTreasury: String(grants + retained),
+      spendableGrantLimit: String(grants),
+      relayer: x ? String(BigInt(x.relayerBudgetLamports) + retained) : null,
+      retainedPerPayer: String(retained),
       liquidityAuthority: String(creator),
       bootstrapBeforeMetadataAndFees: String(bootstrap),
+      metadataRentAndCreateFees: String(metadata),
+      signatureFees: String(signatureFees),
+      bootstrapAuthority: String(bootstrap + metadata + signatureFees),
+      combinedDebit: String(bootstrap + metadata + signatureFees + creator),
       deployment,
       exclusions: [
-        "Additional metadata deposits and fees",
-        "Transaction fees and program upload buffers vary",
+        "Network and metadata fees can change. The upload and deployment budget is separate.",
+        "Allow both funding signers to retain minimum wallet rent after setup.",
         "Relayer amount requires operator input",
         "Current account balances must be verified before applying",
       ],
@@ -182,20 +182,17 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
         ? {
             bootstrap: String(await balance(rpc, x.bootstrapAuthority)),
             liquidity: String(await balance(rpc, x.liquidityAuthority)),
+            upgradeAuthority: String(await balance(rpc, x.upgradeAuthority)),
+            relayer: String(await balance(rpc, x.relayer)),
+            grantTreasury: String(await balance(rpc, x.grantTreasury)),
           }
         : null,
     readyForDeployment: false,
   };
 }
 export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
+  checkOperatorPins(x, env);
   await rpc.assertDevnet();
-  if (
-    x.genesisHash !== DEVNET_GENESIS_HASH ||
-    env.FOLIOCASH_BOOTSTRAP_AUTHORITY !== x.bootstrapAuthority ||
-    env.FOLIOCASH_PROGRAM_ID !== x.programAddress ||
-    env.FOLIOCASH_UPGRADE_AUTHORITY !== x.upgradeAuthority
-  )
-    throw Error("Operator identities mismatch");
   const executable = await verifyExecutable(
     rpc,
     x,
@@ -254,20 +251,34 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
       BigInt(liveCosts.lifecycleLamports) > BigInt(costs.lifecycleLamports) ||
       BigInt(liveCosts.grantFeeAndRentLamports) >
         BigInt(costs.grantFeeAndRentLamports) ||
-      liveCosts.mint !== costs.mint
+      liveCosts.mint !== costs.mint ||
+      liveCosts.metadataRent !== costs.metadataRent ||
+      liveCosts.walletRent !== costs.walletRent
     )
       throw Error("Funding terms changed. Review before continuing.");
     const budget = budgetFor(x, registry, costs);
     if (!journal.get("mint-0")) {
-      const { estimates } = await preview(x, rpc);
+      const { estimates, balances } = await preview(x, rpc);
       if (
-        BigInt(estimates.bootstrapBeforeMetadataAndFees) +
-          BigInt(estimates.liquidityAuthority) >
-          max ||
-        (await balance(rpc, x.bootstrapAuthority)) <
-          BigInt(estimates.bootstrapBeforeMetadataAndFees) ||
-        (await balance(rpc, x.liquidityAuthority)) <
-          BigInt(estimates.liquidityAuthority)
+        !balances ||
+        balances.relayer !== "0" ||
+        balances.grantTreasury !== "0"
+      )
+        throw Error("A fresh launch needs unused fee-payer accounts");
+      for (const address of [x.relayer, x.grantTreasury]) {
+        const history = await rpc.request("getSignaturesForAddress", [
+          address,
+          { commitment: "confirmed", limit: 1 },
+        ]);
+        if (!Array.isArray(history) || history.length)
+          throw Error("Unexpected fee payer history");
+      }
+      if (
+        BigInt(estimates.combinedDebit) > max ||
+        BigInt(balances.bootstrap) <
+          BigInt(estimates.bootstrapAuthority) + BigInt(costs.walletRent) ||
+        BigInt(balances.liquidity) <
+          BigInt(estimates.liquidityAuthority) + BigInt(costs.walletRent)
       )
         throw Error("Insufficient budget or devnet funds");
     }
@@ -394,7 +405,9 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
       benchmarks,
       initialPools: study.initialPools,
     });
-    await op.perform("prefund", { instructions: prefund(x, budget) });
+    await op.perform("prefund", {
+      instructions: prefund(x, budget, costs.walletRent),
+    });
     const treasury = await treasuryCoverage(rpc, config, budget);
     if (!treasury.fullyFunded) throw Error("Funding readback failed");
     for (const [i, asset] of assets.entries()) {
@@ -405,7 +418,7 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
       );
     }
     const deployed = await installRegistry(op, registry, x.planner);
-    const verified = await verifyLaunch(rpc, x, deployed);
+    const verified = await verifyLaunch(rpc, x, deployed, "initial");
     const report = attest(
       {
         inputHash: manifestHash(x),

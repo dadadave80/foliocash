@@ -163,6 +163,14 @@ export function budgetFor(
     maxAttemptFeeLamports,
   } = input;
   const { lifecycleLamports, grantLamports, grantFeeAndRentLamports } = costs;
+  // Reserve rents are outside both spending limits. Check transfer overflow
+  // before any setup transaction can be signed.
+  const reserve = BigInt(PositiveU64Schema.parse(costs.walletRent));
+  U64Schema.parse(String(BigInt(relayerBudgetLamports) + reserve));
+  const grants =
+    (BigInt(grantLamports) + BigInt(grantFeeAndRentLamports)) *
+    BigInt(claimLimit);
+  U64Schema.parse(String(grants + reserve));
   if (BigInt(maxAttemptFeeLamports) < BigInt(costs.baseFee) * 2n)
     throw Error("Relayer limit below two-signature fee");
   return LaunchBudgetSchema.parse({
@@ -183,12 +191,23 @@ export function budgetFor(
     grantFeeAndRentLamports,
     relayerBudgetLamports,
     maxAttemptFeeLamports,
-    grantBudgetLamports: String(
-      (BigInt(grantLamports) + BigInt(grantFeeAndRentLamports)) *
-        BigInt(claimLimit),
-    ),
+    grantBudgetLamports: String(grants),
     sourceBudgets: STARTER_AMOUNTS.map((a) =>
       String(BigInt(a) * BigInt(claimLimit)),
     ),
   });
+}
+
+export function checkOperatorPins(
+  x: LaunchInput,
+  env: Record<string, string | undefined>,
+) {
+  if (
+    x.genesisHash !== DEVNET_GENESIS_HASH ||
+    env.FOLIOCASH_BOOTSTRAP_AUTHORITY !== x.bootstrapAuthority ||
+    env.FOLIOCASH_PROGRAM_ID !== x.programAddress ||
+    env.FOLIOCASH_TEST_RESERVE_OWNER !== x.testReserveOwner ||
+    env.FOLIOCASH_UPGRADE_AUTHORITY !== x.upgradeAuthority
+  )
+    throw Error("Operator identities mismatch");
 }

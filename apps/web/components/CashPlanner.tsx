@@ -1,0 +1,211 @@
+"use client";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { type PlanResponse } from "@foliocash/contracts";
+import { api, assertSameDeployment } from "../lib/api";
+import {
+  defaults,
+  DraftSchema,
+  LimitsSchema,
+  initialLimits,
+  readCash,
+  mandateTerms,
+  message,
+  freshReferences,
+  type Limits,
+  type Draft,
+} from "../lib/draft";
+import { prepareReview } from "../lib/review";
+import { useResource } from "../lib/useResource";
+import { useWallet } from "./PrivyProvider";
+import { PageHeading, HowItWorks, Loading, Notice } from "./Common";
+import { EmptyHoldings } from "./EmptyHoldings";
+import { CashRequestForm } from "./CashRequestForm";
+import { PortfolioTable } from "./PortfolioTable";
+import { PlanComparison } from "./PlanComparison";
+
+const currentDraft = (address?: string) =>
+  "foliocash.current." + (address || "visitor");
+
+function Workspace() {
+  const { ready, account } = useWallet();
+  const router = useRouter();
+  const [draft, setDraft] = useState<Draft>(defaults);
+  const [limits, setLimits] = useState<Limits | null>(null);
+  const [issue, setIssue] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  const [plan, setPlan] = useState<PlanResponse | null>(null);
+  const pQuery = useResource(
+    account?.address ?? null,
+    () => api.portfolio(account!),
+    "Couldn’t load balances for this wallet. Retry or check service status.",
+    30_000,
+  );
+  const configQuery = useResource(
+    account ? null : "launch-config",
+    api.config,
+    "Public deployment is still pending.",
+  );
+  const p = pQuery.data;
+  const key = p
+    ? "foliocash.limits." + p.owner + "." + p.config.registry.registryHash
+    : null;
+  const currentLimits = p ? (limits ?? initialLimits(p)) : null;
+  useEffect(() => {
+    try {
+      const value =
+        sessionStorage.getItem(currentDraft(account?.address)) ||
+        (account ? sessionStorage.getItem(currentDraft()) : null) ||
+        localStorage.getItem("foliocash.draft");
+      if (value) {
+        const parsed = DraftSchema.safeParse(JSON.parse(value));
+        if (parsed.success) {
+          setDraft(parsed.data);
+          if (account)
+            sessionStorage.setItem(
+              currentDraft(account.address),
+              JSON.stringify(parsed.data),
+            );
+        }
+      }
+      if (account) sessionStorage.removeItem(currentDraft());
+    } catch {
+      /* An unsigned draft is optional. */
+    }
+  }, [account?.address]);
+  useEffect(() => {
+    if (!key) return;
+    try {
+      const parsed = LimitsSchema.safeParse(
+        JSON.parse(sessionStorage.getItem(key) ?? "null"),
+      );
+      setLimits(parsed.success ? parsed.data : null);
+    } catch {
+      /* Keep the draft in memory. */
+    }
+  }, [key]);
+  function editLimits(next: Limits) {
+    invalidate();
+    setLimits(next);
+    try {
+      if (key) sessionStorage.setItem(key, JSON.stringify(next));
+    } catch {
+      /* Keep the draft in memory. */
+    }
+  }
+  function invalidate() {
+    setPlan(null);
+    setIssue(null);
+  }
+  function change(next: Draft) {
+    invalidate();
+    setDraft(next);
+    try {
+      sessionStorage.setItem(
+        currentDraft(account?.address),
+        JSON.stringify(next),
+      );
+    } catch {
+      /* Keep the draft in memory. */
+    }
+  }
+  async function compare() {
+    invalidate();
+    try {
+      readCash(draft);
+      if (!account || !p || !currentLimits || working) return;
+      setWorking(true);
+      // Freeze exactly the visible caps and floors. A balance refresh can invalidate
+      // this draft but must not enlarge deposits or relax minima.
+      editLimits(currentLimits);
+      const updated = await api.portfolio(account);
+      assertSameDeployment(p.config, updated.config);
+      const terms = mandateTerms(draft, currentLimits, updated);
+      const result = await api.plans(account, p.config, terms);
+      setPlan(result);
+    } catch (e) {
+      setIssue(
+        message(
+          e,
+          "The quote service is unavailable. Refresh the wallet and compare again.",
+        ),
+      );
+    } finally {
+      setWorking(false);
+    }
+  }
+  function review() {
+    if (!account || !p || !plan || !p.health.ready) return;
+    try {
+      prepareReview(account.address, p.config, plan.terms);
+      router.push("/mandates/new");
+    } catch {
+      setIssue(
+        "Your browser couldn’t retain the review. Enable session storage and try again.",
+      );
+    }
+  }
+  return (
+    <>
+      <PageHeading
+        title="Cash planner"
+        description="Choose how much new cash to raise from your holdings."
+      >
+        <HowItWorks />
+      </PageHeading>
+      <div className="planner-layout">
+        {!ready || pQuery.loading ? (
+          <section className="panel inset">
+            <Loading label="Checking wallet holdings" />
+          </section>
+        ) : !account ? (
+          <EmptyHoldings config={configQuery.data} />
+        ) : p && currentLimits ? (
+          <PortfolioTable
+            p={p}
+            limits={currentLimits}
+            onChange={editLimits}
+            busy={working}
+            refresh={pQuery.refresh}
+          />
+        ) : (
+          <section className="panel inset stack">
+            <h2>Wallet holdings</h2>
+            <Notice>{pQuery.error}</Notice>
+            <div>
+              <button
+                className="btn secondary"
+                type="button"
+                onClick={pQuery.refresh}
+              >
+                Retry holdings
+              </button>
+            </div>
+          </section>
+        )}
+        <CashRequestForm
+          draft={draft}
+          update={change}
+          signedIn={!!account}
+          busy={working}
+          enabled={ready && (!account || !!p?.health.ready)}
+          onSubmit={compare}
+          error={issue}
+        />
+      </div>
+      {plan && p && (
+        <PlanComparison
+          plan={plan}
+          onReview={review}
+          enabled={!working && p.health.ready && freshReferences(p.references)}
+        />
+      )}
+    </>
+  );
+}
+export function CashPlanner() {
+  const { account, ready } = useWallet();
+  return (
+    <Workspace key={!ready ? "loading" : (account?.address ?? "visitor")} />
+  );
+}
