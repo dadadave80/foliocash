@@ -78,6 +78,9 @@ export function payload(root: string, role: Role): Payload {
   }
   if (role === "worker") {
     paths.push(
+      "tools/preflight.ts",
+      "tools/probe-rpc.ts",
+      "tools/bootstrap/funding.ts",
       "tools/backup-db.ts",
       "tools/restore-db.ts",
       "tools/reconcile-restore.ts",

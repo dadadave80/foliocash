@@ -29,6 +29,21 @@ created+=(web-image)
 docker build --file Dockerfile.worker --tag "$worker:test" .
 created+=(worker-image)
 docker image inspect --format='{{.Id}} bytes={{.Size}} arch={{.Architecture}}' "$web:test" "$worker:test"
+# Exercise the same image command used before enabling grants. No volume,
+# signing material, operator environment or network is available to this run.
+preflight_status=0
+opening=$(docker run --rm --network none --cap-drop=ALL --security-opt=no-new-privileges \
+  "$worker:test" preflight) || preflight_status=$?
+test "$preflight_status" = 1
+printf '%s' "$opening" | bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  const {gates} = JSON.parse(await Bun.stdin.text());
+  assert.equal(gates.length, 12);
+  assert.ok(gates.slice(0,9).every(g => g.status === "blocked"));
+  assert.ok(gates.slice(9).every(g => g.status === "not_checked"));
+  assert.ok(gates.find(g => g.gate === "worker_signers").missing.includes("PLANNER_KEYPAIR_PATH"));
+  console.log("Opening preflight exited blocked without settings, before worker startup");
+'
 docker network create --internal "$net" >/dev/null
 created+=(network)
 docker volume create "$volume" >/dev/null

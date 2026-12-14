@@ -140,6 +140,9 @@ test("offline is explicit and never turns missing release evidence into verified
   const fake = structuredClone(blocked);
   fake.gates[1].evidence = ["artifacts/preflight.json"];
   expect(() => validateStatus(release, fake)).toThrow();
+  const unsafe = structuredClone(hosting);
+  unsafe.localEvidence.worker.unconfiguredOpeningPreflight.exitCode = 0;
+  expect(() => checkHost(unsafe, false)).toThrow();
   expect(() =>
     checkHost(
       {

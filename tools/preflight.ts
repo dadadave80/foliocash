@@ -66,6 +66,30 @@ export function validAppOrigin(value: string) {
     throw Error("Invalid app origin");
   return url;
 }
+// The worker receives the signed launch, never the operator's launch input.
+// Index zero is only a pre-launch default. Reject conflicting observations.
+export async function preflightFeeIndex(env: Env) {
+  const index = z.int().min(0).max(65535);
+  const input = Bun.file(
+    env.FOLIOCASH_BOOTSTRAP_INPUT_PATH ?? "config/launch-input.json",
+  );
+  const proposed = (await input.exists())
+    ? z.object({ ammConfigIndex: index }).parse(await input.json())
+        .ammConfigIndex
+    : undefined;
+  const attestation = Bun.file(
+    env.FOLIOCASH_MANIFEST_PATH ?? "artifacts/bootstrap-manifest.json",
+  );
+  if (!(await attestation.exists())) {
+    if (env.NODE_ENV === "production") throw Error("Expected signed launch");
+    return proposed ?? 0;
+  }
+  const { report } = await readLaunch(env, process.cwd());
+  const signed = z.object({ index }).parse(report.feeConfig).index;
+  if (proposed !== undefined && proposed !== signed)
+    throw Error("Launch configuration mismatch");
+  return signed;
+}
 export async function preflight(env: Env) {
   const gates: Gate[] = [];
   const need = (s: string) => env[s]!.trim();
@@ -113,14 +137,7 @@ export async function preflight(env: Env) {
     async () => {
       const r = rpc();
       const costs = await resources(r);
-      const launchFile = Bun.file(
-        env.FOLIOCASH_BOOTSTRAP_INPUT_PATH ?? "config/launch-input.json",
-      );
-      const index = (await launchFile.exists())
-        ? z
-            .object({ ammConfigIndex: z.int().min(0).max(65535) })
-            .parse(await launchFile.json()).ammConfigIndex
-        : 0;
+      const index = await preflightFeeIndex(env);
       return { costs, config: await readFeeConfig(r, index) };
     },
   );

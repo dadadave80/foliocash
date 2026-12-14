@@ -18,6 +18,9 @@
 !apps/worker/migrations/*.sql
 !tools/operations/backup.ts
 !tools/operations/start-worker.ts
+!tools/preflight.ts
+!tools/probe-rpc.ts
+!tools/bootstrap/funding.ts
 !tools/backup-db.ts
 !tools/restore-db.ts
 !tools/reconcile-restore.ts

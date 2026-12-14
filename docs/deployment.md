@@ -82,7 +82,19 @@ Keep provider output private. [A detached upload](https://docs.railway.com/cli/u
 
 [Railway volumes](https://docs.railway.com/volumes) mount as root at runtime. Check the actual mount and space. For a new empty volume only, a one-off maintenance command can create `/data/worker` with mode 0700 owned by the image's `bun` user. If root is required for this setup, temporarily use `RAILWAY_RUN_UID=0` **without any signing or provider secrets** and an explicit [start override](https://docs.railway.com/deployments/start-command) of `sh -ec 'mkdir -m 700 /data/worker && chown bun:bun /data/worker'`. Stop on existing files. Remove the override and UID setting, then verify the normal process is non-root. Never run the signing worker as root.
 
-With only the signed inputs, RPC, pinned identities and database path configured, initialize the empty mounted volume exactly once as the service user with `bun run worker:init`. A successful command exits after creating the private journal. Runtime start always resumes with `bun run worker`. Restore the default image entrypoint and health check, add the remaining runtime-only settings and verify readiness. Unexpected operator history, missing media, an incompatible migration or a restore hold requires investigation. Never initialize an empty replacement journal for a used launch.
+With only the signed inputs, RPC, pinned identities and database path configured, initialize the empty mounted volume exactly once as the service user with `bun run worker:init`. A successful command exits after creating the private journal. Do not enable restarts for one-off commands. Unexpected operator history, missing media, an incompatible migration or a restore hold requires investigation. Never initialize an empty replacement journal for a used launch.
+
+### Check coverage before granting
+
+Keep the normal worker stopped. On the same mounted volume, add the worker's private runtime settings and the web service's three nonsecret values `NEXT_PUBLIC_SOLANA_CLUSTER`, `NEXT_PUBLIC_APP_URL` and `WORKER_INTERNAL_URL` for this check. Do not move the journal or signers to web, CI or another computer. Run the following one-off command as the normal image user with restarts disabled. Use the full command when overriding the image entrypoint. When keeping the Docker entrypoint, supply just `preflight` as its command.
+
+```sh
+bun --no-env-file tools/operations/start-worker.ts preflight
+```
+
+The launcher prepares private signer files in ephemeral storage before the read-only checks. The command reads the signed fee configuration index, checks current RPC and provider access, verifies the three signer identities, opening funds, database file permissions and backup settings, and exits. It never starts the trading loop. Check a zero exit and privately review the JSON output for [opening evidence](acceptance.md#collect-live-evidence-after-authorization). Storage health, account allowances and actual restore behavior still need separate checks. The operator input file is excluded from the image.
+
+Once approved for automatic signing, restore the default entrypoint, health check and restart policy. Start the worker on the initialized volume and verify readiness. Do not rerun the launcher in the same container as an active worker. Key preparation replaces its own ephemeral files.
 
 ## Encrypted backup and recovery
 

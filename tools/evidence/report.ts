@@ -230,6 +230,11 @@ export function checkHost(raw: unknown, live: boolean) {
           readinessHttp: z.literal(503),
           ready: z.literal(false),
           grantService: z.literal("paused"),
+          unconfiguredOpeningPreflight: z.strictObject({
+            exitCode: z.literal(1),
+            automatedBlocked: z.literal(9),
+            manualNotChecked: z.literal(3),
+          }),
           sqliteMarkerAndIntegritySurvivedReplacement: z.literal(true),
           peakRamBytes: positive,
         }),

@@ -19,7 +19,7 @@ import {
   STARTER_AMOUNTS,
   decodeRegistry,
 } from "@foliocash/contracts";
-import { preflight, validAppOrigin } from "../preflight";
+import { preflight, preflightFeeIndex, validAppOrigin } from "../preflight";
 import vectors from "../../test-vectors/wire/v1.json";
 const r = decodeRegistry(
   vectors.registry,
@@ -99,6 +99,7 @@ test("read-only readiness verifies private files, signed IDs and actual role key
       configHash: manifestHash(config),
       budgetHash: manifestHash(budget),
       benchmarkHash: manifestHash(mapping),
+      feeConfig: { index: 17 },
     },
     authority,
   );
@@ -110,6 +111,7 @@ test("read-only readiness verifies private files, signed IDs and actual role key
   const backupKey = join(dir, "backup.key");
   writeFileSync(backupKey, randomBytes(32), { mode: 0o600 });
   const env = {
+    FOLIOCASH_BOOTSTRAP_INPUT_PATH: join(dir, "no-operator-input"),
     WORKER_SHARED_SECRET: randomBytes(32).toString("base64url"),
     WORKER_INTERNAL_URL: "http://127.0.0.1:4100",
     DATABASE_PATH: file,
@@ -125,6 +127,24 @@ test("read-only readiness verifies private files, signed IDs and actual role key
     FOLIOCASH_BACKUP_KEY_PATH: backupKey,
     FOLIOCASH_BACKUP_DIR: dir,
   };
+  const embedded = { ...env, NODE_ENV: "production" };
+  expect(await preflightFeeIndex(embedded)).toBe(17);
+  for (const changes of [
+    { FOLIOCASH_MANIFEST_PATH: join(dir, "missing-manifest") },
+    { FOLIOCASH_BOOTSTRAP_AUTHORITY: b.planner },
+    {
+      FOLIOCASH_BOOTSTRAP_INPUT_PATH: write("conflict", { ammConfigIndex: 0 }),
+    },
+    {
+      FOLIOCASH_MANIFEST_PATH: write("tampered", {
+        ...report,
+        feeConfig: { index: 0 },
+      }),
+    },
+  ])
+    await expect(
+      preflightFeeIndex({ ...embedded, ...changes }),
+    ).rejects.toThrow();
   const status = async (
     gate: string,
     extra: Record<string, string | undefined> = {},

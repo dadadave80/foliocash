@@ -66,11 +66,12 @@ if (import.meta.main) {
       ![
         "worker",
         "worker:init",
+        "preflight",
         "backup:db",
         "restore:db",
         "restore:audit",
       ].includes(command) ||
-      (command.startsWith("worker") && args.length)
+      ((command.startsWith("worker") || command === "preflight") && args.length)
     )
       throw Error();
     materializeKeys("/run/foliocash", process.env);

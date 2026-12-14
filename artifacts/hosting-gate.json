@@ -7,23 +7,23 @@
   "measurement": null,
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-14T22:45:45.235Z",
+    "observedAt": "2026-12-14T23:05:52.795Z",
     "command": "bun run test:containers",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "df6eca787be8385afcfe0e89ae8cba0b6d8930385b5e49215855459286c501bb",
+    "smokeScriptSha256": "74c61237cbc0adb648774891176d1102101c938e70a8e93c592194984cfad816",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:ab643a2a56135aeab8874186859171aaac3fbcdb888626709601423f5f329ca8",
-      "imageBytes": "1584526675",
-      "peakRamBytes": "105295872",
-      "cpuTimeMicros": "408646",
-      "internalTxBytes": "9617",
+      "localImageId": "sha256:1361c09a82e6adaea12d085e085ed94e07fd33b978dda89f4a4d6cd12d86be6f",
+      "imageBytes": "1584543052",
+      "peakRamBytes": "103841792",
+      "cpuTimeMicros": "624596",
+      "internalTxBytes": "9670",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -31,25 +31,30 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:c3c323e0da5a74cadbd3bd6296f4015426f46f18a5deb40f573a9fde164b7ea1",
-      "imageBytes": "727910236",
-      "peakRamBytes": "72835072",
-      "cpuTimeMicros": "415779",
+      "localImageId": "sha256:d9f21cdcddd2b5e6bd1555ff39f8e6771abd8d257d4a0747d750f21628791ab9",
+      "imageBytes": "727941455",
+      "peakRamBytes": "72540160",
+      "cpuTimeMicros": "567710",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
       "readinessHttp": 503,
       "ready": false,
       "grantService": "paused",
-      "sqliteMarkerAndIntegritySurvivedReplacement": true
+      "sqliteMarkerAndIntegritySurvivedReplacement": true,
+      "unconfiguredOpeningPreflight": {
+        "exitCode": 1,
+        "automatedBlocked": 9,
+        "manualNotChecked": 3
+      }
     },
     "limitations": "Peak RAM and cumulative CPU time span startup and health probes. Internal network bytes do not measure provider egress. The SQLite marker verifies volume persistence only."
   },
   "verification": {
-    "observedAt": "2026-12-14T22:37:17.438Z",
+    "observedAt": "2026-12-14T23:06:20.425Z",
     "isolatedTests": "bun test ./tools/tests/operations-*.test.ts",
     "passed": 16,
-    "assertions": 194,
+    "assertions": 202,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",

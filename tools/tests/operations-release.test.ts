@@ -322,6 +322,9 @@ test("release allowlist excludes credentials and journals, binds exact source an
       "config/launch-budget.json",
       "artifacts/bootstrap-manifest.json",
       "artifacts/proof-status.json",
+      "tools/preflight.ts",
+      "tools/probe-rpc.ts",
+      "tools/bootstrap/funding.ts",
       "tools/backup-db.ts",
       "tools/restore-db.ts",
       "tools/reconcile-restore.ts",
@@ -338,6 +341,7 @@ test("release allowlist excludes credentials and journals, binds exact source an
     const forbidden = [
       ".env",
       "config/launch-input.json",
+      "tools/bootstrap/index.ts",
       "apps/worker/src/dev-keypair.json",
       "apps/web/app/.env.local",
       ".local/worker.sqlite",
@@ -361,6 +365,14 @@ test("release allowlist excludes credentials and journals, binds exact source an
     );
     expect(await Bun.file(join(stage, ".env")).exists()).toBeFalse();
     expect(() => stagePayload(stage, files.worker)).toThrow("EMPTY_STAGE");
+    for (const p of [
+      "tools/preflight.ts",
+      "tools/probe-rpc.ts",
+      "tools/bootstrap/funding.ts",
+    ]) {
+      expect(files.worker.has(p)).toBeTrue();
+      expect(files.web.has(p)).toBeFalse();
+    }
     for (const p of forbidden) {
       expect(files.worker.has(p)).toBeFalse();
       expect(files.web.has(p)).toBeFalse();
