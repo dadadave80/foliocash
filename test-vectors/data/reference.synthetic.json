@@ -1,0 +1,8 @@
+{
+  "scope": "Synthetic parser cases only. No observed prices or public evidence.",
+  "raw": {
+    "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN": {"usd": 1.2345678901234567890123000, "last_updated_at": 1700000000},
+    "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL": {"usd": 2.5, "last_updated_at": 1700000001},
+    "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263": {"usd": 9.000050003e-6, "last_updated_at": 1700000002}
+  }
+}
