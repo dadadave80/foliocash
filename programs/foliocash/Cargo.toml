@@ -5,7 +5,7 @@ edition.workspace = true
 publish.workspace = true
 
 [lib]
-crate-type = ["cdylib", "lib"]
+crate-type = ["cdylib"]
 
 [dependencies]
 mandate-core = { path = "../../crates/mandate-core" }
@@ -18,6 +18,7 @@ solana-address = { version = "2", features = ["decode"] }
 solana-sha256-hasher = { version = "=3.1.0", features = ["sha2"] }
 
 [dev-dependencies]
+base64 = "=0.22.1"
 # Mollusk 0.18 uses solana-message 5. Agave 4.5 changed the message ABI.
 solana-svm = "=4.4.0"
 solana-transaction-status-client-types = "=4.4.0"
@@ -34,3 +35,6 @@ hex = "0.4"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
+
+[target.'cfg(not(target_os = "solana"))'.dependencies]
+solana-address = { version = "2", features = ["curve25519"] }
