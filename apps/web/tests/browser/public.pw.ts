@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { checkAccessibility, checkLayout } from "./assertions";
+import { capture } from "./isolated";
 
 test.describe("Next.js without a configured identity or deployment", () => {
   test.beforeEach(async ({ page }) => {
@@ -138,6 +139,7 @@ test.describe("Next.js without a configured identity or deployment", () => {
   test("holdings and the draft sit side by side on desktop, and stack on mobile", async ({
     page,
   }) => {
+    await page.emulateMedia({ colorScheme: "light" });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
     for (const [width, height] of [
@@ -165,6 +167,14 @@ test.describe("Next.js without a configured identity or deployment", () => {
           page.getByRole("button", { name: "Save draft" }),
         ).toBeInViewport({ ratio: 1 });
         await checkAccessibility(page);
+        await capture(page, "draft");
+      }
+      if (width === 390) {
+        await page.emulateMedia({ colorScheme: "dark" });
+        await expect(
+          page.getByRole("button", { name: "Switch to light mode" }),
+        ).toBeVisible();
+        await capture(page, "draft");
       }
     }
   });

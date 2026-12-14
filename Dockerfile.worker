@@ -1,0 +1,25 @@
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643
+WORKDIR /app
+COPY package.json bun.lock bunfig.toml tsconfig.json ./
+COPY apps/cli/package.json apps/cli/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/planner/package.json packages/planner/
+COPY packages/sdk/package.json packages/sdk/
+COPY packages/service-auth/package.json packages/service-auth/
+RUN bun install --production --frozen-lockfile --ignore-scripts --filter @foliocash/worker && bun pm cache rm
+COPY packages/ packages/
+COPY apps/worker/ apps/worker/
+COPY tools/ tools/
+COPY config/ config/
+RUN --mount=type=bind,source=.,target=/context \
+    mkdir -p /data/worker /run/foliocash /app/artifacts && \
+    chmod 700 /data/worker /run/foliocash && chown bun:bun /data/worker /run/foliocash && \
+    if [ -f /context/artifacts/bootstrap-manifest.json ]; then \
+      cp /context/artifacts/bootstrap-manifest.json /app/artifacts/; \
+    fi
+ENV NODE_ENV=production WORKER_HOST=:: WORKER_PORT=4100 DATABASE_PATH=/data/worker/journal.sqlite
+USER bun
+ENTRYPOINT ["bun", "--no-env-file", "tools/operations/start-worker.ts"]
+CMD ["worker"]

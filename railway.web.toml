@@ -1,0 +1,12 @@
+# Legacy Railway services only. Mirror these settings in the service dashboard
+# for new services. The manual workflow uploads this service's Dockerfile at root.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile.web"
+
+[deploy]
+numReplicas = 1
+healthcheckPath = "/api/healthz"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3

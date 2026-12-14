@@ -1,0 +1,39 @@
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS manifests
+WORKDIR /app
+COPY package.json bun.lock bunfig.toml tsconfig.json ./
+COPY apps/cli/package.json apps/cli/
+COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
+COPY packages/contracts/package.json packages/contracts/
+COPY packages/planner/package.json packages/planner/
+COPY packages/sdk/package.json packages/sdk/
+COPY packages/service-auth/package.json packages/service-auth/
+
+FROM manifests AS build
+RUN bun install --frozen-lockfile --ignore-scripts
+COPY packages/ packages/
+COPY apps/web/ apps/web/
+# Only values meant for every browser may enter the build.
+ARG NEXT_PUBLIC_PRIVY_APP_ID
+ARG NEXT_PUBLIC_PRIVY_CLIENT_ID
+ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
+ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SOLANA_CLUSTER=devnet
+RUN bun run build && \
+    if [ -d apps/web/.next/cache ]; then mv apps/web/.next/cache /tmp/next-build-cache; fi
+
+FROM manifests AS production
+RUN bun install --production --frozen-lockfile --ignore-scripts --filter @foliocash/web && bun pm cache rm
+COPY packages/ packages/
+COPY config/ config/
+RUN --mount=type=bind,source=.,target=/context \
+    mkdir -p /app/artifacts && \
+    for file in bootstrap-manifest.json proof-status.json; do \
+      if [ -f "/context/artifacts/$file" ]; then cp "/context/artifacts/$file" /app/artifacts/; fi; \
+    done
+COPY apps/web/next.config.ts apps/web/
+COPY --from=build --chown=bun:bun /app/apps/web/.next apps/web/.next
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SOLANA_CLUSTER=devnet PORT=3000
+WORKDIR /app/apps/web
+USER bun
+EXPOSE 3000
+CMD ["bun", "--bun", "next", "start", "--hostname", "0.0.0.0"]

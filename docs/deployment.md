@@ -1,0 +1,136 @@
+# FolioCash operations
+
+## Current status
+
+Local production containers and encrypted SQLite recovery have been exercised. [The hosting gate](../artifacts/hosting-gate.json) remains blocked. GitHub-hosted jobs, account eligibility, actual Railway resource charges, the private bucket and live provider behavior need separate evidence. A healthy process alone cannot approve a launch.
+
+**Authority ends at local verification.** No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
+
+## Verify locally
+
+Run from the repository root with [the pinned toolchain](toolchain-lock.md). The container test invokes Docker only after an engine is available.
+
+```sh
+bun install --frozen-lockfile --ignore-scripts
+bun run typecheck
+bun run test:ops
+actionlint .github/workflows/*.yml
+shellcheck tools/operations/*.sh
+bun run build
+bun run test:containers
+bun run check:budget
+```
+
+The last command exits nonzero until measured evidence is available. The container test builds the digest-pinned Linux Bun 1.4.5 images, caps each at one CPU and 500,000,000 bytes, and uses an internal network with no host ports. It checks both processes, a denied private request, web proxy authorization, the proof report, draft and paused readiness, then replaces the worker on its original SQLite volume. It removes only its own temporary resources. [Next runs through Bun](https://bun.com/docs/guides/ecosystem/nextjs). Browser values are fixed at build time. The production command starts the built app through `bun --bun next start`.
+
+| Probe | Expected signal |
+| --- | --- |
+| Web `GET /api/healthz` and private worker `GET /healthz` | 200 means the process answers. Configure these as [deployment health checks](https://docs.railway.com/deployments/healthchecks). |
+| Private worker `GET /readyz` | 200 if ready, 503 when paused. Missing inputs and restore holds must keep authorization paused. |
+| Web `GET /api/status` | Read `ready`, `reason`, `heartbeatAt`, `lastChainAt`, `lastReferenceAt`, `lastFillAt` and `grantService` separately. A private `/api/status` request without the shared credential must return 401. |
+| Web `GET /api/config` and `GET /api/verification` | Compare the signed deployment, registry and upgrade authority with reviewed inputs. The proof report covers the translated core only. |
+
+When authorization pauses, show the service reason, leave existing onchain terms unchanged and preserve [independent owner recovery](../apps/cli/). Never infer a completed sale from a status probe.
+
+## Configure an approved rehearsal
+
+Use [.env.example](../.env.example) as a list of names. Supply each value through its service's secret store or a private file outside source control. Do not paste keys into chat, issue descriptions, logs, command arguments or build arguments. Never use owner wallets, mainnet keys or bootstrap, mint, liquidity or upgrade keys as worker signers.
+
+1. Verify the account's **recurring Free** status, available credit, outbound connectivity, billing controls and capacity. A 30-day trial cannot clear this check. Railway documents [one Free project with constrained CPU, memory, volume and bucket](https://docs.railway.com/pricing/free-plan). Confirm that the provider stops at the allowance, with no paid overage, upgrade or automatic refill. Confirm GitHub Actions spending is disabled beyond included usage.
+2. Verify the approved devnet launch separately. Check the program build against the reviewed authority and byte hash, then run `bun run devnet:verify-registry` on the approved endpoint. Require the signed `artifacts/bootstrap-manifest.json`, `config/devnet.json`, `config/launch-budget.json`, `config/benchmarks.json` and reviewed `artifacts/proof-status.json`. Keep operator journals private. Neither workflow initializes a registry or sends a Solana transaction.
+3. For a separately authorized host rehearsal use a dedicated project and environment with two existing services named `web` and `worker`. Give each one replica, no cron or automatic repository deploy, and a Dockerfile builder. Attach the sole persistent volume at `/data` on the worker only. Reserve one private bucket if eligible. Only web may have the reviewed `https://<name>.up.railway.app` domain. Verify no worker domain, TCP proxy or public port exists. Use [private networking](https://docs.railway.com/networking/private-networking/how-it-works) within that environment.
+4. Use the settings below in the service dashboard. [Railway Config as Code](https://docs.railway.com/reference/config-as-code) is retired for new services. The checked-in `railway.web.toml` and `railway.worker.toml` describe legacy checkout settings through the documented 2027-01-01 cutoff. The release tool stages each selected Dockerfile as `Dockerfile` at the upload root. Use the default Dockerfile path, a 120-second health check, restart on failure with three retries and no normal start override. Keep Free idle behavior. Use real reconciliation and subscriptions while active, never artificial keepalives.
+
+| Location | Required settings |
+| --- | --- |
+| Both services | `NEXT_PUBLIC_PRIVY_APP_ID`, sealed `PRIVY_APP_SECRET`, a shared random `WORKER_SHARED_SECRET` of at least 32 bytes, and public `FOLIOCASH_PROGRAM_ID` and `FOLIOCASH_BOOTSTRAP_AUTHORITY` pinned independently of the bundle. Both read `FOLIOCASH_REGISTRY_PATH`, `FOLIOCASH_MANIFEST_PATH`, `FOLIOCASH_LAUNCH_BUDGET_PATH` and `FOLIOCASH_BENCHMARKS_PATH` at the template paths, or from a read-only mount. |
+| Web only | Set `PORT=3000`, `NEXT_PUBLIC_SOLANA_CLUSTER=devnet`, the exact HTTPS `NEXT_PUBLIC_APP_URL` origin without a trailing slash, optional `NEXT_PUBLIC_PRIVY_CLIENT_ID` and `WORKER_INTERNAL_URL=http://worker.railway.internal:4100`. Set public values before building. In Privy, check the selected app, allowed origin and exact provider callbacks with a real sign-in and linked operating wallet. |
+| Worker only | Set `PORT=4100`, `WORKER_PORT=4100`, `WORKER_HOST=::`, `DATABASE_PATH=/data/worker/journal.sqlite`, `SOLANA_RPC_URL`, `SOLANA_WS_URL`, `SOLANA_RPC_REQUESTS_PER_MINUTE` within quota, and `COINGECKO_PRO_API_KEY` for Analyst. Configure exactly the three budget-bound signers and the backup credentials below. |
+| Worker files | Prefer absolute owner-only `PLANNER_KEYPAIR_PATH`, `RELAYER_KEYPAIR_PATH`, `GRANT_TREASURY_KEYPAIR_PATH` and `FOLIOCASH_BACKUP_KEY_PATH`. Each signer file is a distinct dedicated devnet JSON byte array. The fourth file contains 32 independently random raw bytes. Keep a separate protected recovery copy of that key. |
+| Worker without mounted secrets | Use the corresponding sealed `FOLIOCASH_PLANNER_KEY_B64`, `FOLIOCASH_RELAYER_KEY_B64`, `FOLIOCASH_GRANT_TREASURY_KEY_B64` and `FOLIOCASH_BACKUP_KEY_B64` for base64 file contents. Omit the corresponding path settings. Base64 only encodes. The launcher writes mode 0600 files in its private ephemeral directory, strips encoded variables and replaces itself with the requested command. |
+
+[Railway sealed variables](https://docs.railway.com/variables) can be supplied to builds. Review [Dockerfile arguments](https://docs.railway.com/builds/dockerfiles) before every release. Only public identifiers and origin are build arguments. Keep private settings out of the web bundle and all private key material out of the build context. A changed origin or app ID requires rebuilding web.
+
+### Stage and initialize once
+
+Export only the public target variables listed under release controls below. On a clean reviewed revision, these commands prepare the two upload directories and print their combined fingerprint without contacting Railway.
+
+```sh
+stage=$(mktemp -d)
+bun --no-env-file tools/operations/release.ts --stage "$stage"
+bun --no-env-file tools/operations/release.ts --fingerprint
+```
+
+Review the staged files. Unexpected credentials, keys or private data block the rehearsal. For a specifically approved **first** host measurement, the authorized operator may upload a single staged directory to its corresponding existing service with the pinned Railway CLI 5.81.1. Use a project token scoped to that environment. These commands target the worker. After verifying worker storage, repeat with `$stage/web` and use `RAILWAY_WEB_SERVICE_ID` for `up` and `deployment list` only. Always check the **worker** service ID for public TCP exposure, including before uploading web.
+
+The [pinned status query](https://github.com/railwayapp/cli/blob/v5.81.1/src/gql/queries/strings/EnvironmentInstances.graphql) reports HTTP domains separately from [public TCP proxies](https://docs.railway.com/cli/tcp-proxy). The [pinned list command](https://github.com/railwayapp/cli/blob/v5.81.1/src/commands/tcp_proxy.rs) must return exactly `{"proxies":[]}` for the reviewed worker, environment and project. A proxy, missing list, inconsistent status, malformed result or denied read blocks the upload. Private DNS such as `worker.railway.internal` remains enabled. The deployment driver repeats this read immediately before each upload and after both deployments. Stop if networking changes during a release. A linked repository or image, changed service name, additional region or replica blocks the release. The driver also checks the [serving and latest deployments](https://github.com/railwayapp/cli/blob/v5.81.1/src/commands/output/service_summary.rs) before uploading the second service, after both uploads and again after the public probes. Each submitted ID must still be latest, active and successful with one running instance.
+
+```bash
+set -euo pipefail
+railway status --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --json
+railway tcp-proxy list --service "$RAILWAY_WORKER_SERVICE_ID" \
+  --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" --json \
+  | jq -se 'length == 1 and .[0] == {"proxies":[]}' >/dev/null
+railway up "$stage/worker" --path-as-root --detach --json \
+  --project "$RAILWAY_PROJECT_ID" --environment "$RAILWAY_ENVIRONMENT_ID" \
+  --service "$RAILWAY_WORKER_SERVICE_ID"
+railway deployment list --json --project "$RAILWAY_PROJECT_ID" \
+  --environment "$RAILWAY_ENVIRONMENT_ID" --service "$RAILWAY_WORKER_SERVICE_ID"
+```
+
+Keep provider output private. [A detached upload](https://docs.railway.com/cli/up) returns a deployment ID. Require that exact ID as the newest [successful deployment](https://docs.railway.com/cli/deployment) and check runtime health. If the result is ambiguous, investigate that ID before any further upload.
+
+[Railway volumes](https://docs.railway.com/volumes) mount as root at runtime. Check the actual mount and space. For a new empty volume only, a one-off maintenance command can create `/data/worker` with mode 0700 owned by the image's `bun` user. If root is required for this setup, temporarily use `RAILWAY_RUN_UID=0` **without any signing or provider secrets** and an explicit [start override](https://docs.railway.com/deployments/start-command) of `sh -ec 'mkdir -m 700 /data/worker && chown bun:bun /data/worker'`. Stop on existing files. Remove the override and UID setting, then verify the normal process is non-root. Never run the signing worker as root.
+
+With only the signed inputs, RPC, pinned identities and database path configured, initialize the empty mounted volume exactly once as the service user with `bun run worker:init`. A successful command exits after creating the private journal. Runtime start always resumes with `bun run worker`. Restore the default image entrypoint and health check, add the remaining runtime-only settings and verify readiness. Unexpected operator history, missing media, an incompatible migration or a restore hold requires investigation. Never initialize an empty replacement journal for a used launch.
+
+## Encrypted backup and recovery
+
+Only a tested, independent destination can clear the host gate. [Railway volume restore](https://docs.railway.com/volumes/backups) has storage and lifecycle implications. Verify the one-volume constraints before relying on it. The implemented alternative uses a private [Railway bucket](https://docs.railway.com/storage-buckets). Configure `FOLIOCASH_BACKUP_S3_ENDPOINT=https://t3.storageapi.dev`, `FOLIOCASH_BACKUP_S3_BUCKET` with the actual bucket name, and sealed bucket-only `FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID` and `FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY`. Leave `FOLIOCASH_BACKUP_DIR` empty. A dedicated mode 0700 directory outside the checkout is supported for local tests only. The production worker pauses without a verified off-volume destination.
+
+The active worker makes a [consistent SQLite snapshot](https://sqlite.org/lang_vacuum.html) including committed WAL changes, checks the reviewed schema, integrity, foreign keys and launch identity, then encrypts with AES-256-GCM using a fresh nonce. The header and launch are authenticated. Temporary plaintext lives in private scratch space. Seven rotating daily slots plus a separate pre-deployment slot are scoped by launch. The worker reads the encrypted object back and compares its SHA-256 before checkpointing. Include upload egress, readback, retained objects, WAL, scratch space and growth in measurements.
+
+Before any change or migration, pause new work and let the one active signer finish reconciling. Preserve exact pending signatures, validity, budgets and claim records. Run the export from the worker environment. For a shell using sealed file contents, set `FOLIOCASH_BACKUP_KEY_PATH=/run/foliocash/FOLIOCASH_BACKUP_KEY_PATH` only after the launcher has created the private file. Keep the key outside the archive.
+
+```sh
+bun run backup:db -- --pre-deploy
+```
+
+Require a fresh `saved` receipt, `offVolume=true`, `sha256` and `backupUtc`. Retain the receipt privately. For a separate local export, configure the same deployment budget and key, then use an unused filename in a private directory.
+
+```sh
+bun run backup:db -- --output /private/export/worker.fcb
+bun run restore:db -- --archive /private/export/worker.fcb --destination /private/recovery/new.sqlite
+```
+
+For a real restore, stop the worker, preserve the original journal and sidecars, and fetch the selected encrypted object into private scratch storage using approved read-only credentials. Verify its archive digest against the receipt. Ensure the existing volume has room for the original and new journal. If it does not, leave the writer paused and resolve safe storage first. Use the original reviewed schema, launch budget and key. Set the destination to a **new** path under `/data/worker`. The restore authenticates, checks integrity and identity, writes a durable `restoreHold` and publishes the new file without replacing another database or its sidecars.
+
+The hold prevents fresh grants and signing. Follow the [worker recovery procedure](worker-runbook.md) for the separate `restore:audit` begin and release checks against the archive digest. Compare treasury and relayer history, unresolved signed identities, final chain outcomes, grant ownership, cumulative charges and claim limits. An archived prepared row needs manual review. A missing journal interval can otherwise issue a second grant. Never clear the hold by hand or sign replacements on timeout. If reconciliation is impossible, remain paused. For rollback, return to the previous image with its compatible untouched journal only after accounting for every intervening transaction. Record the reviewed rollback, restart, reconnect, deduplication and exact-identity reconciliation results. Owner cancellation and recovery remain available through the independent CLI.
+
+## Measure the release
+
+[Current container rates](https://docs.railway.com/pricing/plans) drive a 30-day projection. The calculator weights actual RAM and CPU by elapsed seconds and extrapolates egress deltas to 30 days. The formula in US dollars is `10 × RAM_GB + 20 × CPU_vCPU + 0.05 × egress_GB + 0.15 × volume_GB + backup_usage`. Include every worker, web and backup charge. Check for current rate changes before authorization.
+
+Collect non-overlapping production windows covering realistic login, quote and transaction bursts and a browser-closed worker soak beyond the idle threshold. Confirm actual progress and recovery after a WebSocket interruption, restart and redeploy. Exercise quota and funding pauses, unknown transaction reconciliation, a one-volume restore and a migration rollback. Archive sanitized provider observations and recovery records independently. Record their SHA-256 digests and review them against the provider dashboard. Local Docker counters cannot substitute for this evidence.
+
+Use the exact [measurement schema](../tools/check-budget.ts) in `artifacts/hosting-gate.json` under `measurement`. Use canonical unsigned decimal strings for counts, bytes, elapsed seconds and millionths of a US dollar. Use booleans for checks and UTC ISO 8601 for timestamps.
+
+| Fields | Input |
+| --- | --- |
+| `source`, `plan`, `recurringCreditMicrousd`, `paidUsageDisabled` | `railway-production`, `free`, verified recurring credit of at least `5000000` and true only when overage is disabled |
+| `measuredUntil`, `providerUsageSha256`, `recoveryEvidenceSha256`, `deploymentFingerprint` | Latest measurement time, reviewed evidence digests and exact staged input fingerprint |
+| `browserClosedSeconds`, `projectedVolumePeakBytes`, `backupPeakBytes`, `backupMonthlyMicrousd` | Observed closed-browser interval, projected peak with WAL and recovery space, bucket peak and total monthly backup charge |
+| `checks` | Record each named check in the schema. Any missing or false observation blocks release. |
+| `windows[]` | Each contains `seconds`, `averageVolumeBytes`, `web` and `worker`. Each service object contains `averageRamBytes`, `peakRamBytes`, `averageCpuMicros` (one vCPU equals 1000000) and `egressBytes` over the window. |
+
+Run `bun run check:budget` or `bun run check:budget -- --input /private/review/hosting-gate.json`. The US$4 ceiling is inclusive, compared before rounding. The default freshness limit is seven days, the closed-browser interval must exceed ten minutes, each service peak and the volume must stay below 500,000,000 bytes, and bucket use must be within 10,000,000,000 bytes. These conservative implementation thresholds complement manual provider review. A passing calculation validates the supplied records only. Remove items from `unverified` individually as evidence arrives. Mark the artifact verified only after independent review and an empty outstanding list, then pin its file digest separately.
+
+## Release controls
+
+Use [GitHub protected environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) on the protected default branch. Require a human reviewer, prevent self-review and restrict deployment branches. If the available account cannot enforce these protections at zero additional spend, keep live workflows disabled. Follow [GitHub's secure workflow guidance](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions). Review workflow, installer and deployment-tool changes as privileged code.
+
+- **CI** runs on pull requests, merge groups, main pushes and explicit requests. It uses read-only checkout without persisted credentials, pinned actions and reviewed tool hashes. The program job obtains the pinned public CPMM binary with a read-only devnet request. Hash drift or unavailable dependencies fail the job. The proof job runs the pinned extraction installer and checks the translated core. No service credentials are available to these jobs.
+- **Trusted devnet reads** requires the reviewed commit, explicit quota approval and `devnet-readonly` environment. Configure secrets `SOLANA_RPC_URL` and `COINGECKO_PRO_API_KEY`, plus variables `FOLIOCASH_PROGRAM_ID`, `FOLIOCASH_BOOTSTRAP_AUTHORITY`, `FOLIOCASH_UPGRADE_AUTHORITY` and `FOLIOCASH_TEST_RESERVE_OWNER`. It checks the release executable and launch identities, verifies live references and observes both planner modes. The separately approved operator-run transaction gates still require finalized evidence.
+- **Approved Railway Free deployment** reruns CI and the trusted devnet checks, then requires `railway-free` protection. The only secret is the scoped `RAILWAY_TOKEN`. Configure variables `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`, `RAILWAY_WEB_SERVICE_ID`, `RAILWAY_WORKER_SERVICE_ID`, `RAILWAY_VOLUME_ID`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_PRIVY_APP_ID`, optional `NEXT_PUBLIC_PRIVY_CLIENT_ID` and `FOLIOCASH_HOSTING_EVIDENCE_SHA256`. Verify public settings match web service build inputs. Supply the full reviewed commit and both approvals plus the verified backup receipt's `backup_sha256` and `backup_utc` inputs. The export must be younger than 24 hours. Review its contents and provenance privately.
+
+The deployment driver checks the protected evidence hash, staged source fingerprint, exact project, environment, service identities, domains and volume before uploading. During a reviewed redeploy it updates web first and the worker last so a long build cannot age out the worker's initial observations. It waits for each matching deployment to succeed, then checks the published configuration, proof summary and fresh service readiness. Treat any post-upload failure as a possible partial release. Keep operations paused, inspect private records and recover by reviewed identity. No workflow runs on a trading schedule, controls a signer or proves the final [acceptance scenarios](acceptance.md).

@@ -1,0 +1,393 @@
+import { expect, test } from "bun:test";
+import { randomUUID } from "node:crypto";
+import {
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import {
+  deploymentFingerprint,
+  deploymentState,
+  freshWorker,
+  inspectTarget,
+  payload,
+  stagePayload,
+  verifyTarget,
+  type Target,
+} from "../operations/release";
+
+const target: Target = {
+  RAILWAY_PROJECT_ID: randomUUID(),
+  RAILWAY_ENVIRONMENT_ID: randomUUID(),
+  RAILWAY_WEB_SERVICE_ID: randomUUID(),
+  RAILWAY_WORKER_SERVICE_ID: randomUUID(),
+  RAILWAY_VOLUME_ID: randomUUID(),
+  NEXT_PUBLIC_APP_URL: "https://folio-test.up.railway.app",
+  NEXT_PUBLIC_PRIVY_APP_ID: "test-app",
+  NEXT_PUBLIC_PRIVY_CLIENT_ID: "",
+};
+
+function project() {
+  const current = () => ({
+    id: randomUUID(),
+    deploymentStopped: false,
+    status: "SUCCESS",
+    instances: [{ id: randomUUID(), status: "RUNNING" }],
+    meta: {
+      serviceManifest: {
+        deploy: { multiRegionConfig: { east: { numReplicas: 1 } } },
+      },
+    },
+  });
+  const service = (serviceId: string) => ({
+    node: {
+      serviceId,
+      serviceName:
+        serviceId === target.RAILWAY_WEB_SERVICE_ID ? "web" : "worker",
+      source: null,
+      latestDeployment: current(),
+      activeDeployments: [] as ReturnType<typeof current>[],
+      environmentId: target.RAILWAY_ENVIRONMENT_ID,
+      numReplicas: 1,
+      cronSchedule: null,
+      startCommand: null,
+      domains: {
+        serviceDomains: [] as { domain: string }[],
+        customDomains: [],
+      },
+    },
+  });
+  const web = service(target.RAILWAY_WEB_SERVICE_ID),
+    worker = service(target.RAILWAY_WORKER_SERVICE_ID);
+  for (const { node } of [web, worker])
+    node.activeDeployments.push(structuredClone(node.latestDeployment));
+  web.node.domains.serviceDomains.push({ domain: "folio-test.up.railway.app" });
+  const volume = {
+    serviceId: worker.node.serviceId,
+    environmentId: target.RAILWAY_ENVIRONMENT_ID,
+    mountPath: "/data",
+    deletedAt: null,
+    isPendingDeletion: false,
+    volume: { id: target.RAILWAY_VOLUME_ID },
+  };
+  const env = {
+    id: target.RAILWAY_ENVIRONMENT_ID,
+    deletedAt: null,
+    canAccess: true,
+    unmergedChangesCount: 0,
+    serviceInstances: { edges: [web, worker] },
+    volumeInstances: { edges: [{ node: volume }] },
+  };
+  return {
+    web,
+    worker,
+    volume,
+    env,
+    response: {
+      id: target.RAILWAY_PROJECT_ID,
+      deletedAt: null,
+      environments: { edges: [{ node: env }] },
+    },
+  };
+}
+
+test("release target refuses a public or replicated worker, detached volume, unreviewed domain or pending changes", () => {
+  verifyTarget(target, project().response, { proxies: [] });
+  for (const mutate of [
+    (p: ReturnType<typeof project>) =>
+      p.worker.node.domains.serviceDomains.push({ domain: "leak.example" }),
+    (p: ReturnType<typeof project>) => p.worker.node.numReplicas++,
+    (p: ReturnType<typeof project>) =>
+      (p.volume.serviceId = target.RAILWAY_WEB_SERVICE_ID),
+    (p: ReturnType<typeof project>) => (p.volume.volume.id = randomUUID()),
+    (p: ReturnType<typeof project>) => (p.volume.mountPath = "/wrong"),
+    (p: ReturnType<typeof project>) => p.env.unmergedChangesCount++,
+    (p: ReturnType<typeof project>) =>
+      (p.web.node.domains.serviceDomains[0].domain = "test.example"),
+    (p: ReturnType<typeof project>) => (p.response.id = randomUUID()),
+  ]) {
+    const p = project();
+    mutate(p);
+    expect(() => verifyTarget(target, p.response, { proxies: [] })).toThrow();
+  }
+});
+
+test("a rollout must still be the only active, running revision before and after both uploads", () => {
+  const run = project();
+  const ids = {
+    web: run.web.node.latestDeployment.id,
+    worker: run.worker.node.latestDeployment.id,
+  };
+  const read = (args: string[]) =>
+    args[0] === "status" ? run.response : { proxies: [] };
+  inspectTarget(target, read, { web: ids.web });
+  inspectTarget(target, read, ids);
+  run.web.node.latestDeployment.id = randomUUID();
+  expect(() => inspectTarget(target, read, { web: ids.web })).toThrow(
+    "SUPERSEDED",
+  );
+  expect(() => inspectTarget(target, read, ids)).toThrow("SUPERSEDED");
+  for (const mutate of [
+    (s: typeof run.worker.node) => s.activeDeployments.pop(),
+    (s: typeof run.worker.node) =>
+      (s.latestDeployment.deploymentStopped = true),
+    (s: typeof run.worker.node) =>
+      (s.activeDeployments[0].deploymentStopped = true),
+    (s: typeof run.worker.node) => (s.latestDeployment.status = "BUILDING"),
+    (s: typeof run.worker.node) => (s.activeDeployments[0].id = randomUUID()),
+    (s: typeof run.worker.node) =>
+      (s.latestDeployment.instances[0].id = randomUUID()),
+    (s: typeof run.worker.node) =>
+      (s.latestDeployment.instances[0].status = "CRASHED"),
+    (s: typeof run.worker.node) =>
+      s.activeDeployments[0].instances.push({
+        id: randomUUID(),
+        status: "RUNNING",
+      }),
+    (s: typeof run.worker.node) =>
+      Object.assign(
+        s.latestDeployment.meta.serviceManifest.deploy.multiRegionConfig,
+        { west: { numReplicas: 1 } },
+      ),
+    (s: typeof run.worker.node) =>
+      Object.assign(s, { source: { repo: "user/linked", image: null } }),
+    (s: typeof run.worker.node) =>
+      Object.assign(s, { source: { repo: null, image: "unexpected" } }),
+    (s: typeof run.worker.node) => (s.serviceName = "web"),
+  ]) {
+    const p = project();
+    const expected = { worker: p.worker.node.latestDeployment.id };
+    mutate(p.worker.node);
+    expect(() =>
+      verifyTarget(target, p.response, { proxies: [] }, expected),
+    ).toThrow();
+  }
+});
+
+test("public TCP inventory must be explicit, empty and consistent even when the worker has no public HTTP domains", () => {
+  const { worker, response } = project();
+  const proxy = {
+    id: randomUUID(),
+    domain: "example.proxy.rlwy.net",
+    proxyPort: 24567,
+    applicationPort: 4100,
+    environmentId: target.RAILWAY_ENVIRONMENT_ID,
+    serviceId: target.RAILWAY_WORKER_SERVICE_ID,
+  };
+  Object.assign(worker.node.domains, {
+    privateDomains: [{ domain: "worker.railway.internal" }],
+  });
+  verifyTarget(target, response, { proxies: [] });
+  for (const result of [
+    undefined,
+    null,
+    {},
+    [],
+    { proxies: null },
+    { proxies: [proxy] },
+    { proxies: [], errors: ["denied"] },
+    { tcpProxies: [] },
+  ]) {
+    expect(() => verifyTarget(target, response, result)).toThrow(
+      "WORKER_TCP_INVENTORY_UNSAFE",
+    );
+  }
+  Object.assign(worker.node, { tcpProxies: [proxy] });
+  expect(() => verifyTarget(target, response, { proxies: [] })).toThrow(
+    "WORKER_TCP_INVENTORY_UNSAFE",
+  );
+  Object.assign(worker.node, { tcpProxies: [] });
+  Object.assign(worker.node.domains, { tcpProxies: [proxy] });
+  expect(() => verifyTarget(target, response, { proxies: [] })).toThrow(
+    "WORKER_TCP_INVENTORY_UNSAFE",
+  );
+});
+
+test("every inspection fetches a new scoped inventory for the exact worker, even after an earlier clean read", () => {
+  const calls: string[][] = [];
+  let result: unknown = { proxies: [] };
+  const read = (args: string[]) => {
+    calls.push(args);
+    return args[0] === "status" ? project().response : result;
+  };
+  inspectTarget(target, read);
+  const scope = [
+    "--project",
+    target.RAILWAY_PROJECT_ID,
+    "--environment",
+    target.RAILWAY_ENVIRONMENT_ID,
+    "--json",
+  ];
+  const expected = [
+    ["status", ...scope],
+    [
+      "tcp-proxy",
+      "list",
+      "--service",
+      target.RAILWAY_WORKER_SERVICE_ID,
+      ...scope,
+    ],
+  ];
+  expect(calls).toEqual(expected);
+  result = { proxies: [{ applicationPort: 4100 }] };
+  expect(() => inspectTarget(target, read)).toThrow(
+    "WORKER_TCP_INVENTORY_UNSAFE",
+  );
+  expect(calls).toEqual([...expected, ...expected]);
+  expect(() =>
+    inspectTarget(target, (args) => {
+      if (args[0] === "tcp-proxy") throw Error("Permission denied");
+      return project().response;
+    }),
+  ).toThrow("Permission denied");
+});
+
+test("a healthy process without recent chain and reference observations cannot pass the release probe", () => {
+  const now = 1_800_000_000_000;
+  const valid = {
+    ready: true,
+    reason: null,
+    heartbeatAt: now,
+    lastChainAt: now,
+    lastReferenceAt: now,
+    lastFillAt: null,
+    grantService: "available",
+  };
+  expect(freshWorker(valid, now)).toBeTrue();
+  for (const state of [
+    { ready: false },
+    { lastReferenceAt: null },
+    { lastChainAt: now - 60_001 },
+    { heartbeatAt: now - 45_001 },
+    { lastReferenceAt: now - 120_001 },
+    { lastChainAt: now + 6000 },
+    { reason: "Idle" },
+  ])
+    expect(freshWorker({ ...valid, ...state }, now)).toBeFalse();
+});
+
+test("deployment success requires the submitted ID, latest position and terminal SUCCESS status", () => {
+  const id = randomUUID(),
+    success = { id, status: "SUCCESS" },
+    other = { id: randomUUID(), status: "SUCCESS" };
+  expect(deploymentState(id, [other])).toBe("waiting");
+  expect(deploymentState(id, [{ id, status: "DEPLOYING" }, other])).toBe(
+    "waiting",
+  );
+  expect(deploymentState(id, [success, other])).toBe("success");
+  expect(() => deploymentState(id, [other, success])).toThrow("SUPERSEDED");
+  for (const status of [
+    "CRASHED",
+    "FAILED",
+    "SKIPPED",
+    "CANCELED",
+    "UNRECOGNISED",
+  ])
+    expect(() => deploymentState(id, [{ id, status }])).toThrow(
+      "DEPLOYMENT_FAILED",
+    );
+});
+
+test("release allowlist excludes credentials and journals, binds exact source and target, and rejects symlinks", async () => {
+  const root = mkdtempSync(join(tmpdir(), "folio-release-"));
+  function put(path: string, content = "fixture") {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+  try {
+    for (const p of [
+      "package.json",
+      "bun.lock",
+      "bunfig.toml",
+      "tsconfig.json",
+      ".dockerignore",
+      "apps/web/package.json",
+      "apps/worker/package.json",
+      "apps/cli/package.json",
+      "apps/web/tsconfig.json",
+      "apps/web/next.config.ts",
+      "apps/web/app/page.tsx",
+      "apps/web/components/A.tsx",
+      "apps/web/lib/server/api.ts",
+      "apps/worker/src/main.ts",
+      "apps/worker/migrations/001.sql",
+      "config/devnet.schema.json",
+      "config/devnet.json",
+      "config/benchmarks.json",
+      "config/launch-budget.json",
+      "artifacts/bootstrap-manifest.json",
+      "artifacts/proof-status.json",
+      "tools/backup-db.ts",
+      "tools/restore-db.ts",
+      "tools/reconcile-restore.ts",
+      "tools/operations/start-worker.ts",
+      "tools/operations/backup.ts",
+    ])
+      put(p);
+    for (const pkg of ["contracts", "planner", "sdk", "service-auth"]) {
+      put("packages/" + pkg + "/package.json");
+      put("packages/" + pkg + "/src/index.ts");
+    }
+    put("Dockerfile.web", "web");
+    put("Dockerfile.worker", "worker");
+    const forbidden = [
+      ".env",
+      "config/launch-input.json",
+      "apps/worker/src/dev-keypair.json",
+      "apps/web/app/.env.local",
+      ".local/worker.sqlite",
+      "tools/operations/release.ts",
+      "apps/web/tests/fake.ts",
+      "artifacts/private.fcb",
+      "apps/worker/src/tests/fake.ts",
+    ];
+    for (const p of forbidden) put(p, "secret");
+    const files = {
+      web: payload(root, "web"),
+      worker: payload(root, "worker"),
+    };
+    const stage = mkdtempSync(join(root, "stage-"));
+    stagePayload(stage, files.web);
+    expect(await Bun.file(join(stage, "Dockerfile")).text()).toBe("web");
+    expect(lstatSync(stage).mode & 0o777).toBe(0o700);
+    expect(lstatSync(join(stage, "config")).mode & 0o777).toBe(0o755);
+    expect(lstatSync(join(stage, "config", "devnet.json")).mode & 0o777).toBe(
+      0o644,
+    );
+    expect(await Bun.file(join(stage, ".env")).exists()).toBeFalse();
+    expect(() => stagePayload(stage, files.worker)).toThrow("EMPTY_STAGE");
+    for (const p of forbidden) {
+      expect(files.worker.has(p)).toBeFalse();
+      expect(files.web.has(p)).toBeFalse();
+    }
+    expect(files.web.get("Dockerfile")?.toString()).toBe("web");
+    expect(files.worker.get("Dockerfile")?.toString()).toBe("worker");
+    expect(files.web.has("apps/worker/src/main.ts")).toBeFalse();
+    expect(files.web.has("tools/reconcile-restore.ts")).toBeFalse();
+    expect(files.worker.has("tools/reconcile-restore.ts")).toBeTrue();
+    expect(files.worker.has("artifacts/proof-status.json")).toBeFalse();
+    const a = deploymentFingerprint(target, files);
+    expect(
+      deploymentFingerprint(
+        { ...target, RAILWAY_PROJECT_ID: randomUUID() },
+        files,
+      ),
+    ).not.toBe(a);
+    put("apps/worker/src/main.ts", "revised");
+    expect(
+      deploymentFingerprint(target, {
+        ...files,
+        worker: payload(root, "worker"),
+      }),
+    ).not.toBe(a);
+    symlinkSync(join(root, ".env"), join(root, "apps/worker/src/leak.ts"));
+    expect(() => payload(root, "worker")).toThrow("LINK");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,99 @@
+name: Trusted devnet reads
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Reviewed full commit on the protected default branch
+        required: true
+        type: string
+      approve_reads:
+        description: Use the bounded CoinGecko and devnet read allowance
+        required: true
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      commit:
+        required: true
+        type: string
+      approve_reads:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Require an explicit dispatch for a reviewed protected commit
+        env:
+          ALLOWED: ${{ github.event_name == 'workflow_dispatch' && github.ref_protected && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.approve_reads && inputs.commit == github.sha }}
+        run: test "$ALLOWED" = true
+
+  devnet:
+    name: Rebuild and verify the pinned devnet release
+    needs: guard
+    environment: devnet-readonly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    concurrency:
+      group: foliocash-devnet-reads
+      cancel-in-progress: false
+    env:
+      FOLIOCASH_BOOTSTRAP_AUTHORITY: ${{ vars.FOLIOCASH_BOOTSTRAP_AUTHORITY }}
+      FOLIOCASH_PROGRAM_ID: ${{ vars.FOLIOCASH_PROGRAM_ID }}
+      FOLIOCASH_UPGRADE_AUTHORITY: ${{ vars.FOLIOCASH_UPGRADE_AUTHORITY }}
+      FOLIOCASH_TEST_RESERVE_OWNER: ${{ vars.FOLIOCASH_TEST_RESERVE_OWNER }}
+      FOLIOCASH_BENCHMARKS_PATH: config/benchmarks.json
+      FOLIOCASH_REGISTRY_PATH: config/devnet.json
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Require published launch inputs and matching environment pins
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -s config/devnet.json
+          test -s config/launch-budget.json
+          test -s config/benchmarks.json
+          test -s artifacts/bootstrap-manifest.json
+          jq -e '
+            .genesisHash == "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG" and
+            .bootstrapAuthority == env.FOLIOCASH_BOOTSTRAP_AUTHORITY and
+            .programAddress == env.FOLIOCASH_PROGRAM_ID and
+            .upgradeAuthority == env.FOLIOCASH_UPGRADE_AUTHORITY and
+            .testReserveOwner == env.FOLIOCASH_TEST_RESERVE_OWNER and
+            (.programSha256 | test("^[a-f0-9]{64}$"))
+          ' config/launch-input.json >/dev/null
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bash tools/operations/install-ci.sh rust
+      - run: bash tools/operations/install-ci.sh program
+      - name: Match the reviewed program binary
+        run: |
+          bun run build:sbf
+          printf '%s  target/deploy/foliocash.so\n' "$(jq -r .programSha256 config/launch-input.json)" | sha256sum --check
+      - name: Verify executable, deployment transactions, authorities, registry and markets
+        timeout-minutes: 5
+        env:
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+        run: bun run devnet:verify-registry
+      - name: Check live reference coverage and research
+        timeout-minutes: 2
+        env:
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+        run: bun run data:check-live -- --research
+      - name: Observe both planner modes for the approved reserve owner
+        timeout-minutes: 3
+        env:
+          SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
+          COINGECKO_PRO_API_KEY: ${{ secrets.COINGECKO_PRO_API_KEY }}
+        run: bun run evidence:planner -- --owner "$FOLIOCASH_TEST_RESERVE_OWNER"

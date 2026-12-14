@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3203";
+const production = process.env.FOLIOCASH_TEST_PRODUCTION === "1";
 export default defineConfig({
   testDir: "./tests/browser",
   testMatch: /\.pw\.ts$/,
@@ -16,8 +17,7 @@ export default defineConfig({
     reducedMotion: "reduce",
   },
   webServer: {
-    command:
-      "bun --no-env-file --bun next dev --hostname 127.0.0.1 --port 3203",
+    command: `bun --no-env-file --bun next ${production ? "start" : "dev"} --hostname 127.0.0.1 --port 3203`,
     url: baseURL,
     env: {
       NEXT_TELEMETRY_DISABLED: "1",
@@ -27,7 +27,9 @@ export default defineConfig({
       FOLIOCASH_REGISTRY_PATH: "tests/browser/no-deployment.json",
     },
     reuseExistingServer:
-      process.env.FOLIOCASH_REUSE_LOCAL_WEB === "1" && !process.env.CI,
+      !production &&
+      process.env.FOLIOCASH_REUSE_LOCAL_WEB === "1" &&
+      !process.env.CI,
     timeout: 120_000,
   },
 });

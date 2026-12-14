@@ -4,24 +4,36 @@ The [local transcript](../artifacts/program-local.json) contains 25 confirmed lo
 
 ## Reproduce
 
-Install the [pinned toolchain](toolchain-lock.md), including Agave CLI and test validator 4.5.0. Run from the repository root. The fetch script makes read-only finalized requests to public devnet. It checks the genesis hash, executable identity and loader, then pins the binary hash before installation. For offline use, set `FOLIOCASH_CPMM_ELF` to an already verified copy of the same binary. The test runner rejects any other digest.
+Install the [pinned toolchain](toolchain-lock.md), including Agave CLI and test validator 4.5.0. Run from the repository root. The fetch scripts make read-only finalized requests to public devnet. They check the genesis hash, executable identity and loader, then pin the binary hashes before installation. For offline use, stage both verified binaries under `.tools/program-data/` as `raydium-devnet.so` and `metaplex-devnet.so`. The program harness also accepts `FOLIOCASH_CPMM_ELF` pointing to an already verified copy of the same Raydium binary. The full bootstrap suite uses the two fixed paths.
 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 cargo fetch --locked
 bash tools/fetch-cpmm.sh
+bash tools/fetch-metadata.sh
 bun test ./tools/program-tests
 bun run test:program -- lifecycle accounts recovery
 bun run test:program -- execution rollback capacity
 cargo clippy --locked --offline -p foliocash --all-targets --no-deps -- -D warnings
 mkdir -p .tools/program-data
-bun run test:program > .tools/program-data/tests.log 2>&1 &&
+bun run test:program > .tools/program-data/tests.log 2>&1
+```
+
+**Isolate the network before starting a validator.** The clients use 127.0.0.1 and reject live devnet genesis. Agave 4.5.0 still binds [RPC and WebSocket listeners](https://github.com/anza-xyz/agave/blob/v4.5.0/test-validator/src/lib.rs#L1089-L1098) and the [faucet](https://github.com/anza-xyz/agave/blob/v4.5.0/validator/src/bin/solana-test-validator.rs#L188) to wildcard addresses. The CLI flag `--bind-address 127.0.0.1` alone cannot ensure host isolation.
+
+The [CI wrapper](../tools/operations/isolated-validator.sh) is restricted to a disposable [GitHub-hosted Linux x64 runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). After the build and downloads succeed, run `bash tools/operations/isolated-validator.sh`. It uses system tools to create [temporary network and PID namespaces](https://man7.org/linux/man-pages/man1/unshare.1.html), bring up loopback and [drop privileges](https://man7.org/linux/man-pages/man1/setpriv.1.html) before executing tests. It checks for a new network namespace with only loopback, the active IPv4 address, nonzero UID and GID, empty capabilities and a ban on acquiring new privileges. It runs the default transaction path, the gate probes and the bootstrap, worker, services, CLI and restore suites in order. A failed check or missing tool stops the run. Namespace isolation protects the listeners and does not isolate the checkout from the rest of the filesystem.
+
+For manual testing on a Mac or another host, prepare a disposable VM with the matching native tools, dependencies and verified fixtures. Disconnect its network adapters before starting the tests. Another option is a compatible Linux image with [Docker networking disabled](https://docs.docker.com/engine/network/drivers/none/), no published ports, no host sockets and no operator configuration. The [pinned Agave Linux release](https://github.com/anza-xyz/agave/releases/expanded_assets/v4.5.0) targets x86-64. Verify CPU compatibility before relying on emulation on Apple silicon.
+
+Run the raw validator commands below **only inside an isolated environment** after the full program test passes. They generate the inputs for the program transcript.
+
+```sh
 bun --no-env-file tools/program-tests/validator.ts > .tools/program-data/validator.json &&
 bun --no-env-file tools/program-tests/validator.ts --gate-selftest > .tools/program-data/gate.json &&
 bun --no-env-file tools/program-tests/evidence.ts > .tools/program-data/evidence.json
 ```
 
-The last four commands must all succeed before refreshing the tracked transcript. The validator starts on loopback with a temporary ledger, synthetic genesis and fresh owner, planner and relayer. A deterministic test-only bootstrap key matches the fixture build. No cluster or signing configuration is accepted. Optional `--sdk-fixtures` returns the successful receipt inputs, including public account bytes and signed test transactions, for local SDK regression work. Check the local SDK and planner tests separately.
+The program test and these three commands must all succeed before refreshing the tracked transcript. Each validator uses a temporary ledger, synthetic genesis and fresh owner, planner and relayer. A deterministic test-only bootstrap key matches the fixture build. No cluster or signing configuration is accepted. Optional `--sdk-fixtures` returns the successful receipt inputs, including public account bytes and signed test transactions, for local SDK regression work. Check the local SDK and planner tests separately.
 
 ## Build boundary
 
@@ -59,6 +71,8 @@ The [live runner](../tools/devnet-execution-gates.ts) requires a reviewed deploy
 | --- | --- |
 | `SOLANA_RPC_URL` | HTTPS devnet endpoint with confirmed history and token balance metadata |
 | `FOLIOCASH_BOOTSTRAP_INPUT_PATH`, `FOLIOCASH_REGISTRY_PATH` | Reviewed operator input and actual deployment manifest |
+| `FOLIOCASH_PROGRAM_ID`, `FOLIOCASH_BOOTSTRAP_AUTHORITY` | Program address and bootstrap signer, pinned independently of the launch files |
+| `FOLIOCASH_UPGRADE_AUTHORITY`, `FOLIOCASH_TEST_RESERVE_OWNER` | Independently reviewed upgrade authority and owner of the finite inventory used by the three mandates |
 | `FOLIOCASH_GATE_INPUT_PATH` | Public identities, three setup signatures, ordered leg amounts, minimums and cumulative and per-attempt devnet fee limits |
 | `FOLIOCASH_GATE_DB` | Dedicated private SQLite path, separate from the CLI, worker and bootstrap journals |
 | `CLI_PLANNER_KEYPAIR_PATH`, `CLI_RELAYER_KEYPAIR_PATH` | Separate dedicated devnet signers for an approved apply run. An ordinary audit reads neither key |

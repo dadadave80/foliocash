@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "status": "blocked",
+  "provider": "Railway Free",
+  "additionalInfrastructureSpendUsd": "0",
+  "monthlyUsageGateUsd": "4",
+  "measurement": null,
+  "localEvidence": {
+    "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
+    "observedAt": "2026-12-14T22:45:45.235Z",
+    "command": "bun run test:containers",
+    "exitCode": 0,
+    "platform": "linux/arm64",
+    "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
+    "smokeScriptSha256": "df6eca787be8385afcfe0e89ae8cba0b6d8930385b5e49215855459286c501bb",
+    "limitPerService": {
+      "bytes": "500000000",
+      "vCpu": "1"
+    },
+    "web": {
+      "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
+      "localImageId": "sha256:ab643a2a56135aeab8874186859171aaac3fbcdb888626709601423f5f329ca8",
+      "imageBytes": "1584526675",
+      "peakRamBytes": "105295872",
+      "cpuTimeMicros": "408646",
+      "internalTxBytes": "9617",
+      "healthHttp": 200,
+      "statusHttp": 200,
+      "theoremCount": 64,
+      "upgradeAuthority": null
+    },
+    "worker": {
+      "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
+      "localImageId": "sha256:c3c323e0da5a74cadbd3bd6296f4015426f46f18a5deb40f573a9fde164b7ea1",
+      "imageBytes": "727910236",
+      "peakRamBytes": "72835072",
+      "cpuTimeMicros": "415779",
+      "internalTxBytes": "2042",
+      "healthHttp": 200,
+      "unauthenticatedPrivateStatusHttp": 401,
+      "readinessHttp": 503,
+      "ready": false,
+      "grantService": "paused",
+      "sqliteMarkerAndIntegritySurvivedReplacement": true
+    },
+    "limitations": "Peak RAM and cumulative CPU time span startup and health probes. Internal network bytes do not measure provider egress. The SQLite marker verifies volume persistence only."
+  },
+  "verification": {
+    "observedAt": "2026-12-14T22:37:17.438Z",
+    "isolatedTests": "bun test ./tools/tests/operations-*.test.ts",
+    "passed": 16,
+    "assertions": 194,
+    "coverage": [
+      "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
+      "Tampering, changed launch, unsafe files and stale sidecar rejection",
+      "Durable restore hold, blocked new grants and rotation, local daily and pre-deployment exports",
+      "Exact cost boundary and rejection of trials and incomplete or stale measurements",
+      "Private key materialization, staged files, empty public TCP inventory, latest and serving deployment identities, replicas, and observation freshness"
+    ],
+    "typecheckExitCode": 0,
+    "actionlint": "1.7.12 passed",
+    "shellcheck": "0.12.0 passed",
+    "budgetExitCode": 1,
+    "budgetReason": "MISSING_OR_INVALID_MEASUREMENT"
+  },
+  "manualReleaseWorkflow": "not_run",
+  "unverified": [
+    "GitHub hosted CI, Linux tool installation and protected environment availability",
+    "Recurring Free eligibility, spending controls and outbound network access",
+    "Representative production bursts, browser-closed progress, metered resource usage and quota",
+    "Private worker link, Privy origins, WebSocket reconnect and health on hosted services",
+    "One-volume backup recovery, migration rollback, redeploy and reconciliation on the provider"
+  ]
+}
