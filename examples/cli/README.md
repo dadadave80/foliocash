@@ -1,6 +1,6 @@
 # Independent devnet client
 
-The CLI uses the public SDK and the planner package. It never calls the FolioCash website or worker. Normal commands read or simulate. Signing requires `--network devnet --apply --budget-lamports N`. A signed transaction stays pending until a confirmed or finalized chain response and effect checks establish the outcome.
+The CLI uses the public SDK and the planner package. It never calls the FolioCash website or worker. Normal commands read or simulate. Signing requires `--network devnet --apply --budget-lamports N`. The CLI checks signed transaction identity, fees and effects before reporting a confirmed or finalized result. It waits for finality before recording an onchain rejection.
 
 ## Local settings
 
@@ -63,6 +63,8 @@ bun run cli -- recover --network devnet --program "$PROGRAM" --mandate "$MANDATE
 
 Skip cancellation when already completed, cancelled or expired. Recover accepts `--source 0`, `1`, `2` or `all`. Each source uses its own owner transaction. Actual vault balances, including donated tokens, return to the owner. Omit `--close-empty` to retain empty vaults. The terminal mandate record remains.
 
+Run recovery without `--apply` and its budget flag to simulate first. Each result shows the full fee and account deposit ceiling in `reservedLamports` and the immediate SOL requirement in `details.requiredBalanceLamports`. If the owner's destination token account already exists, validates and simulation succeeds, recovery can proceed with just the network fee available after earlier reservations. The explicit budget must still cover possible account recreation. If that account closes before landing, the transaction may fail and consume a fee. Successful recovery reports the actual destination deposit and vault rent returned to the owner.
+
 ## Interrupted commands
 
 ```sh
@@ -70,7 +72,9 @@ bun run cli -- pending --network devnet
 bun run cli -- reconcile --network devnet --signature "$SIGNATURE"
 ```
 
-The journal records the signed bytes, signature, fee/rent reservation, blockhash lifetime, action and pre-state before broadcast. Restart with the same journal. If a transaction was prepared but delivery was interrupted, an explicit `--rebroadcast --apply --budget-lamports "$BUDGET"` on reconcile can resend the same valid bytes when no status is visible. An expired unresolved identity stays blocked for operator reconciliation. A missing result must never trigger an automatic replacement. An unresolved execution cannot block an owner cancellation.
+The journal records the signed bytes, signature, fee and rent reservation, blockhash lifetime, action and pre-state before broadcast. Restart with the same journal. Run `reconcile` with the original signature to check a confirmed result for finality. A provisional error, missing history or inconsistent signature, slot or fee evidence leaves a submitted transaction unresolved. An explicit `--rebroadcast --apply --budget-lamports "$BUDGET"` on reconcile can resend the same valid bytes when no status is visible.
+
+After the finalized block height passes the validity limit, plain `reconcile` can release an expired preparation only if the journal has never recorded a broadcast or chain observation and both status and finalized history are absent. The journal retains the signed bytes and records `UNSENT_EXPIRED` without a landing slot. Submitted or previously observed identities stay reserved until reconciled, including after expiry. A missing result never triggers automatic replacement. An unresolved execution cannot block an owner cancellation.
 
 ## Independent demo and negative probe
 

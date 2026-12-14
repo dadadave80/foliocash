@@ -248,6 +248,25 @@ test("legacy and v0 receipts bind signed message, prefix, nested swaps and only 
     ).toBeNull();
   }
 });
+test("a dedicated relayer can require exact on-chain network fees and no additional debit", async () => {
+  const { rpc, req, result } = await fixture();
+  const feeLimit = { payer: payer.publicKey.toBase58(), maxLamports: "10000" };
+  const read = () => readExecutionReceipt(rpc, { ...req, feeLimit });
+  await expect(read()).rejects.toThrow();
+  Object.assign(result.meta, {
+    fee: "10000",
+    preBalances: ["20001"],
+    postBalances: ["10001"],
+  });
+  expect((await read())?.slot).toBe(result.slot);
+  Object.assign(result.meta, { postBalances: ["10000"] });
+  await expect(read()).rejects.toThrow("relayer");
+  Object.assign(result.meta, { fee: "10001" });
+  await expect(read()).rejects.toThrow("relayer");
+  Object.assign(result.meta, { fee: "10000", postBalances: ["10001"] });
+  feeLimit.payer = planner.publicKey.toBase58();
+  await expect(read()).rejects.toThrow("relayer");
+});
 test("foreign, duplicate, missing, failed and truncated logs never become committed receipts", async () => {
   const { read, result } = await fixture();
   const meta = result.meta,

@@ -41,6 +41,8 @@ export type ReceiptRequest = {
   mandate: MandateView;
   params: ExecuteBatchParams;
   transactionBytes?: Uint8Array;
+  /** A relayer can require the landed debit to match only the bounded network fee. */
+  feeLimit?: { payer: string; maxLamports: string };
   commitment?: "confirmed" | "finalized";
 };
 export interface ReceiptReader extends RpcReader {
@@ -455,6 +457,20 @@ export async function readExecutionReceipt(
     "Unexpected signed transaction",
   );
   const message = decodeTransaction(bytes).message;
+  if (request.feeLimit) {
+    const { payer, maxLamports } = request.feeLimit;
+    const fee = BigInt(U64Schema.parse(meta.fee));
+    requireReceipt(
+      message.staticAccountKeys[0].toBase58() === payer &&
+        fee <= BigInt(U64Schema.parse(maxLamports)) &&
+        Array.isArray(meta.preBalances) &&
+        Array.isArray(meta.postBalances) &&
+        BigInt(U64Schema.parse(meta.preBalances[0])) -
+          BigInt(U64Schema.parse(meta.postBalances[0])) ===
+          fee,
+      "Unverified relayer fee or balance change",
+    );
+  }
   const keys = await resolvedKeys(rpc, message, r, meta);
   const index = checkSignedInstruction(message, keys, r, m, p);
   const e = receiptFromLogs(meta.logMessages, r.programAddress);

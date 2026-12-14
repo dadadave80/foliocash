@@ -110,8 +110,16 @@ export class Journal {
       evidence: row.evidence === null ? null : JSON.parse(row.evidence),
     };
   }
-  prepare(p: Prepared, balance: bigint) {
+  prepare(p: Prepared, balance: bigint, requiredNow?: bigint) {
     const insert = this.#db.transaction(() => {
+      const maximum = BigInt(U64Schema.parse(p.reservedLamports));
+      const liquid = requiredNow ?? maximum;
+      check(
+        liquid > 0n &&
+          liquid <= maximum &&
+          (liquid === maximum || p.action.kind === "recover"),
+        "Invalid liquid fee requirement.",
+      );
       const prior = this.unresolved(p.action);
       check(
         !prior,
@@ -126,7 +134,7 @@ export class Journal {
         .all(p.feePayer);
       const reserved = pending.reduce(
         (sum, row) => sum + BigInt(U64Schema.parse(row.reservedLamports)),
-        BigInt(U64Schema.parse(p.reservedLamports)),
+        liquid,
       );
       check(
         reserved <= balance,
@@ -160,9 +168,44 @@ export class Journal {
   unknown(signature: string) {
     this.#db
       .query(
-        "UPDATE cli_actions SET stage='unknown' WHERE signature=? AND stage='submitted'",
+        "UPDATE cli_actions SET stage='unknown',slot=NULL,evidence=NULL WHERE signature=? AND stage IN ('submitted','confirmed')",
       )
       .run(signature);
+  }
+  // A prepared identity may have been delivered outside this process. Persist
+  // the observation even if another RPC later loses its status or history.
+  observed(signature: string) {
+    this.#db
+      .query(
+        "UPDATE cli_actions SET stage='unknown' WHERE signature=? AND stage='prepared'",
+      )
+      .run(signature);
+  }
+  expirePrepared(signature: string, finalizedHeight: string) {
+    const height = BigInt(U64Schema.parse(finalizedHeight));
+    this.#db
+      .transaction(() => {
+        const row = this.get(signature);
+        check(
+          row.stage === "prepared" &&
+            row.firstBroadcastAt === null &&
+            height > BigInt(U64Schema.parse(row.validity.lastValidBlockHeight)),
+          "Only an expired, never-broadcast transaction can release its reservation.",
+        );
+        const updated = this.#db
+          .query(
+            "UPDATE cli_actions SET stage='failed',evidence=? WHERE signature=? AND stage='prepared' AND firstBroadcastAt IS NULL",
+          )
+          .run(
+            JSON.stringify({ error: "UNSENT_EXPIRED", finalizedHeight }),
+            signature,
+          );
+        check(
+          updated.changes === 1,
+          "The transaction changed during expiry checks.",
+        );
+      })
+      .immediate();
   }
   resolve(
     signature: string,
@@ -172,7 +215,7 @@ export class Journal {
   ) {
     this.#db
       .query(
-        "UPDATE cli_actions SET stage=?,slot=?,evidence=? WHERE signature=? AND stage IN ('prepared','submitted','unknown')",
+        "UPDATE cli_actions SET stage=?,slot=?,evidence=? WHERE signature=? AND stage IN ('prepared','submitted','unknown','confirmed')",
       )
       .run(stage, U64Schema.parse(slot), JSON.stringify(evidence), signature);
   }

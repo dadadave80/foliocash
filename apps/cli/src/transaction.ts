@@ -11,10 +11,11 @@ import {
   verifySignedTransaction,
   deriveAta,
   validateTokenAccount,
+  type SignatureStatus,
 } from "@foliocash/sdk";
 import { addressOf, instruction, ownerOf, type Action } from "./actions";
 import { check, CliError, exactAddress, signer, type Context } from "./common";
-import { confirmEffects } from "./effects";
+import { confirmEffects, finalizedObservation } from "./effects";
 import type { Entry } from "./journal";
 
 export type Result = {
@@ -43,6 +44,48 @@ function describe(e: Entry): Result {
   };
 }
 
+type Observation = { status: SignatureStatus } | { history: unknown };
+
+async function observe(ctx: Context, e: Entry): Promise<Observation | null> {
+  const status = await ctx.rpc
+    .getSignatureStatus(e.signature)
+    .catch(() => undefined);
+  let observation: Observation;
+  if (status) observation = { status };
+  else {
+    const history = await ctx.rpc.request("getTransaction", [
+      e.signature,
+      {
+        commitment: "finalized",
+        encoding: "base64",
+        maxSupportedTransactionVersion: 0,
+      },
+    ]);
+    if (history === null) {
+      // An unavailable status endpoint cannot establish absence for expiry or resend.
+      check(
+        status === null,
+        "Signature status unavailable. Reconcile this identity.",
+      );
+      return null;
+    }
+    observation = { history };
+  }
+  if (e.stage === "prepared") ctx.journal!.observed(e.signature);
+  return observation;
+}
+
+async function inspectPreparation(ctx: Context, e: Entry) {
+  const height = U64Schema.parse(
+    await ctx.rpc.request("getBlockHeight", [{ commitment: "finalized" }]),
+  );
+  const observation = await observe(ctx, e);
+  if (observation) return inspect(ctx, e, observation);
+  if (BigInt(height) > BigInt(e.validity.lastValidBlockHeight))
+    ctx.journal!.expirePrepared(e.signature, height);
+  return describe(ctx.journal!.get(e.signature));
+}
+
 /** Poll and recheck the original signed identity. A missing status never triggers a replacement. */
 export async function reconcile(
   ctx: Context,
@@ -52,38 +95,48 @@ export async function reconcile(
   const journal = ctx.journal;
   check(journal, "Open the independent CLI journal.");
   const e = journal.get(signature);
-  if (
-    e.stage === "confirmed" ||
-    e.stage === "finalized" ||
-    e.stage === "failed"
-  )
-    return describe(e);
   check(
     (await verifySignedTransaction(e.bytes)) === signature &&
       decodeTransaction(e.bytes).message.recentBlockhash ===
         e.validity.blockhash,
     "Journal signature or blockhash mismatch.",
   );
+  if (e.stage === "finalized" || e.stage === "failed") return describe(e);
   const probe = e.action.kind === "stale-probe";
   await ctx.rpc.assertDevnet();
+  if (e.stage === "confirmed") return inspect(ctx, e);
+  if (
+    !initial &&
+    !ctx.args.rebroadcast &&
+    e.stage === "prepared" &&
+    e.firstBroadcastAt === null
+  )
+    return inspectPreparation(ctx, e);
   if (initial || ctx.args.rebroadcast) {
     check(
       ctx.args.apply && (!probe || ctx.args["submit-stale-probe"]),
       "Explicit authorization required for this broadcast.",
     );
     if (!initial) {
-      const status = await ctx.rpc.getSignatureStatus(signature);
-      if (status) return inspect(ctx, e);
-      const block = U64Schema.parse(
-        await ctx.rpc.request("getBlockHeight", [{ commitment: "confirmed" }]),
-      );
-      check(
-        BigInt(block) <= BigInt(e.validity.lastValidBlockHeight),
-        "Blockhash expired. Keep this identity for reconciliation.",
-      );
+      const observation = await observe(ctx, e);
+      if (observation) return inspect(ctx, e, observation);
       check(
         BigInt(e.reservedLamports) <= ctx.remaining,
         "Budget cannot cover this pending transaction.",
+      );
+    }
+    const block = U64Schema.parse(
+      await ctx.rpc.request("getBlockHeight", [
+        {
+          commitment: "confirmed",
+          minContextSlot: BigInt(e.validity.contextSlot),
+        },
+      ]),
+    );
+    if (BigInt(block) > BigInt(e.validity.lastValidBlockHeight)) {
+      if (initial) return inspectPreparation(ctx, e);
+      throw new CliError(
+        "Blockhash expired. Keep this identity for reconciliation.",
       );
     }
     journal.broadcast(signature);
@@ -103,29 +156,32 @@ export async function reconcile(
   return inspect(ctx, e);
 }
 
-async function inspect(ctx: Context, e: Entry): Promise<Result> {
+async function inspect(
+  ctx: Context,
+  e: Entry,
+  first?: Observation,
+): Promise<Result> {
   const journal = ctx.journal!;
-  for (let attempt = 0; attempt < (ctx.pollLimit ?? 20); attempt++) {
+  const limit = ctx.pollLimit ?? (e.action.kind === "stale-probe" ? 45 : 20);
+  for (let attempt = 0; attempt < limit; attempt++) {
     if (attempt > 0) await Bun.sleep(900);
     try {
-      const status = await ctx.rpc.getSignatureStatus(e.signature);
-      if (!status || status.confirmationStatus === "processed") continue;
-      if (status.err !== null && e.action.kind !== "stale-probe") {
-        journal.resolve(e.signature, "failed", status.slot, {
-          error: "TRANSACTION_REJECTED",
-        });
-      } else {
-        const evidence = await confirmEffects(ctx.rpc, e, status);
-        if (e.action.kind === "stale-probe")
-          journal.resolve(e.signature, "failed", status.slot, evidence);
-        else
-          journal.resolve(
-            e.signature,
-            status.confirmationStatus,
-            status.slot,
-            evidence,
-          );
-      }
+      const observed = attempt === 0 && first ? first : await observe(ctx, e);
+      if (!observed) continue;
+      const { rpc, status } =
+        "history" in observed
+          ? finalizedObservation(ctx.rpc, e, observed.history)
+          : { rpc: ctx.rpc, status: observed.status };
+      if (status.confirmationStatus === "processed") continue;
+      if (status.err !== null && status.confirmationStatus !== "finalized")
+        continue;
+      const evidence = await confirmEffects(rpc, e, status);
+      journal.resolve(
+        e.signature,
+        status.err !== null ? "failed" : status.confirmationStatus,
+        status.slot,
+        evidence,
+      );
       return describe(journal.get(e.signature));
     } catch {
       // A lagging transaction history node can see a signature before returning its metadata.
@@ -144,6 +200,7 @@ async function reserveCost(
   a: Action,
   feePayer: string,
   message: Uint8Array,
+  minContextSlot: string,
 ) {
   const rent = async (size: number) =>
     BigInt(
@@ -175,7 +232,7 @@ async function reserveCost(
   const addresses = atas.map((b) => deriveAta(b.authority, b.mint));
   const count = addresses.length;
   const [balance, fee, recordRent, ataRent] = await Promise.all([
-    ctx.rpc.getAccount(feePayer, { commitment: "confirmed" }),
+    ctx.rpc.getAccount(feePayer, { commitment: "confirmed", minContextSlot }),
     ctx.rpc.request("getFeeForMessage", [
       Buffer.from(message).toString("base64"),
       { commitment: "confirmed" },
@@ -185,6 +242,7 @@ async function reserveCost(
   ]);
   check(
     balance &&
+      balance.address === feePayer &&
       !balance.executable &&
       balance.owner === SYSTEM_PROGRAM &&
       balance.data.length === 0,
@@ -196,13 +254,20 @@ async function reserveCost(
   );
   const networkFee = BigInt(U64Schema.parse(fee.value));
   check(networkFee > 0n, "Invalid zero network fee.");
+  check(
+    (!count || ataRent > 0n) && (a.kind !== "create" || recordRent > 0n),
+    "Missing account deposit estimate.",
+  );
   // Even a valid recipient ATA can close after simulation. Reserve every
   // deposit the instruction can create, independently of its current state.
   const reserved = networkFee + recordRent + BigInt(count) * ataRent;
+  let existingDestination = false;
   if (count) {
     const { accounts } = await ctx.rpc.getMultipleAccounts(addresses, {
       commitment: "confirmed",
+      minContextSlot,
     });
+    check(accounts.length === addresses.length, "Missing token account reads.");
     for (const [i, slot] of accounts.entries()) {
       if (!slot) continue;
       if (
@@ -213,14 +278,21 @@ async function reserveCost(
         continue;
       }
       validateTokenAccount(slot, { address: addresses[i], ...atas[i] });
+      if (a.kind === "recover") existingDestination = true;
     }
   }
-  const available = BigInt(balance.lamports);
+  const available = BigInt(U64Schema.parse(balance.lamports));
+  // Closing a funded vault can itself return SOL to the owner. A valid, existing
+  // destination and successful simulation allow recovery on the network fee alone.
+  // The CLI budget and the reservation kept for other jobs still include rent.
+  const liquid = existingDestination ? networkFee : reserved;
   check(
-    available >= reserved,
-    "Insufficient SOL for the worst-case account deposits and network fee.",
+    available >= liquid,
+    existingDestination
+      ? "Insufficient SOL for the recovery network fee."
+      : "Insufficient SOL for the worst-case account deposits and network fee.",
   );
-  return { reserved, available, networkFee };
+  return { reserved, available, networkFee, liquid };
 }
 
 export async function transact(
@@ -265,7 +337,7 @@ export async function transact(
     unsigned = tx.serialize();
   const [simulation, cost] = await Promise.all([
     rpc.simulate(unsigned, { minContextSlot: validity.contextSlot }),
-    reserveCost(ctx, action, feePayer, message),
+    reserveCost(ctx, action, feePayer, message, validity.contextSlot),
   ]);
   if (action.kind === "stale-probe")
     check(
@@ -295,6 +367,7 @@ export async function transact(
       details: {
         feePayer,
         networkFee: String(cost.networkFee),
+        requiredBalanceLamports: String(cost.liquid),
         bytes: unsigned.length,
         signatures: tx.signatures.length,
         unitsConsumed: simulation.unitsConsumed,
@@ -338,6 +411,7 @@ export async function transact(
       reservedLamports: String(cost.reserved),
     },
     cost.available,
+    cost.liquid,
   );
   ctx.remaining -= cost.reserved;
   ctx.report?.({ ...summary, stage: "prepared", signature });
