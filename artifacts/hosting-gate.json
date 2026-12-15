@@ -6,7 +6,7 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T13:10:56.000Z",
+    "observedAt": "2026-12-15T13:22:42.000Z",
     "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
     "plan": "free",
     "currentBillUsd": "0",
@@ -24,7 +24,7 @@
     "publicDomains": 0,
     "tcpProxies": 0,
     "pendingChanges": 0,
-    "limitations": "Only the worker has the four native bucket references. Automatic deployment was skipped. No running application. The provider separately confirmed missing legacy counters. Eligibility and actual monthly resource fit still require operational evidence.",
+    "limitations": "Only the worker has four native bucket references. No running application. The provider separately confirmed legacy replica and change counters. Live service costs and recurring resource fit remain unmeasured.",
     "configuredReplicasPerService": 1,
     "sharedVariables": 0,
     "serviceVariables": 4,
@@ -204,7 +204,7 @@
     "Recurring allowance, stopping at included usage and outbound network access",
     "Representative production bursts, browser-closed progress, metered resource usage and quota",
     "Private worker link, Privy origins, WebSocket reconnect and health on hosted services",
-    "One-volume backup recovery, migration rollback, redeploy and reconciliation on the provider"
+    "Real journal recovery and retention, migration rollback, redeploy and reconciliation on the provider"
   ],
   "storageProbe": {
     "observedAt": "2026-12-15T11:57:38.000Z",
@@ -416,7 +416,7 @@
     "limitations": "Only empty directory creation and ownership. No hosted SQLite or application test, external restore or worker start."
   },
   "privateRecovery": {
-    "status": "blocked",
+    "status": "verified",
     "rehearsalJsSha256": "a25adca4b4cfd9da75de823deebf388d296260c6a6d49094f97558ff426056c0",
     "migrationSha256": "e447e170c6482d9635dbfdbe17ee55dc26a769b6a981d7edf5a7b50075e7b8a7",
     "attempts": [
@@ -438,7 +438,63 @@
         "precedingInstance": "EXITED",
         "receipt": null,
         "limitations": "One matching upload in the service history. CLI returned a transport error without an ID. Failure cause undetermined."
+      },
+      {
+        "operation": "save",
+        "submittedAt": "2026-12-15T13:20:48.681Z",
+        "observedAt": "2026-12-15T13:21:04.118Z",
+        "bytes": 241690,
+        "contextSha256": "b081762086e5d792639fd2b09ed7758ba9dafff4e2240e442993efd86dd7cd47",
+        "providerIdMatched": true,
+        "dockerfileBuilt": true,
+        "volumeMountLogged": true,
+        "providerStatus": "SUCCESS",
+        "stopped": true,
+        "instance": "EXITED",
+        "receipt": {
+          "receiptSha256": "2ebee4bc41e2ef9b49ec4ec330d17886cbffff4fa40c9a0f18ba44b7361a4203",
+          "status": "sample_saved",
+          "archiveSha256": "b2073529dee4b2ebeecc0466cd1bf39c9458d55fd7ea5693a60b322478a4c0d5",
+          "bytes": 127020,
+          "installationTargetSha256": "c16b6a15c2136a3efc9c00a7dd133fb06fa0367b3c5ee2132fafad0b710e9852",
+          "bucketTargetSha256": "e1ed86aa0d7ae3fd53145d77d0157b3314d62d8e5a06868138c2cf841fd544cf"
+        }
+      },
+      {
+        "operation": "verify",
+        "submittedAt": "2026-12-15T13:22:07.980Z",
+        "observedAt": "2026-12-15T13:22:27.354Z",
+        "bytes": 241759,
+        "contextSha256": "6bce563b928aac9f74051364c8013f36bc460c8c3027eca8cf71fdfa227817c2",
+        "expectedReceipt": "2ebee4bc41e2ef9b49ec4ec330d17886cbffff4fa40c9a0f18ba44b7361a4203",
+        "providerIdMatched": true,
+        "dockerfileBuilt": true,
+        "volumeMountLogged": true,
+        "providerStatus": "SUCCESS",
+        "stopped": true,
+        "instance": "EXITED",
+        "receipt": {
+          "status": "sample_restored",
+          "receiptSha256": "2ebee4bc41e2ef9b49ec4ec330d17886cbffff4fa40c9a0f18ba44b7361a4203",
+          "archiveSha256": "b2073529dee4b2ebeecc0466cd1bf39c9458d55fd7ea5693a60b322478a4c0d5",
+          "bytes": 127020,
+          "held": true,
+          "empty": true,
+          "installationTargetSha256": "c16b6a15c2136a3efc9c00a7dd133fb06fa0367b3c5ee2132fafad0b710e9852",
+          "bucketTargetSha256": "e1ed86aa0d7ae3fd53145d77d0157b3314d62d8e5a06868138c2cf841fd544cf"
+        }
       }
-    ]
+    ],
+    "scope": "Two separate non-root jobs with a synthetic WAL snapshot. Save and verification receipts matched the same run, prepared private volume, bucket and archive. Each deployment was confirmed stopped before proceeding.",
+    "sameRun": true,
+    "differentDeploymentIds": true,
+    "workerBucketReferences": 4,
+    "automaticDeploymentSkipped": true,
+    "conditionalPuts": 1,
+    "readbacks": 2,
+    "retainedEncryptedSamples": 1,
+    "realJournalAccessed": false,
+    "signingEnabled": false,
+    "limitations": "The first upload failed before build. One authorized replacement succeeded. This demonstrates synthetic storage recovery only. Live handoff, rolling backups, restart reconciliation, migration rollback and operating costs remain open."
   }
 }
