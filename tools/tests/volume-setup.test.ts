@@ -13,6 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runtimeField } from "../operations/metadata-volume";
+import { inspectEmptySettings } from "../operations/empty-settings";
 import { inspectDirectory, inspectGuard } from "../operations/inspect-volume";
 import {
   bunIdentity,
@@ -520,6 +521,181 @@ test("the metadata-only image has no filesystem or network client", () => {
     expect(content.toString()).not.toMatch(
       /node:fs|Bun\.file|child_process|fetch\(|prepare-volume|inspect-volume|node:net/,
     );
+});
+
+const providerNames = [
+  "SOLANA_RPC_URL",
+  "SOLANA_WS_URL",
+  "COINGECKO_PRO_API_KEY",
+  ...["ENDPOINT", "BUCKET", "ACCESS_KEY_ID", "SECRET_ACCESS_KEY"].map(
+    (suffix) => "FOLIOCASH_BACKUP_S3_" + suffix,
+  ),
+];
+
+function configuredWorker() {
+  return {
+    ...runtime,
+    RAILWAY_ENVIRONMENT_NAME: "production",
+    RAILWAY_ENVIRONMENT: "production",
+    RAILWAY_BETA_ENABLE_RUNTIME_V2: "1",
+    ...Object.fromEntries(providerNames.map((k) => [k, "synthetic-never-log"])),
+  } as Record<string, string | undefined>;
+}
+
+test("the empty-setting diagnostic removes service names without reading any of their values", () => {
+  const env = configuredWorker();
+  let reads = 0;
+  for (const k of providerNames) {
+    Object.defineProperty(env, k, {
+      configurable: true,
+      enumerable: true,
+      get() {
+        reads++;
+        throw Error("private");
+      },
+    });
+  }
+  env.RAILWAY_GIT_BRANCH = "";
+  env.OLDPWD = "";
+  env.BUN_ENV = "";
+  env.RAILWAY_REPLICA_REGION = "us-west2";
+  env.ARBITRARY_PRIVATE_NAME = "";
+  env["RAILWAY_PRIVATE\nVALUE"] = "";
+  env["RAILWAY_" + "A".repeat(60)] = "";
+  env["RAILWAY_lowercase"] = "";
+  expect(inspectEmptySettings(env, target, 1000)).toEqual({
+    status: "empty_settings",
+    installationTargetSha256: target,
+    names: ["BUN_ENV", "OLDPWD", "RAILWAY_GIT_BRANCH"],
+    withheldCount: 4,
+  });
+  expect(reads).toBe(0);
+  for (const k of providerNames) expect(Object.hasOwn(env, k)).toBeFalse();
+});
+
+test("empty-setting reports are bounded, exclude required keys even if blank and cannot authorize a provider call", () => {
+  for (const k of providerNames) {
+    const settings = configuredWorker();
+    settings[k] = "";
+    expect(inspectEmptySettings(settings, target, 1000)).toEqual({
+      status: "empty_settings",
+      installationTargetSha256: target,
+      names: [],
+      withheldCount: 0,
+    });
+  }
+  const env = configuredWorker();
+  for (const name of [
+    "CI",
+    "RAILWAY_PUBLIC_DOMAIN",
+    "RAILWAY_STATIC_URL",
+    "RAILWAY_TCP_PROXY_DOMAIN",
+    "RAILWAY_GIT_BRANCH",
+    "RAILWAY_RUN_UID",
+  ])
+    env[name] = "";
+  expect(inspectEmptySettings(env, target, 1000)).toEqual({
+    status: "empty_settings",
+    installationTargetSha256: target,
+    names: [
+      "CI",
+      "RAILWAY_GIT_BRANCH",
+      "RAILWAY_PUBLIC_DOMAIN",
+      "RAILWAY_RUN_UID",
+    ],
+    withheldCount: 2,
+  });
+});
+
+test("scope drift, nonempty additions, missing service settings and failed cleanup withhold every name", () => {
+  function mustWithhold(
+    env: Record<string, string | undefined>,
+    pin: string = target,
+    uid: number | undefined = 1000,
+  ) {
+    expect(inspectEmptySettings(env, pin, uid)).toEqual({ status: "withheld" });
+  }
+  const env = { ...configuredWorker(), RAILWAY_GIT_BRANCH: "" };
+  for (const uid of [0, -1, NaN, 1.5]) mustWithhold({ ...env }, target, uid);
+  expect(inspectEmptySettings({ ...env }, target, undefined)).toEqual({
+    status: "withheld",
+  });
+  for (const pin of ["", "a".repeat(64), target + "x"])
+    mustWithhold({ ...env }, pin);
+  for (const k of providerNames) {
+    const missing = configuredWorker();
+    delete missing[k];
+    missing.RAILWAY_TEST_EMPTY = "";
+    expect(inspectEmptySettings(missing, target, 1000)).toEqual({
+      status: "missing_service_setting",
+    });
+    expect(
+      providerNames.some((name) => Object.hasOwn(missing, name)),
+    ).toBeFalse();
+    const sticky = new Proxy(configuredWorker(), {
+      deleteProperty(t, p) {
+        return p === k || Reflect.deleteProperty(t, p);
+      },
+    });
+    mustWithhold(sticky);
+  }
+  for (const patch of [
+    { NODE_ENV: "test" },
+    { RAILWAY_SERVICE_NAME: "web" },
+    { RAILWAY_DEPLOYMENT_ID: "invalid" },
+    { RAILWAY_ENVIRONMENT_NAME: "other" },
+    { RAILWAY_ENVIRONMENT: "other" },
+    { RAILWAY_VOLUME_ID: randomUUID() },
+    { RAILWAY_PROJECT_ID: randomUUID() },
+    { RAILWAY_VOLUME_MOUNT_PATH: "/other" },
+    { RAILWAY_SERVICE_ID: randomUUID() },
+    { RAILWAY_ENVIRONMENT_ID: randomUUID() },
+    { RAILWAY_VOLUME_NAME: "replica" },
+    { RAILWAY_BETA_ENABLE_RUNTIME_V2: "yes" },
+    { RAILWAY_PUBLIC_DOMAIN: "x" },
+    { RAILWAY_TCP_PROXY_PORT: "123" },
+    { RAILWAY_RUN_UID: "0" },
+    { RAILWAY_TOKEN: "secret" },
+    { RAILWAY_PRIVATE_TEST: " " },
+    { BUN_EXTRA: "nonempty" },
+    { PLANNER_KEYPAIR_PATH: "private" },
+    { FOLIOCASH_PLANNER_KEY_B64: "private" },
+  ])
+    mustWithhold({ ...env, ...patch });
+});
+
+test("the credential-blind image stages separately, non-root, with no filesystem, provider or network code", () => {
+  const files = volumePayload(root, target, "empty-settings");
+  expect([...files.keys()]).toEqual([
+    "Dockerfile",
+    "empty-settings.ts",
+    "volume-environment.ts",
+    "volume-target.ts",
+  ]);
+  const dockerfile = files.get("Dockerfile")!.toString();
+  expect(dockerfile).toContain(
+    'USER bun\nENTRYPOINT ["bun","--no-env-file","/setup/empty-settings.ts","--target-sha256","' +
+      target +
+      '"]',
+  );
+  for (const content of files.values())
+    expect(content.toString()).not.toMatch(
+      /node:(?:fs|net|http|tls|child_process)|Bun\.(?:file|serve|spawn|write|connect|S3Client)|fetch\(|WebSocket|sqlite|prepare-volume|metadata-volume|probe-host|synthetic-never-log/,
+    );
+  const dir = mkdtempSync(join(tmpdir(), "folio-empty-settings-"));
+  try {
+    const args = ["--stage-empty-settings", dir, "--target-sha256", target];
+    expect(() => stageVolume(root, [...args, "extra"])).toThrow();
+    const result = stageVolume(root, args);
+    expect(result.task).toBe("empty-settings");
+    expect(result.deploymentAuthorized).toBeFalse();
+    expect(readdirSync(dir).sort()).toEqual([...files.keys()].sort());
+    for (const [name, content] of files)
+      expect(readFileSync(join(dir, name)).equals(content)).toBeTrue();
+    expect(() => stageVolume(root, args)).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a mutable base image or redirected setup source blocks staging", () => {

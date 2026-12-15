@@ -7,11 +7,12 @@ import { stagePayload } from "./release";
 export function volumePayload(
   root: string,
   expected: string,
-  task: "prepare" | "inspect" | "metadata" = "prepare",
+  task: "prepare" | "inspect" | "metadata" | "empty-settings" = "prepare",
 ) {
-  if (task !== "prepare" && task !== "inspect" && task !== "metadata")
+  if (!["prepare", "inspect", "metadata", "empty-settings"].includes(task))
     throw Error("UNKNOWN_VOLUME_TASK");
-  const entry = task + "-volume.ts";
+  const entry =
+    task === "empty-settings" ? "empty-settings.ts" : task + "-volume.ts";
   if (!/^[a-f0-9]{64}$/.test(expected) || /^0+$/.test(expected))
     throw Error("EXPECTED_TARGET_REQUIRED");
   function read(...parts: string[]) {
@@ -33,7 +34,7 @@ export function volumePayload(
     "WORKDIR /setup",
     "COPY " + entry + " volume-environment.ts volume-target.ts ./",
     "ENV NODE_ENV=production",
-    task === "metadata" ? "USER bun" : "USER 0",
+    task === "prepare" || task === "inspect" ? "USER 0" : "USER bun",
     "ENTRYPOINT " +
       JSON.stringify([
         "bun",
@@ -60,6 +61,7 @@ export function stageVolume(root: string, args: string[]) {
   if (
     (stage !== "--stage" &&
       stage !== "--stage-inspection" &&
+      stage !== "--stage-empty-settings" &&
       stage !== "--stage-metadata") ||
     !directory ||
     pin !== "--target-sha256" ||
@@ -72,7 +74,9 @@ export function stageVolume(root: string, args: string[]) {
       ? "prepare"
       : stage === "--stage-metadata"
         ? "metadata"
-        : "inspect";
+        : stage === "--stage-empty-settings"
+          ? "empty-settings"
+          : "inspect";
   const files = volumePayload(root, expected, task);
   const inputs = [...files].map(([name, bytes]) => [
     name,

@@ -24,6 +24,7 @@ cleanup() {
       test-bucket) docker container rm -f "$id-bucket" >/dev/null || failed=1 ;;
       setup-image) docker image rm "$id-setup:test" >/dev/null || failed=1 ;;
       metadata-image) docker image rm "$id-metadata:test" >/dev/null || failed=1 ;;
+      empty-settings-image) docker image rm "$id-empty-settings:test" >/dev/null || failed=1 ;;
       inspection-image) docker image rm "$id-inspection:test" >/dev/null || failed=1 ;;
       web-image) docker image rm "$web:test" >/dev/null || failed=1 ;;
       export-image) docker image rm "$id-export:test" >/dev/null || failed=1 ;;
@@ -58,7 +59,7 @@ env -i PATH="$PATH" bun --no-env-file -e '
       assert.ok(files.has(p), "Missing " + role + " input " + p);
     for (const p of ["tools/operations/prepare-volume.ts", "tools/operations/probe-storage.ts",
                       "tools/operations/inspect-volume.ts", "tools/operations/volume-environment.ts",
-                      "tools/operations/metadata-volume.ts", "tools/operations/probe-host.ts",
+                      "tools/operations/metadata-volume.ts", "tools/operations/empty-settings.ts", "tools/operations/probe-host.ts",
                       "tools/operations/probe-host-rpc.ts", "tools/operations/stage-provider-check.ts",
                       "tools/stage-handoff.ts", "tools/handoff-journal.ts", "tools/operations/journal-handoff.ts"])
       assert.ok(!files.has(p), "Unexpected operator tool " + p);
@@ -221,6 +222,41 @@ withhold_fields privacy --env RAILWAY_TCP_PROXY_PORT=4000
 withhold_fields target_match --env RAILWAY_VOLUME_ID=9aaef523-4981-4a0a-a3d0-c1c07df4615b
 withhold_fields environment --env RAILWAY_ENVIRONMENT=other
 echo "Bounded platform names, empty and unrelated counts verified. Root, public settings, wrong target and alias refused."
+
+# Separate from the zero-configuration image. Use synthetic service keys
+# without a mount or network, and require exact, value-free output.
+mkdir -m 700 "$stage/empty-settings"
+env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
+  --stage-empty-settings "$stage/empty-settings" --target-sha256 "$target"
+docker build --network none --tag "$id-empty-settings:test" "$stage/empty-settings"
+created+=(empty-settings-image)
+empty_args=("${metadata_only[@]}" --env RAILWAY_BETA_ENABLE_RUNTIME_V2=1
+  --env FOLIOCASH_BACKUP_S3_ENDPOINT=discard --env FOLIOCASH_BACKUP_S3_BUCKET=discard
+  --env FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID=discard --env FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=discard
+  --env SOLANA_RPC_URL=discard --env SOLANA_WS_URL=discard --env COINGECKO_PRO_API_KEY=discard
+  --env RAILWAY_GIT_BRANCH= --env OLDPWD= --env PRIVATE_SETTING=)
+empty_report=$(docker run --rm "${empty_args[@]}" "$id-empty-settings:test" 2>&1)
+printf '%s' "$empty_report" | bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  assert.deepEqual(JSON.parse(await Bun.stdin.text()),{
+    status:"empty_settings",installationTargetSha256:process.argv[1],
+    names:["OLDPWD","RAILWAY_GIT_BRANCH"],withheldCount:1
+  });
+' "$target"
+check_empty_refusal() {
+  local expected=$1 actual code=0
+  shift
+  actual=$(docker run --rm "${empty_args[@]}" "$@" "$id-empty-settings:test" 2>&1) || code=$?
+  test "$code" = 1
+  test "$actual" = "{\"status\":\"$expected\"}"
+}
+check_empty_refusal withheld --user 0
+check_empty_refusal withheld --env RAILWAY_VOLUME_ID=9aaef523-4981-4a0a-a3d0-c1c07df4615b
+check_empty_refusal withheld --env RAILWAY_PUBLIC_DOMAIN=example.invalid
+check_empty_refusal withheld --env RAILWAY_TOKEN=forbidden
+check_empty_refusal withheld --env PLANNER_KEYPAIR_PATH=forbidden
+(unset SOLANA_WS_URL; check_empty_refusal missing_service_setting --env SOLANA_WS_URL)
+echo "Empty-setting diagnostic removed service settings and withheld names on six refusal paths."
 setup=("${metadata_only[@]}" --cap-add=CHOWN
   --env RAILWAY_BETA_ENABLE_RUNTIME_V2=1 --env RAILWAY_OTHER_EMPTY=)
 mount=(--mount "type=volume,source=$volume,target=/data,volume-nocopy")
