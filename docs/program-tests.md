@@ -135,4 +135,4 @@ After an interruption, run the audit first. A separate approved invocation with 
 
 ## Open gates
 
-Real devnet addresses, deployed code and authority review, actual pool funding and liquidity, a verified live ALT, funded dedicated signers, real transaction history and wallet UX remain live gates. Signed local sizes establish the feasibility of these exact test messages. The wallet and deployment-specific composition still require measurement.
+The [verified market setup](funding.md#verified-market-setup) established the deployed identities, authorities, funded pools and frozen lookup table. Dedicated signer funding, devnet probes, wallet prompts and finalized sales still require evidence. The measured local transaction sizes apply to those specific test messages.

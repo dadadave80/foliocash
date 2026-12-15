@@ -2,6 +2,12 @@
 
 A grant covers inventory and native fees. A manager’s cash outcome depends on the terms and the markets at execution. The [launch study](../tools/bootstrap/stress.ts) estimates how repeated sales could change those markets. It creates no wallets, signs nothing and supplies no balances to the app.
 
+## Devnet launch projection
+
+The [signed launch study](../artifacts/bootstrap-manifest.json) used actual devnet reserves at slot 533265247 and production observations from [CoinGecko](https://www.coingecko.com/en/api). The registry audit replayed both scenarios. With all three caps at 500, the model found 50 full goals totaling 37,500 Test USD. Restricting B to 200 yielded two goals totaling 1,500. At the third request the search returned `no_plan_found` without truncation. These counts are projections for fixed inputs. No starter claims or trades were required.
+
+A [later snapshot](../artifacts/devnet/planner.json) at 533269051 showed a two-source 750 Test USD quote and a 650 quote with A protected. Different caps and prices change the comparison. The 50 funded claims describe available grant inventory, with no guarantee of a particular sale.
+
 ## Local results
 
 These results use **synthetic prices and pool accounts** in the [test fixtures](../tools/tests/stress.test.ts). The three simulated pairs start with equal quantities on each side, respectively 5,000,000, 1,000,000 and 5,000 whole units. Each normalized reference starts at 1. The trading fee rate is 0.25% and creator fees are disabled in this example. Both scenarios begin from the same initial state.
@@ -11,7 +17,7 @@ These results use **synthetic prices and pool accounts** in the [test fixtures](
 | 500 / 500 / 500 | 50 | 37,500 | Reached the fixture’s grant ceiling |
 | 500 / 200 / 500 | 2 | 1,500 | At wallet three the bounded search found no qualifying complete plan |
 
-The lower B cap requires a larger sale of shallow Test C at these prices. By the third request the observed sale boundaries fell short under the fixed floors. This example illustrates how a grant ceiling can exceed the market’s capacity for a given request. **Live launch capacity remains unmeasured until the signed devnet study is available.**
+The lower B cap requires a larger sale of shallow Test C at these prices. By the third request the observed sale boundaries fell short under the fixed floors. This example illustrates how a grant ceiling can exceed the market’s capacity for a given request.
 
 Run `bun test ./tools/tests/stress.test.ts ./packages/planner/tests` from the repository root. A separate check replays seven legs from the [isolated validator](../artifacts/program-local.json), including input-side, output-side and disabled creator fees. It compares projected cash, vault balances, accrued fees and effective reserves to the recorded local program effects. No devnet transaction follows from this check.
 

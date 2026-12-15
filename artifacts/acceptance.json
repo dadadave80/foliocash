@@ -11,10 +11,10 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. The devnet operator transfer finalized at slot 533253924. The deployment finalized at 533262030. Two devnet readers matched the approved executable, closed buffer and payer history. Market setup remains unsigned.",
+      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget.",
       "remaining": [
         "Final Privy origin, provider allowance review and signed-in journeys",
-        "Signed devnet market launch and opening reserve coverage",
+        "Unused signing history, initialized journal and verified backup recovery",
         "Recurring free hosting eligibility and storage"
       ]
     },
@@ -25,9 +25,9 @@
         "artifacts/program-local.json",
         "artifacts/cli-local.json"
       ],
-      "observed": "Local SBF sold from a mandate PDA to a separate beneficiary. The independent CLI journal contains finalized loopback transactions.",
+      "observed": "Local SBF sold from a mandate PDA to a separate beneficiary. The independent CLI journal contains finalized loopback transactions. Three registered Raydium pools and the frozen lookup table were verified on devnet.",
       "remaining": [
-        "Registered pools and finalized equivalent on Solana devnet"
+        "A finalized devnet sale from dedicated custody with a separately owned payout"
       ]
     },
     {
@@ -76,9 +76,9 @@
         "artifacts/bootstrap-local.json",
         "artifacts/program-local.json"
       ],
-      "observed": "Read fresh JUP, JTO and BONK Analyst references and verified the sponsor allowance. Seven local swap legs matched the quote adapter. The launch mapping and pools are still unavailable.",
+      "observed": "The launch pins production JUP, JTO and BONK references. A read-only devnet snapshot at 533269051 reproduced four planner cases and changed the winning set on both mixed and protected goals when compared with launch references. Seven isolated validator swap legs matched the quote adapter.",
       "remaining": [
-        "Record fresh Analyst prices, quota and actual pool snapshots with the required cases and sensitivity against fixed launch references"
+        "Check freshness at approval and compare actual devnet receipts to quoted effects during the reviewed journeys"
       ]
     },
     {

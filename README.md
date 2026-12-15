@@ -2,7 +2,7 @@
 
 Raise a specific amount of **additional Test USD** from a Solana devnet portfolio. Choose what can be sold, protect the rest, and review the maximum quantity, minimum rate, recipient, expiry and surplus before funding one mandate. Each fill has a receipt. The owner can cancel and recover unsold inventory independently.
 
-**Program deployed on Solana devnet. Market setup and release remain blocked.** The [deployment audit](docs/funding.md#measured-deployment-and-finalized-operator-transfer) verified 72 finalized transactions and the approved executable. Public access, hosted CI and the video remain unverified. The production app accepts devnet only. Its signed-out draft works without credentials. Real balances, starter grants, quotes and signing require the configured services and a verified launch. Test assets have no redemption value. See [acceptance](docs/acceptance.md) and the [implementation ledger](docs/PROGRESS.md).
+**The program and three Raydium markets are live on Solana devnet.** The [operator audit](docs/funding.md#measured-deployment-and-finalized-operator-transfer) verified the approved executable and 72 deployment receipts. The [signed launch](artifacts/bootstrap-manifest.json) records 21 setup receipts. The [four planner cases](artifacts/devnet/planner.json) show quotes. Live sales, wallet prompts, hosting, CI and the video remain unverified. You can try the signed-out draft without credentials. Holdings, starter grants, quotes and signing require configured services. Test assets have no redemption value. See [acceptance](docs/acceptance.md) and the [implementation ledger](docs/PROGRESS.md).
 
 ![Light desktop cash request, before sign-in](artifacts/demo/draft-desktop.png)
 
@@ -53,7 +53,7 @@ Use [the template](.env.example) as a list of settings. Copy only what each proc
 | Stage | Required work |
 | --- | --- |
 | Read-only access | Set `COINGECKO_PRO_API_KEY`, `SOLANA_RPC_URL`, `SOLANA_WS_URL`, `NEXT_PUBLIC_PRIVY_APP_ID`, optional `NEXT_PUBLIC_PRIVY_CLIENT_ID`, `NEXT_PUBLIC_SOLANA_CLUSTER`, `NEXT_PUBLIC_APP_URL` and `PRIVY_APP_SECRET`. For confirmed sponsor keys only, set the [Analyst access source](docs/data-semantics.md#analyst-access). Enable Google, email, Solana wallets and the exact app origin. Run `bun run data:check-live` and `bun run preflight`. [Check each result](docs/preflight.md). |
-| Program and markets | Follow [funding and deployment](docs/funding.md). Review the separate funding, program upload and market previews before authorizing each step. The read-only deployment audit checks finalized messages without signing. Fixture binaries and example configs are ineligible. |
+| Program and markets | Verify the [existing deployment and registry](docs/funding.md#verified-market-setup). Funding, upload and market setup have already finalized. The deployment and bootstrap audits check finalized history without signing. Fixture binaries and example configs are ineligible. |
 | Worker and web | Verify the signed launch files and independent identity pins. Configure the [persistent Bun worker](docs/worker-runbook.md) with its private SQLite database, encrypted backups, private service authentication and separate planner, relayer and grant keys. Enabling the configured worker permits spending within its approved budgets. |
 | Operations | [GitHub Actions and hosting](docs/deployment.md) require independent approvals, a tested persistent volume and an eligible recurring free allowance. Additional infrastructure spending is US$0. Public release and submission are separate decisions. |
 

@@ -1,19 +1,19 @@
 {
-  "checkedAt": "2026-12-15T07:11:18.774Z",
+  "checkedAt": "2026-12-15T07:37:45.396Z",
   "scope": "Read-only readiness. Account reviews and release gates remain separate.",
   "gates": [
     {
       "gate": "rpc",
       "status": "passed",
       "evidence": {
-        "at": "2026-12-15T07:11:13.595Z",
+        "at": "2026-12-15T07:37:35.124Z",
         "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-        "slot": "533262699",
-        "wsSlot": "533262710",
+        "slot": "533269288",
+        "wsSlot": "533269299",
         "transactionRead": true,
         "workerReads": {
-          "configSlot": "533262701",
-          "programAccountsSlot": "533262703",
+          "configSlot": "533269290",
+          "programAccountsSlot": "533269291",
           "filteredRead": true,
           "programSubscription": true,
           "accountSubscription": true
@@ -25,7 +25,7 @@
       "status": "passed",
       "evidence": {
         "costs": {
-          "contextSlot": "533262711",
+          "contextSlot": "533269299",
           "baseFee": "5000",
           "mint": "540750",
           "ata": "754475",
@@ -43,7 +43,7 @@
         "config": {
           "address": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
           "feeAccount": "3oE58BKVt8KuYkGxx8zBojugnymWmBiyafWgMrnb6eYy",
-          "contextSlot": "533262720",
+          "contextSlot": "533269309",
           "index": 0,
           "createPoolFee": "150000000",
           "tradeFeeRate": "2500",
@@ -62,20 +62,20 @@
         "coverage": [
           {
             "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-            "providerUpdatedAt": 1797318655,
-            "fetchedAt": 1797318677778,
+            "providerUpdatedAt": 1797320228,
+            "fetchedAt": 1797320258829,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           },
           {
             "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
-            "providerUpdatedAt": 1797318670,
-            "fetchedAt": 1797318677778,
+            "providerUpdatedAt": 1797320242,
+            "fetchedAt": 1797320258829,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           },
           {
             "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-            "providerUpdatedAt": 1797318670,
-            "fetchedAt": 1797318677778,
+            "providerUpdatedAt": 1797320239,
+            "fetchedAt": 1797320258829,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           }
         ]
@@ -89,7 +89,7 @@
         "accessSource": "operator-confirmed-long-tail-2026",
         "rate_limit_request_per_minute": "500",
         "monthly_call_credit": "500000",
-        "current_remaining_monthly_calls": "499975"
+        "current_remaining_monthly_calls": "499967"
       }
     },
     {
@@ -105,10 +105,27 @@
     },
     {
       "gate": "deployment_and_funds",
-      "status": "blocked",
-      "action": "Verify the signed four-file launch, independent pins, frozen lookup table, reviewed programs and full opening budgets.",
+      "status": "passed",
       "evidence": {
-        "reason": "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID"
+        "registry": "5xfD3PvxqT4uF2Lygfybs7mBNjQazSqZrMhC3M4ePoZe",
+        "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+        "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+        "funds": {
+          "contextSlot": "533269340",
+          "grantTreasury": "88BRN5A4Zvd4xAGXbG2xm1Gd4GvvLEvjXkH73NGYCae9",
+          "relayer": "CNTDngRVh43mcESRyAutntHyYX8HxRqBhVJdyA45USLf",
+          "sourceBalances": [
+            "25000000000",
+            "25000000000",
+            "25000000000"
+          ],
+          "nativeLamports": "649101500",
+          "relayerLamports": "5329600",
+          "minimumRetainedPerWallet": "329600",
+          "remainingClaimCapacityByBalance": "50",
+          "fullyFunded": true
+        },
+        "launchSignatureVerified": true
       }
     },
     {
@@ -116,15 +133,14 @@
       "status": "blocked",
       "action": "Check the private service, RPC quota, unused journal and signing marker against the signed launch with the worker stopped.",
       "evidence": {
-        "reason": "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID"
+        "reason": "CHECK_FAILED"
       }
     },
     {
       "gate": "worker_signers",
-      "status": "blocked",
-      "action": "Check three distinct private signer files against the authenticated launch budget.",
+      "status": "passed",
       "evidence": {
-        "reason": "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID"
+        "keyMatch": true
       }
     },
     {

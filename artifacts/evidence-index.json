@@ -9,18 +9,23 @@
     },
     {
       "path": "README.md",
-      "bytes": 9977,
-      "sha256": "2043fac43a7ac9d2b0deb5702ed4fc307e19f793445e3dcba013ac48e72111b9"
+      "bytes": 10064,
+      "sha256": "0b937c7944801b13f1d62380d9903f1472a0ca4aa99e391cd71e76f22c9cb674"
     },
     {
       "path": "artifacts/acceptance.json",
-      "bytes": 5608,
-      "sha256": "2e7a57f9b1c56eee9e603a08f077914c4874285fdc528c681aced51aa23ef570"
+      "bytes": 5863,
+      "sha256": "c1169081c7ddfa8e24da6b2560e769c0db4484f4c9ce7b2818eddd56f4c334db"
     },
     {
       "path": "artifacts/bootstrap-local.json",
       "bytes": 14285,
       "sha256": "6421eded1d09dbf501ff300177639354bdd6628e5985a51e8d23c912660e81db"
+    },
+    {
+      "path": "artifacts/bootstrap-manifest.json",
+      "bytes": 94774,
+      "sha256": "c526a0b0231e06e708f8e0afda100cb705695282344c99d5d5ea4ceb43613d7f"
     },
     {
       "path": "artifacts/browser-local.json",
@@ -58,6 +63,11 @@
       "sha256": "a521924e70871206eea7b8ca0bc618c8c5f5f78b5bcc503946eb595472aebb6a"
     },
     {
+      "path": "artifacts/devnet/planner.json",
+      "bytes": 67370,
+      "sha256": "e70cad5d1efc362f9c4e31d4d1e67e4b29a639ff1f2244dbdef0507950ca862e"
+    },
+    {
       "path": "artifacts/extraction-probe.json",
       "bytes": 2714,
       "sha256": "12b4465835dfafb805e897dacd44724b57e96935ad59279839313c58f692086b"
@@ -69,8 +79,8 @@
     },
     {
       "path": "artifacts/preflight.json",
-      "bytes": 4876,
-      "sha256": "bf305fb7e1d5c6db34b6d8036756d7a86154ee1b1ff722d2321d0f7e3ed3be29"
+      "bytes": 5360,
+      "sha256": "2961552d9c80aac6d84fd8b11b116230b12d9f9b09dac35aba471b92aed58537"
     },
     {
       "path": "artifacts/program-local.json",
@@ -90,7 +100,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "9be2ccbcc334bbeec437937f3c3c34cfc2f4201f92645a9843561d6ae3d0171b"
+      "sha256": "f67d60655dcfed0fae5a4e164e8df3600d81ac7f0602b7264d36036ea0e61b7b"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -113,14 +123,34 @@
       "sha256": "ac421abe21e37f9d49c76318aeb6d42d30323e780d192876cc6b83144d593f1e"
     },
     {
+      "path": "config/benchmarks.json",
+      "bytes": 2141,
+      "sha256": "a7f9416779000b31740ff29f914bd50a9ff5781af6de028317167e517f0a3e15"
+    },
+    {
+      "path": "config/devnet.json",
+      "bytes": 2391,
+      "sha256": "3bfc2d079ebd5a31c340377b6760f3d7a2b4a232c641008a6b7fead159e91167"
+    },
+    {
+      "path": "config/launch-budget.json",
+      "bytes": 1036,
+      "sha256": "ae5468cfcf9f32e2aee170d5aad49b0c1598790f4471d8e230acb37945dbca5c"
+    },
+    {
+      "path": "config/launch-input.json",
+      "bytes": 922,
+      "sha256": "88c254b33da703cef962f872b06030eb0df0e69cf99ac74abef6378f4e5e8227"
+    },
+    {
       "path": "docs/acceptance.md",
-      "bytes": 13802,
-      "sha256": "1f82b91c83d6a5ceb3a5ca73e6fc9f99c0f020de955315b5705ca5d525e4e9c0"
+      "bytes": 13847,
+      "sha256": "43436f7a1ea2b96015a333f6bea7de094c0ef3a556a2755482e5b5e129bdcd4f"
     },
     {
       "path": "docs/data-semantics.md",
-      "bytes": 13719,
-      "sha256": "012c000942426ed62984f3ea5d3ce5d9c719f552d1acc14cd80480c2f880b50b"
+      "bytes": 14495,
+      "sha256": "b3c0a10ad252bd03371b4acc3a26949dfbfd6f36c1e132f44535a9c930d37874"
     },
     {
       "path": "docs/demo-script.md",
@@ -134,8 +164,8 @@
     },
     {
       "path": "docs/funding.md",
-      "bytes": 16042,
-      "sha256": "e86be975c19f1642e4f4af0c0502d58c6521c340b9c4fa3fc69902b20b5c633b"
+      "bytes": 18438,
+      "sha256": "4a2db4cf2db83e8edd295f927fa037e24cb6741bca98ba46fbcc158aa865315a"
     },
     {
       "path": "docs/integrator-guide.md",
@@ -144,18 +174,18 @@
     },
     {
       "path": "docs/market-capacity.md",
-      "bytes": 4588,
-      "sha256": "0659cb4369f7b9d19c13a8a9981c2a6527f5d1e9dc1e26834d360e4b15f2b9c2"
+      "bytes": 5356,
+      "sha256": "04e210b49702b2f45d96c16051c5b5a6011fbfeb938d7cea27a9756f9ac05e75"
     },
     {
       "path": "docs/preflight.md",
-      "bytes": 7573,
-      "sha256": "19d577f6ac55a20e2bddbb51c1218dc954b5e8601c7d86ee902c7783a098b271"
+      "bytes": 7608,
+      "sha256": "422b8317b1f87b6e6ebcf7ceb732a4c1215b9a91fb331351f9b79f70a7df404f"
     },
     {
       "path": "docs/program-tests.md",
-      "bytes": 23111,
-      "sha256": "41d0cc6af9c7b96a96ba11379c3a30c1bda51ddfb7b26487e7bc2a5d9e4aade9"
+      "bytes": 23089,
+      "sha256": "f6034a701b5c40e06554bdbaafd12fec4e4427de7a383a6a572e896eefb57caa"
     },
     {
       "path": "docs/protocol-v1.md",
@@ -189,7 +219,7 @@
     }
   ],
   "source": {
-    "sha256": "da5f06969b48ccddd29be99fff96e13b7f04cb2839359f936ddd50d6648e59b8",
-    "files": 335
+    "sha256": "89a1ffcac051333d8abf498cb67ecb9bbc92c127b1e5eaf29727a83e116fdaa7",
+    "files": 346
   }
 }

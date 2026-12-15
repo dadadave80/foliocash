@@ -1,35 +1,39 @@
 # FolioCash implementation ledger
 
-**Operator funding and deployment finalized on devnet. Two RPC endpoints confirmed the executable and balances.** All nine [release gates](acceptance.md) remain blocked. No market bootstrap, hosting, paid infrastructure, publication or submission took place. All times are UTC.
+**The program and all three markets are live on Solana devnet.** Two RPC endpoints matched the executable, 21 setup receipts, frozen lookup table and opening balances. All nine [release gates](acceptance.md) remain open. No worker, grants, trading, hosting, paid infrastructure, publication or submission. All times are UTC.
 
 ## What unblocks the next check
 
-1. Keep the completed [funding and deployment](funding.md#2-deploy-the-reviewed-executable) journals. Do not repeat either operation.
-2. Obtain separate approval for [market setup](funding.md#3-bootstrap-the-markets-and-registry) under the refreshed 1,213,492,350-lamport cap. Recheck prices and balances, then verify all 21 receipts, fixed mapping, token authorities, frozen table and registry.
-3. Local [worker and backup settings](worker-runbook.md) are prepared. Verify the signed launch before initializing the journal. Verify real wallet prompts, the final origin, service limits, off-volume recovery and [recurring free hosting](deployment.md). The additional spending limit is US$0.
+1. Preserve the completed [funding, deployment and market journals](funding.md). Do not repeat these operations.
+2. Prepare [independent execution checks](program-tests.md#guarded-devnet-probes) with separate CLI signers and a finite fee and inventory proposal. Funding and trading require separate authorization.
+3. Verify the unused [worker journal and encrypted backup](worker-runbook.md) before any signing. Check real wallet prompts, the final origin, service limits, off-volume recovery and [recurring free hosting](deployment.md). The additional spending limit is US$0.
 
 ## Task status
 
 | Task | Owner | Status | Evidence | Blocker | Next action |
 | --- | --- | --- | --- | --- | --- |
-| T00 preflight | Lead + provider review | blocked | [Provider checks](preflight.md). Six automatic checks passed at 07:11 including Privy and local backup settings | Three blocked checks and three manual reviews | Verify launch files, worker, storage, account limits and real sign-in |
+| T00 preflight | Lead + provider review | blocked | [Eight automatic checks](preflight.md) passed at 07:37 including the signed launch, opening funds and local signer bindings | Journal and three manual checks | Verify the unused journal, real login, service limits and off-volume backup |
 | T01 contracts | Lead | verified | [Toolchain and DTOs](toolchain-lock.md), frozen install, build, 7 Bun and 3 Rust wire tests | None locally | Keep shared vectors aligned |
 | T02 core | Core + SDK review | verified | Debug and release tests, Clippy, 20,000 arithmetic cases and 1,500 traces | Assumes one authenticated policy throughout | Recheck T13 on core changes |
 | T03 extraction | Proof | verified | [Probe](../artifacts/extraction-probe.json) at 8ca7cc1 passed two theorems, axiom audit and kernel replay | None locally | Maintain translated route |
-| T04 markets | Lead + operations review | in progress | 10 dedicated identities, [local upload](../artifacts/deployment-local.json), [21 finalized local setup transactions](../artifacts/bootstrap-local.json) and [devnet funding and deployment](funding.md) at slots 533253924 and 533262030 | Separate market approval | Verify opening coverage and the signed launch |
-| T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy, formatting and exact executable readback | Uninitialized registry | Verify registered identities and custody on devnet |
-| T06 execution | Program + SDK review | in review | [Eight probes](../artifacts/program-local.json), six gate tests, [34 signed layouts](../artifacts/transaction-capacity.json) and two size rejections | Live pools and lookup table | Run the guarded devnet cases |
-| T07 SDK | SDK + independent review | in review | 33 tests, 806 assertions, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Live identities | Replay against signed deployment |
-| T08 references | Data + independent review | in review | 14 tests, 214 assertions, [sponsor-confirmed coverage](preflight.md) | Launch observation | Record fixed mappings and repeat coverage |
-| T09 planner | Data + SDK review | in review | 36 tests, 3,092 assertions, seven local CPMM legs matched, 14 waiting scenarios reviewed, [stress cases](market-capacity.md) | Live benchmarks and registered pools | Record mixed, protected, shortfall and small Patient cases |
-| T10 worker | Lead + independent review | in review | 48 tests, 1,349 assertions, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Remote retention, quota, restart and history | Verify opening balances and off-volume recovery |
-| T11 app | Web + workflow review | in review | 24 client tests, 23 Chromium journeys, Privy outage test, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and funded services | Count prompts and verify both sign-in paths |
-| T12 CLI | SDK + CLI review | in review | 37 tests, [14 finalized local transactions](../artifacts/cli-local.json), stale rejection 6110, dropped response, donation return and owner exit | Funded independent roles | Verify on signed launch |
+| T04 markets | Lead + operations review | verified | [72 deployment receipts](funding.md), [21 devnet setup receipts](../artifacts/bootstrap-manifest.json), registry at 533268736, independent history and balance checks | No blocker for setup | Preserve the signed launch and journals |
+| T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy, formatting and exact executable readback | Devnet custody journey | Verify actual source funding, cancellation and recovery |
+| T06 execution | Program + SDK review | in review | [Eight probes](../artifacts/program-local.json), six gate tests, [34 signed layouts](../artifacts/transaction-capacity.json) and two size rejections | Dedicated mandates and probe authorization | Run the guarded devnet cases |
+| T07 SDK | SDK + independent review | in review | 33 tests, 806 assertions, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
+| T08 references | Data + independent review | verified | 14 tests, 214 assertions, [sponsor coverage](preflight.md), [fixed production mappings](../config/benchmarks.json) and a subsequent live read | Freshness required at each use | Retain the launch factors and recheck quota |
+| T09 planner | Data + SDK review | in review | 36 tests, 3,092 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
+| T10 worker | Lead + independent review | in review | 48 tests, 1,349 assertions, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Unused journal, remote retention and restart | Verify the first marker and encrypted recovery |
+| T11 app | Web + workflow review | in review | 24 client tests, 23 Chromium journeys, Privy outage test, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
+| T12 CLI | SDK + CLI review | in review | 37 tests, [14 finalized local transactions](../artifacts/cli-local.json), stale rejection 6110, dropped response, donation return and owner exit | Separate CLI roles and budget approval | Measure unsigned setup and fee requirements |
 | T13 proofs | Proof + program review | verified | [64 Lean statements](../artifacts/proof-status.json) on translated Rust at 6f216a3, 52 input hashes checked | Scoped to core, hosted CI pending | Recheck on proof input changes |
 | T14 operations | Operations + independent review | in review | [Production images](../artifacts/hosting-gate.json), worker replacement, [loopback object storage](../tools/operations/storage-loopback.test.ts) and eight local validator suites | Recurring Free usage, remote restore and hosted CI | Measure approved deployment before opening |
-| T15 acceptance | Lead + evidence review | in review | [37 indexed files and 335 source inputs](../artifacts/evidence-index.json) at 1227d5e, 334 Bun tests with 11,230 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
+| T15 acceptance | Lead + evidence review | in review | [43 indexed files and 346 source inputs](../artifacts/evidence-index.json) at b553d7c, 344 Bun tests with 11,507 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 07:35 the suite passed 344 tests across 50 files with 11,507 assertions. TypeScript, formatting and diff checks passed. At 07:41 local verification passed at b553d7c. The full release check exited 1 with all nine gates blocked. No matches for 20 restricted settings were found across 386 candidate files.
+
+The combined suite, typecheck, formatting and diff checks passed again with the signed files present. The independent deployment rehearsal used a disposable ledger with the revised expiry checks and sampled only loopback sockets. It passed the interrupted transfer and upload checks, a proven expired write, recovery and all 72 receipt checks with a fixture debit of 469,202,560 lamports.
 
 At 07:13 the evidence checker verified the local package at 1227d5e and the full release check exited 1 with G0 through G8 blocked. The scan of 373 candidate files matched none of 20 restricted settings. All 247 local links in 17 tracked Markdown files resolved.
 
@@ -62,6 +66,20 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
 ## Devnet and provider evidence
+
+### 15 December 2026 from 07:34 UTC
+
+Both readers rechecked expiry before a single [replacement extension](https://explorer.solana.com/tx/5Wova8sXn6XXtTQudHQxAR5fHkjPBNiTtfRCJLKzjrG5g8Xp3vPqek3adKVeGwQJb9Mz6CfJraZYdDUFe9oxrBZ4?cluster=devnet) finalized at 533268480 for 1,323,400 lamports. The retired signature had no receipt or fee. The subsequent seven addresses, freeze and [registry initialization](https://explorer.solana.com/tx/4nkmuwU4XmvnfbuYppDY7tPEd5BcaLZ5M3vBF4bYCfVGxdti5sc8UuMpWjzhb14CjcySagfFCoV8V2dtvRUVzNmG?cluster=devnet) finalized. Both devnet readers at 533269220 and 533269224 agreed on all 21 signatures, 23 frozen table addresses and opening balances. The registry and history audits verified a combined 1,213,492,350-lamport debit including 180,000 in fees, exactly the approved cap.
+
+At 07:36 the [planner report](../artifacts/devnet/planner.json) captured four observed cases at slot 533269051. Historical replay verified the mixed and protected quotes of 750 and 650 Test USD, a Complete shortfall and a 59.849283 Patient opportunity. No sales were submitted. At 07:37 the [preflight](../artifacts/preflight.json) matched the signed launch and balances for 50 claims and the separate relayer. It exited 1 with no journal initialized.
+
+### 15 December 2026 from 07:15 UTC
+
+All four unsigned mint simulations produced six-decimal mints with zero initial supply, immutable metadata, and the expected debit of 12,443,375 lamports each. Both payer balances and all 39 empty destinations were unchanged. The operator approved only the 21-step market setup with a combined limit of 1,213,492,350 lamports. At slot 533264896 a fresh check matched the original funding input, amounts, fee terms, payer histories, executable and unused addresses.
+
+The first 17 steps finalized through lookup table creation at 533265402. The original first extension remained prepared. Its exact signature had no known status at confirmed height 520271003. The ordinary continuation stopped without a new signature. The underlying initial interruption was not identifiable from the redacted output. At 07:24 both readers found finalized heights 520271371 and 520271383 past the recorded 520271027 limit. They independently reported an invalid blockhash, no receipt or status, all 17 prior transactions, the same empty table, no registry and 7,656,850 lamports left with the payer. An unsigned simulation at 533265935 added 16 entries for 1,323,400 lamports including a 5,000 fee. The stricter 07:30 history check matched 1,209,133,475 spent including 160,000 in fees.
+
+The operator approved exactly one replacement of the prepared first extension after expiry proof, testing and independent review. The private journal snapshot passed integrity and equality checks. At 07:33 all 67 focused tests passed with 1,708 assertions. TypeScript, formatting and the 380-file secret scan passed. The revised loopback rehearsal rejected an ordinary retry after expiry, inconsistent payer, table or registry state and a second replacement. It audited all 21 finalized receipts and a subsequent burn. This used two clients to one disposable ledger and different rent. The second independent review found no remaining blocker to the single scoped recovery in 14192b1.
 
 ### 15 December 2026 from 07:08 UTC
 

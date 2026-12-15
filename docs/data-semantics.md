@@ -62,6 +62,10 @@ Patient tries smaller goals only if no complete candidate was found. Half, quart
 
 All phases share a two-second search budget. `no_plan_found` describes a finished bounded search. If time or a vector limit runs out, a retained candidate is labelled truncated and a search without a qualifying candidate is `unknown`. Neither result proves a global optimum or global infeasibility. Permission checks and the attempted Complete batch stay atomic.
 
+## Observed devnet quotes
+
+On 15 December 2026 at 07:36 UTC, the [recorded cases](../artifacts/devnet/planner.json) used registered reserves at slot 533269051. The three CoinGecko observations were 8, 8 and 19 seconds old at retrieval. The mixed 750 Test USD goal yielded nine candidates. Protecting A and capping B at 450 and C at 500 yielded eight candidates for 650. Rescoring with the [fixed launch observations](../config/benchmarks.json) changed the top set in both cases. With caps of 200 each, the bounded search found no qualifying Complete plan. A Patient request allowing only 60 of A returned a 59.849283 opportunity. No cash moved during this read. Historical replay checks the saved inputs and outputs. It cannot establish a current price or actual settlement.
+
 ## Reproduce the checks
 
 - Run `bun run test:data` and `bun run test:planner` for isolated tests. Synthetic price responses and encoded accounts are test-only inputs.
