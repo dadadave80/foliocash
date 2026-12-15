@@ -221,7 +221,7 @@
   },
   "manualReleaseWorkflow": "not_run",
   "unverified": [
-    "GitHub hosted CI, Linux tool installation and protected environment availability",
+    "Branch protection and reviewed environments for trusted reads and deployment",
     "Recurring allowance, stopping at included usage and outbound network access",
     "Representative production bursts, browser-closed progress, metered resource usage and quota",
     "Private worker link, Privy origins, WebSocket reconnect and health on hosted services",
@@ -532,5 +532,43 @@
     "finalReadback": true,
     "scope": "A fresh synthetic maintenance path only. No production backup, marker, journal, retry, list or deletion.",
     "probeSha256": "96bbf2640585c457c93f1ca25b9bfc63e9a3420020d943c905ea926e26984cbc"
+  },
+  "hostedCI": {
+    "url": "https://github.com/dadadave80/foliocash/actions/runs/49559022569",
+    "headCommit": "3ba2d73708eed0fbf6180db504a63ab59396648f",
+    "branch": "main",
+    "status": "completed",
+    "conclusion": "success",
+    "runAttempt": 1,
+    "updatedAt": "2026-12-15T14:22:16Z",
+    "jobs": [
+      {
+        "name": "SBF, rollback and loopback validator",
+        "conclusion": "success",
+        "steps": 15,
+        "finishedAt": "2026-12-15T14:22:15Z"
+      },
+      {
+        "name": "Production images and restart smoke",
+        "conclusion": "success",
+        "steps": 8,
+        "finishedAt": "2026-12-15T14:09:24Z"
+      },
+      {
+        "name": "Application, contracts and browser",
+        "conclusion": "success",
+        "steps": 28,
+        "finishedAt": "2026-12-15T14:11:39Z"
+      },
+      {
+        "name": "Translate Rust, check Lean and audit assumptions",
+        "conclusion": "success",
+        "steps": 10,
+        "finishedAt": "2026-12-15T14:16:21Z"
+      }
+    ],
+    "scope": "First public main revision on standard GitHub-hosted Linux runners. No deployment or authenticated provider checks.",
+    "anonymousReadback": true,
+    "manualWorkflowsRun": false
   }
 }
