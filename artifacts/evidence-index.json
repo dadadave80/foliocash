@@ -125,7 +125,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "df5954f2757ee22e7d18b60206cb3491338d51da36219ceaee2420d788f55339"
+      "sha256": "a50029eff7e540e1080bd0a3a5491ebbf0cce1ebc8d03eea7069d056db6ae21e"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -184,8 +184,8 @@
     },
     {
       "path": "docs/deployment.md",
-      "bytes": 65637,
-      "sha256": "895ad17c7d2b322a559c7d8526b2e6b3f4c55bae63ecddb9ee0d971aecb3f7a2"
+      "bytes": 67215,
+      "sha256": "a2fd6b58c2b4e9d503e6b611e594efd92337316332c57120b4ce01b95be9d699"
     },
     {
       "path": "docs/funding.md",
@@ -244,7 +244,7 @@
     }
   ],
   "source": {
-    "sha256": "d28c58ae9df9b046e2d84c0ec333b417c8e43c6b4f7bc2eaffe4f5ca18b1e2b0",
-    "files": 444
+    "sha256": "3a4a619a2127db2cfac61b09db68003b874face2261a7d8837ad0405e9cb32ac",
+    "files": 445
   }
 }

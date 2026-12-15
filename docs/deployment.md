@@ -12,6 +12,21 @@ At 21:06 UTC on 15 December 2026 Railway reported one running web replica, zero 
 
 Do not rerun these jobs. Do not repeat setup. Keep automatic restarts disabled for maintenance. No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
 
+## Wallet demo limits
+
+These limits describe the funded [devnet launch](../config/launch-budget.json). The hosted worker is off. The separate local demonstration used its own wallets. Its one starter claim and sale do not reduce the hosted allowance.
+
+| Item | Per action | Whole launch |
+| --- | --- | --- |
+| Starter tokens | 500 each of Test A, B and C, zero Test USD | 50 packs, 25,000 of each token |
+| Starter SOL | 0.009952538 to the wallet, up to 0.003022900 for account deposits and fees | 0.648771900 devnet SOL |
+| Automatic sales | Up to 0.000010000 devnet SOL per distinct signed attempt | 500 attempts, up to 0.005000000 devnet SOL |
+| Combined service allowance | No automatic refill | 0.653771900 devnet SOL, US$0 additional infrastructure spending |
+
+A starter claim requires a signed-in user and their linked wallet. A second claim under the same account or wallet is blocked. Failed and expired signatures consume an attempt. Sending identical signed bytes again does not consume another attempt. Users approve the amounts, price floors, surplus, deadline, mode and recipient of their own request. The wallet pays for its own setup and any recovery transactions. These costs are separate from the service allowance. A sale is never guaranteed.
+
+The hosted origin is `https://foliocash.up.railway.app`. Before enabling wallet access, check the exact Privy origin, private service settings and worker startup requirements below. Preserve the sole journal and verify the matching stopped export before first start. The public preview needs no signing material.
+
 ## Verify locally
 
 Run from the repository root with [the pinned toolchain](toolchain-lock.md). The container test invokes Docker only after an engine is available.
