@@ -214,12 +214,15 @@ export function sourceFingerprint(commit: string, requireHistory = false) {
   return { sha256: sha(JSON.stringify(entries)), files: entries.length };
 }
 
-export const previewFiles = [
-  "artifacts/demo/draft-desktop.png",
-  "artifacts/demo/draft-mobile.png",
-  "artifacts/demo/holdings-isolated.png",
-  "artifacts/demo/review-isolated.png",
-];
+const previewWidths: Record<string, number> = {
+  "artifacts/demo/home-light.png": 1440,
+  "artifacts/demo/home-dark.png": 1440,
+  "artifacts/demo/draft-desktop.png": 1366,
+  "artifacts/demo/draft-mobile.png": 390,
+  "artifacts/demo/holdings-isolated.png": 1280,
+  "artifacts/demo/review-isolated.png": 1280,
+};
+export const previewFiles = Object.keys(previewWidths);
 const documentation = [
   "README.md",
   "docs/acceptance.md",
@@ -330,8 +333,7 @@ export function inventory(live: boolean) {
   const entries = all.map((path) => {
     const data = file(path);
     if (path.endsWith(".json")) json(path);
-    else if (path.endsWith(".png"))
-      checkPng(data, [1366, 390, 1280, 1280][previewFiles.indexOf(path)]);
+    else if (path.endsWith(".png")) checkPng(data, previewWidths[path]);
     else {
       const text = data.toString("utf8");
       ensure(safeText(text), "DOC_EXPORT_RISK");
