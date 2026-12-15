@@ -2,6 +2,9 @@ import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
   PositiveU64Schema,
+  MAX_ATTEMPT_FEE_LAMPORTS,
+  SYSTEM_PROGRAM,
+  type AccountRead,
   SignatureSchema,
   decodeInstruction,
   distinct,
@@ -24,6 +27,64 @@ import {
   type GateInput,
 } from "./gate-input";
 import type { GateJournal } from "./gate-journal";
+
+export type PayerOpening = { slot: string; credit: string; retained: string };
+
+export function checkProbeCeilings(input: GateInput) {
+  requireGate(
+    BigInt(input.maxFeeLamports) <= MAX_ATTEMPT_FEE_LAMPORTS &&
+      BigInt(input.budgetLamports) <=
+        BigInt(cases.length) * MAX_ATTEMPT_FEE_LAMPORTS,
+    "The eight probes cannot consume the independent CLI allocation.",
+  );
+}
+
+/** Reject unaccounted native activity, including a single missing lamport.
+ * Two more fee positions belong to the separate CLI payment and replay. */
+export function checkProbeBalance(
+  input: GateInput,
+  opening: PayerOpening,
+  prior: ReturnType<GateJournal["prefix"]>,
+  payer: AccountRead | null,
+  rent: string,
+  fee: string,
+  minSlot: string,
+) {
+  checkProbeCeilings(input);
+  const spent = prior.reduce(
+    (sum, row) => sum + BigInt(PositiveU64Schema.parse(row.attempt.fee)),
+    0n,
+  );
+  const retained = BigInt(PositiveU64Schema.parse(opening.retained));
+  const needed =
+    retained +
+    2n * MAX_ATTEMPT_FEE_LAMPORTS +
+    BigInt(input.budgetLamports) -
+    spent;
+  const total = BigInt(PositiveU64Schema.parse(opening.credit));
+  requireGate(
+    prior.every(
+      (row, i) =>
+        row.name === cases[i]?.name &&
+        row.attempt.stage === "verified" &&
+        BigInt(row.attempt.fee) <= BigInt(input.maxFeeLamports),
+    ) &&
+      prior.length < cases.length &&
+      payer &&
+      payer.address === input.relayer &&
+      payer.owner === SYSTEM_PROGRAM &&
+      !payer.executable &&
+      payer.data.length === 0 &&
+      BigInt(payer.contextSlot) >= BigInt(minSlot) &&
+      BigInt(payer.contextSlot) >= BigInt(opening.slot) &&
+      BigInt(PositiveU64Schema.parse(rent)) === retained &&
+      BigInt(payer.lamports) === total - spent &&
+      BigInt(payer.lamports) >= needed &&
+      BigInt(PositiveU64Schema.parse(fee)) <= BigInt(input.maxFeeLamports) &&
+      spent + BigInt(fee) <= BigInt(input.budgetLamports),
+    "The dedicated payer balance, rent or fee differs from the approved allocation.",
+  );
+}
 
 const entry = z.object({
   signature: SignatureSchema,
@@ -146,6 +207,7 @@ export async function checkPayerHistory(
   prior: ReturnType<GateJournal["prefix"]>,
   next: GateCase | null,
   minContextSlot: string,
+  fundingSlot: string,
   context?: JourneyReader,
 ) {
   requireGate(
@@ -186,7 +248,7 @@ export async function checkPayerHistory(
             minContextSlot: BigInt(
               commitment === "confirmed"
                 ? minContextSlot
-                : (prior.at(-1)?.attempt.validity.contextSlot ?? "0"),
+                : (prior.at(-1)?.attempt.validity.contextSlot ?? fundingSlot),
             ),
             limit: expected.length + additional + 1,
           },
@@ -204,10 +266,11 @@ export async function checkPayerHistory(
           return (
             row.signature === expected[i].signature &&
             isDeepStrictEqual(row.err, expected[i].err) &&
-            (!previous ||
-              (previous.post &&
+            (!previous
+              ? row.slot === fundingSlot
+              : previous.post &&
                 BigInt(previous.validity.contextSlot) <= BigInt(row.slot) &&
-                BigInt(row.slot) <= BigInt(previous.post.slot)))
+                BigInt(row.slot) <= BigInt(previous.post.slot))
           );
         }),
       "Dedicated payer history differs from the approved funding and journal. Reconcile before signing.",

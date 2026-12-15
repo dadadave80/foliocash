@@ -23,6 +23,9 @@ export function programInputs() {
     "tools/program-tests/gate-history.ts",
     "tools/program-tests/gate-journal.ts",
     "tools/program-tests/gate-runner.ts",
+    "tools/program-tests/gate-dispatch.ts",
+    "tools/fund-cli.ts",
+    "tools/fund-devnet.ts",
     "tools/devnet-execution-gates.ts",
   ];
   for (const crate of [

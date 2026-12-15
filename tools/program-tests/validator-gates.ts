@@ -75,10 +75,10 @@ export async function testGates(f: Fixture) {
   };
   let dropped = false;
   let interrupted = false;
-  const send = async (bytes: Uint8Array) => {
+  const send = async (bytes: Uint8Array, guard?: () => undefined) => {
     await assertLocal();
     const expected = await verifySignedTransaction(bytes);
-    const sent = await client.send(bytes);
+    const sent = await client.send(bytes, guard);
     assert.equal(sent, expected);
     // Acknowledgement loss must be reconciled from the exact persisted identity.
     if (!dropped) {
@@ -118,6 +118,23 @@ export async function testGates(f: Fixture) {
     assert.fail("Local fixture transaction did not finalize");
   }
   await waitFinal(f.fundingSignature);
+  const funding = await client.getSignatureStatus(f.fundingSignature);
+  assert(funding?.confirmationStatus === "finalized" && funding.err === null);
+  const funded = await client.getAccount(input.relayer, {
+    commitment: "finalized",
+    minContextSlot: funding.slot,
+  });
+  assert(funded);
+  const opening = {
+    slot: funding.slot,
+    credit: funded.lamports,
+    retained: String(
+      await request("getMinimumBalanceForRentExemption", [
+        0,
+        { commitment: "confirmed" },
+      ]),
+    ),
+  };
   for (const key of ["patient", "completeOnly", "prefix"] as const)
     setup.push(
       await checkCreation(
@@ -139,6 +156,7 @@ export async function testGates(f: Fixture) {
     "80000",
   ]);
   const base = {
+    opening,
     input,
     registry,
     table,
@@ -195,20 +213,37 @@ export async function testGates(f: Fixture) {
           stale.landed(attempt.signature, post.slot, attempt.fee, null);
           stale.verified(attempt.signature, post, rows[0]);
           let signerRead = false;
-          await assert.rejects(
-            runCase(
-              {
-                ...session,
-                journal: stale,
-                readKey: async () => {
-                  signerRead = true;
-                  throw new Error("Stale journal reached signing");
+          for (const maskBalance of [false, true])
+            await assert.rejects(
+              runCase(
+                {
+                  ...session,
+                  journal: stale,
+                  // Repeat with an apparently matching stale balance. The
+                  // separate finalized history check must catch that too.
+                  rpc: maskBalance
+                    ? {
+                        ...session.rpc,
+                        getAccount: async (address, opts) => {
+                          const a = await session.rpc.getAccount(address, opts);
+                          return a && address === input.relayer
+                            ? {
+                                ...a,
+                                lamports: String(BigInt(a.lamports) + 10000n),
+                              }
+                            : a;
+                        },
+                      }
+                    : session.rpc,
+                  readKey: async () => {
+                    signerRead = true;
+                    throw new Error("Stale journal reached signing");
+                  },
                 },
-              },
-              c,
-            ),
-            /payer history/,
-          );
+                c,
+              ),
+              maskBalance ? /payer history/ : /payer balance/,
+            );
           assert(!signerRead && stale.reserved() === 10000n);
         } finally {
           stale.close();
@@ -261,6 +296,7 @@ export async function testGates(f: Fixture) {
       journal.prefix(),
       null,
       rows.at(-1)!.postSlot,
+      opening.slot,
       { reader: client, registry },
     );
     return {

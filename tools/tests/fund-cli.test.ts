@@ -24,7 +24,11 @@ import {
   SYSTEM_PROGRAM,
   TOKEN_PROGRAM,
 } from "@foliocash/contracts";
-import { decodeTransaction, verifySignedTransaction } from "@foliocash/sdk";
+import {
+  decodeTransaction,
+  DevnetRpc,
+  verifySignedTransaction,
+} from "@foliocash/sdk";
 import { manifestHash } from "@foliocash/service-auth";
 import { attest } from "../bootstrap/audit";
 import {
@@ -34,7 +38,7 @@ import {
   launchInputSha256,
 } from "../bootstrap/input";
 import { LOADER_V3, programDataAddress } from "../bootstrap/loader";
-import { cliFundingArgs, fundCli } from "../fund-cli";
+import { cliFundingArgs, fundCli, verifyCliFunding } from "../fund-cli";
 import { fundDevnet } from "../fund-devnet";
 
 const originalFetch = globalThis.fetch;
@@ -371,6 +375,7 @@ async function fixture() {
           slot: 105,
           transaction: [fault === "bytes" ? "AAAA" : sent[0], "base64"],
           meta: {
+            ...(fault === "status" ? { status: { Err: "invalid" } } : {}),
             err,
             fee: String(state.fee + (fault === "fee" ? 1n : 0n)),
             preBalances: keys.map((k, i) =>
@@ -426,6 +431,84 @@ async function fixture() {
     sent,
   };
 }
+
+test("the gate reconstructs the approved public transfer without trusting a journal or signer", async () => {
+  const f = await fixture();
+  const { approvalSha256: hash, intent } = await f.dry();
+  await f.run(flags(hash));
+  const signature = f.row()!.signature;
+  const env = {
+    ...f.env,
+    OWNER_KEYPAIR_PATH: "absent",
+    FOLIOCASH_CLI_FUNDING_SHA256: hash,
+  };
+  const rpc = new DevnetRpc(env.SOLANA_RPC_URL);
+  const binding = {
+    owner: f.input.testReserveOwner,
+    relayer: f.relayer,
+    planner: f.planner,
+    fundingSignature: signature,
+  };
+  expect(await verifyCliFunding(rpc, env, binding)).toEqual({
+    slot: "105",
+    credit: "429600",
+    retained: "329600",
+  });
+  for (const change of [
+    { planner: address() },
+    { owner: address() },
+    { relayer: address() },
+    {
+      fundingSignature:
+        signature.slice(0, -1) + (signature.endsWith("1") ? "2" : "1"),
+    },
+  ])
+    await expect(
+      verifyCliFunding(rpc, env, { ...binding, ...change }),
+    ).rejects.toThrow();
+  for (const change of [
+    { FOLIOCASH_CLI_FUNDING_SHA256: "" },
+    { FOLIOCASH_BUFFER_ADDRESS: f.planner },
+    { FOLIOCASH_LIQUIDITY_AUTHORITY: address() },
+  ])
+    await expect(
+      verifyCliFunding(rpc, { ...env, ...change }, binding),
+    ).rejects.toThrow();
+  // A valid digest for a *different* recipient cannot make the original
+  // signature authorize that transfer, even if an RPC reused the metadata.
+  const other = address();
+  const otherHash = createHash("sha256")
+    .update(
+      JSON.stringify({
+        ...intent,
+        relayer: other,
+        transfers: [{ ...intent.transfers[0], address: other }],
+      }),
+    )
+    .digest("hex");
+  await expect(
+    verifyCliFunding(
+      rpc,
+      { ...env, FOLIOCASH_CLI_FUNDING_SHA256: otherHash },
+      { ...binding, relayer: other },
+    ),
+  ).rejects.toThrow("Wallet changed the reviewed message");
+  for (const fault of [
+    "fee",
+    "debit",
+    "pre",
+    "credit",
+    "status",
+    "failure",
+    "bytes",
+  ]) {
+    f.state.fault = fault;
+    await expect(verifyCliFunding(rpc, env, binding)).rejects.toThrow();
+  }
+  f.state.landed = false;
+  await expect(verifyCliFunding(rpc, env, binding)).rejects.toThrow();
+  expect(f.sent).toHaveLength(1);
+});
 
 test("the shared transfer code preserves the pre-deployment approval format and separates journals", async () => {
   const f = await fixture();
@@ -819,6 +902,7 @@ test("unresolved or expired submissions can only reconcile the recorded identity
 for (const fault of [
   "failure",
   "malformed-error",
+  "status",
   "future-slot",
   "fee",
   "bytes",

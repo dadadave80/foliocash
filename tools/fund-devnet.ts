@@ -287,7 +287,7 @@ async function readEffects(
 }
 
 function verifyEffects(
-  row: Readonly<OperatorRow>,
+  row: Readonly<Pick<OperatorRow, "signature" | "bytes" | "cost" | "slot">>,
   intent: TransferIntent,
   o: FundingOpening,
   receipt: unknown,
@@ -300,6 +300,7 @@ function verifyEffects(
       transaction: z.tuple([z.string(), z.literal("base64")]),
       meta: z.object({
         err: z.null(),
+        status: z.strictObject({ Ok: z.null() }).optional(),
         fee: z.literal(o.feeLamports),
         preBalances: z.array(U64Schema).length(keys.length),
         postBalances: z.array(U64Schema).length(keys.length),
@@ -339,6 +340,50 @@ function verifyEffects(
     debitLamports: row.cost,
     payerAfterLamports: after[0],
   };
+}
+
+/** Independent replay for a consumer with the approved terms, without
+ * trusting the funding journal or needing the original operator key. */
+export async function replayFunding(
+  intent: TransferIntent,
+  signature: string,
+  receipt: unknown,
+) {
+  const { slot, transaction, meta } = z
+    .object({
+      slot: PositiveU64Schema,
+      transaction: z.tuple([z.string().min(1), z.literal("base64")]),
+      meta: z.object({
+        fee: PositiveU64Schema,
+        preBalances: z.array(U64Schema).nonempty(),
+      }),
+    })
+    .parse(receipt);
+  const bytes = Buffer.from(transaction[0], "base64");
+  const expected = buildTransaction({
+    ...transferBuild(intent),
+    feePayer: intent.payer,
+    blockhash: decodeTransaction(bytes).message.recentBlockhash,
+  });
+  if (
+    (await verifySignedTransaction(bytes, expected.message.serialize())) !==
+    signature
+  )
+    throw Error("Unexpected funding transaction or signature");
+  const opening: FundingOpening = {
+    contextSlot: slot,
+    payerLamports: meta.preBalances[0],
+    feeLamports: meta.fee,
+    retainedLamports: PositiveU64Schema.parse(intent.retainedLamports),
+  };
+  const cost = costs(opening, intent);
+  if (!cost.funded) throw Error("Insufficient funding coverage");
+  return verifyEffects(
+    { signature, bytes, slot, cost: cost.debitLamports },
+    intent,
+    opening,
+    receipt,
+  );
 }
 
 export async function fundDevnet(

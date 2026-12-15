@@ -33,7 +33,11 @@ import {
   type GateCase,
 } from "./program-tests/gate-input";
 import { GateJournal } from "./program-tests/gate-journal";
-import { checkPayerHistory } from "./program-tests/gate-history";
+import {
+  checkPayerHistory,
+  checkProbeCeilings,
+} from "./program-tests/gate-history";
+import { verifyCliFunding } from "./fund-cli";
 import { checkCreation, verifyCpmm } from "./program-tests/gate-evidence";
 import { runCase } from "./program-tests/gate-runner";
 
@@ -44,6 +48,9 @@ const required = [
   "FOLIOCASH_BOOTSTRAP_AUTHORITY",
   "FOLIOCASH_UPGRADE_AUTHORITY",
   "FOLIOCASH_TEST_RESERVE_OWNER",
+  "FOLIOCASH_LIQUIDITY_AUTHORITY",
+  "FOLIOCASH_BUFFER_ADDRESS",
+  "FOLIOCASH_CLI_FUNDING_SHA256",
   "FOLIOCASH_REGISTRY_PATH",
   "FOLIOCASH_GATE_INPUT_PATH",
   "FOLIOCASH_GATE_DB",
@@ -73,6 +80,7 @@ async function main(args: string[]) {
     "Gate input is invalid. Review the documented non-secret schema and exact amounts.",
   );
   const input = gate.data;
+  checkProbeCeilings(input);
   const approvalSha256 = campaignHash(input);
   if (settings.review)
     return {
@@ -125,6 +133,7 @@ async function main(args: string[]) {
   const rpcUrl = process.env.SOLANA_RPC_URL!;
   const rpc = new DevnetRpc(rpcUrl);
   await rpc.assertDevnet();
+  const opening = await verifyCliFunding(rpc, process.env, input);
   const cpmm = await verifyCpmm(rpc);
   const executable = await verifyExecutable(
     rpc,
@@ -162,6 +171,7 @@ async function main(args: string[]) {
   const rows = [];
   try {
     const s = {
+      opening,
       markerDirectory: resolve(homedir(), ".config/foliocash/gate-signing"),
       readKey,
       input,
@@ -183,6 +193,7 @@ async function main(args: string[]) {
       journal.prefix(),
       null,
       rows.at(-1)!.postSlot,
+      opening.slot,
       { registry, reader: rpc },
     );
     return {

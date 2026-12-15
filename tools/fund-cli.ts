@@ -1,5 +1,6 @@
 /** One owner transfer to a fresh CLI fee payer, independent of worker funds. */
 import { isDeepStrictEqual } from "node:util";
+import { createHash } from "node:crypto";
 import { PublicKey } from "@solana/web3.js";
 import { z } from "zod";
 import {
@@ -17,6 +18,7 @@ import { checkSupply } from "./bootstrap/registry";
 import {
   fundingMode,
   fundingRoles,
+  replayFunding,
   runFundingPlan,
   type FundingOpening,
 } from "./fund-devnet";
@@ -56,13 +58,10 @@ async function unused(
     throw Error("CLI fee payer history is missing or nonempty");
 }
 
-export async function fundCli(
-  argv: string[],
+async function plan(
+  { planner, relayer }: ReturnType<typeof cliFundingArgs>,
   env: Record<string, string | undefined>,
-  directory = ".local",
 ) {
-  const args = cliFundingArgs(argv);
-  const { planner, relayer } = args;
   const input = InputSchema.parse(
     await Bun.file(
       env.FOLIOCASH_BOOTSTRAP_INPUT_PATH ?? "config/launch-input.json",
@@ -213,10 +212,57 @@ export async function fundCli(
     return debit;
   }
 
+  return { intent, addresses: wallets, wallets, inspect, simulate };
+}
+
+/** Replay the exact single transfer and the independently pinned off-chain
+ * proposal. Only the proposal commits to the distinct planner identity. */
+export async function verifyCliFunding(
+  rpc: Pick<DevnetRpc, "request">,
+  env: Record<string, string | undefined>,
+  {
+    planner,
+    relayer,
+    owner,
+    fundingSignature,
+  }: {
+    planner: string;
+    relayer: string;
+    owner: string;
+    fundingSignature: string;
+  },
+) {
+  const { intent } = await plan(
+    cliFundingArgs(["--planner", planner, "--relayer", relayer, "--dry-run"]),
+    env,
+  );
+  const approved = createHash("sha256")
+    .update(JSON.stringify(intent))
+    .digest("hex");
+  if (intent.payer !== owner || env.FOLIOCASH_CLI_FUNDING_SHA256 !== approved)
+    throw Error("CLI funding approval mismatch");
+  const receipt = await rpc.request("getTransaction", [
+    fundingSignature,
+    {
+      commitment: "finalized",
+      encoding: "base64",
+      maxSupportedTransactionVersion: 0,
+    },
+  ]);
+  const { slot } = await replayFunding(intent, fundingSignature, receipt);
+  return { slot, credit: String(transfer), retained: String(retained) };
+}
+
+export async function fundCli(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  directory = ".local",
+) {
+  const args = cliFundingArgs(argv);
   return runFundingPlan(
     "fund-cli",
     args,
-    { intent, addresses: wallets, wallets, inspect, simulate },
+    await plan(args, env),
     env,
     directory,
     () => new DevnetRpc(env.SOLANA_RPC_URL ?? ""),

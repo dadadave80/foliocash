@@ -1,7 +1,6 @@
 import { isDeepStrictEqual as equal } from "node:util";
 import { z } from "zod";
 import {
-  SYSTEM_PROGRAM,
   U64Schema,
   PositiveU64Schema,
   type RegistryView,
@@ -48,10 +47,16 @@ import {
   type Attempt,
   type Row,
 } from "./gate-journal";
-import { checkPayerHistory } from "./gate-history";
+import {
+  checkPayerHistory,
+  checkProbeBalance,
+  type PayerOpening,
+} from "./gate-history";
+import { dispatchNegative } from "./gate-dispatch";
 
 type Table = Awaited<ReturnType<typeof readLookupTable>>;
 export type Campaign = {
+  opening: PayerOpening;
   input: GateInput;
   registry: RegistryView;
   table: Table;
@@ -89,31 +94,74 @@ function compile(
     lookupTable: p.legs.length === 3 ? s.table : undefined,
   });
 }
-async function feeFor(s: Campaign, message: Uint8Array) {
-  const { value } = z
-    .object({ value: PositiveU64Schema })
-    .parse(
-      await s.rpc.request("getFeeForMessage", [
-        Buffer.from(message).toString("base64"),
-        { commitment: "confirmed" },
-      ]),
-    );
-  const payer = await s.rpc.getAccount(s.input.relayer, {
-    commitment: "confirmed",
-  });
-  requireGate(
-    payer &&
-      payer.owner === SYSTEM_PROGRAM &&
-      !payer.executable &&
-      payer.data.length === 0 &&
-      BigInt(payer.lamports) >= BigInt(value),
-    "Fund the dedicated devnet relayer before this probe.",
-  );
-  requireGate(
-    BigInt(value) <= BigInt(s.input.maxFeeLamports),
-    "Network fee is above the configured per-transaction ceiling.",
+async function feeFor(
+  s: Campaign,
+  message: Uint8Array,
+  slot: string,
+  prior: ReturnType<GateJournal["prefix"]>,
+) {
+  const [quoted, payer, rent] = await Promise.all([
+    s.rpc.request("getFeeForMessage", [
+      Buffer.from(message).toString("base64"),
+      { commitment: "confirmed", minContextSlot: BigInt(slot) },
+    ]),
+    s.rpc.getAccount(s.input.relayer, {
+      commitment: "confirmed",
+      minContextSlot: slot,
+    }),
+    s.rpc.request("getMinimumBalanceForRentExemption", [
+      0,
+      { commitment: "confirmed" },
+    ]),
+  ]);
+  const { value } = z.object({ value: PositiveU64Schema }).parse(quoted);
+  checkProbeBalance(
+    s.input,
+    s.opening,
+    prior,
+    payer,
+    PositiveU64Schema.parse(rent),
+    value,
+    slot,
   );
   return value;
+}
+
+// Block a slow signing or dispatch path before it incurs a fee. The signed
+// program deadline and blockhash remain authoritative, including after restart.
+export async function deadlineGuard(
+  rpc: Pick<Campaign["rpc"], "request">,
+  validity: LatestBlockhash,
+  params: ExecuteBatchParams,
+  minContextSlot: string,
+  stage: "sign" | "send",
+  now: () => number = () => performance.now(),
+) {
+  const start = now();
+  const bank = z
+    .object({ absoluteSlot: PositiveU64Schema, blockHeight: PositiveU64Schema })
+    .parse(
+      await rpc.request("getEpochInfo", [
+        { commitment: "confirmed", minContextSlot: BigInt(minContextSlot) },
+      ]),
+    );
+  const buffer = stage === "sign" ? 25n : 10n;
+  requireGate(
+    BigInt(bank.absoluteSlot) >= BigInt(minContextSlot) &&
+      BigInt(bank.absoluteSlot) >= BigInt(validity.contextSlot) &&
+      BigInt(bank.absoluteSlot) + buffer <= BigInt(params.validUntilSlot) &&
+      BigInt(bank.blockHeight) + buffer <=
+        BigInt(validity.lastValidBlockHeight),
+    "Insufficient time remains for this probe. Reconcile any signed identity.",
+  );
+  return (): undefined => {
+    const elapsed = now() - start;
+    requireGate(
+      elapsed >= 0 && elapsed < 3000,
+      "The chain clock observation expired before the probe could proceed.",
+    );
+    return undefined;
+  };
 }
 
 async function prepare(s: Campaign, c: GateCase) {
@@ -137,7 +185,12 @@ async function prepare(s: Campaign, c: GateCase) {
   const params = paramsFor(s.input, c, pre.mandate, validity.contextSlot);
   const tx = compile(s, pre.mandate, params, validity);
   const message = tx.message.serialize();
-  const fee = await feeFor(s, message);
+  const fee = await feeFor(
+    s,
+    message,
+    validity.contextSlot,
+    s.journal.prefix(),
+  );
   requireGate(
     s.journal.reserved() + BigInt(fee) <= s.settings.budget,
     "Fee would exceed the cumulative campaign limit.",
@@ -158,6 +211,7 @@ async function prepare(s: Campaign, c: GateCase) {
     s.journal.prefix(),
     c,
     validity.contextSlot,
+    s.opening.slot,
   );
   await s.rpc.assertDevnet();
   const planner = await s.readKey("planner"),
@@ -168,7 +222,16 @@ async function prepare(s: Campaign, c: GateCase) {
     "CLI keypair public addresses disagree with the dedicated gate roles.",
   );
   s.journal.assertInput(s.input);
+  const guard = await deadlineGuard(
+    s.rpc,
+    validity,
+    params,
+    simulation.contextSlot,
+    "sign",
+  );
+  guard();
   claimSigningPosition(s.markerDirectory, s.input, c, message, fee);
+  guard();
   tx.sign([planner, relayer]);
   const bytes = tx.serialize(),
     signature = await verifySignedTransaction(bytes, message);
@@ -239,14 +302,20 @@ async function broadcast(s: Campaign, c: GateCase, a: Attempt) {
     a.params,
     a.validity,
   ).message.serialize();
+  const prefix = s.journal.prefix();
   requireGate(
-    (await feeFor(s, message)) === a.fee,
+    prefix.at(-1)?.attempt.signature === a.signature,
+    "Unexpected pending gate identity.",
+  );
+  const previous = prefix.slice(0, -1);
+  requireGate(
+    (await feeFor(s, message, current.slot, previous)) === a.fee,
     "The network fee no longer matches the signed reservation.",
   );
   await s.rpc.assertDevnet();
   const simulation = await s.rpc.simulate(a.bytes, {
     sigVerify: true,
-    minContextSlot: a.validity.contextSlot,
+    minContextSlot: current.slot,
   });
   checkSimulation(
     c,
@@ -255,18 +324,28 @@ async function broadcast(s: Campaign, c: GateCase, a: Attempt) {
     a.pre.mandate,
     a.params,
   );
-  const prefix = s.journal.prefix();
-  requireGate(
-    prefix.at(-1)?.attempt.signature === a.signature,
-    "Unexpected pending gate identity.",
+  await checkPayerHistory(
+    s.rpc,
+    s.input,
+    previous,
+    c,
+    simulation.contextSlot,
+    s.opening.slot,
   );
-  await checkPayerHistory(s.rpc, s.input, prefix.slice(0, -1), c, current.slot);
   await s.rpc.assertDevnet();
+  const guard = await deadlineGuard(
+    s.rpc,
+    a.validity,
+    a.params,
+    simulation.contextSlot,
+    "send",
+  );
+  guard();
   s.journal.transition(a.signature, "submitted");
   try {
     if (!c.error) {
       requireGate(
-        (await s.rpc.send(a.bytes)) === a.signature,
+        (await s.rpc.send(a.bytes, guard)) === a.signature,
         "Unexpected signature.",
       );
     } else if (c.name === "stale") {
@@ -274,48 +353,12 @@ async function broadcast(s: Campaign, c: GateCase, a: Attempt) {
         (await s.rpc.sendStaleSequenceProbe(
           a.bytes,
           s.registry.programAddress,
+          guard,
         )) === a.signature,
         "Unexpected stale probe signature.",
       );
     } else {
-      requireGate(
-        c.name === "completeShortfall" ||
-          c.name === "laterFailure" ||
-          c.name === "modeRejected",
-        "Unsupported negative test.",
-      );
-      const response = await fetch(s.rpcUrl, {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(15000),
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: "gate",
-          method: "sendTransaction",
-          params: [
-            Buffer.from(a.bytes).toString("base64"),
-            {
-              encoding: "base64",
-              skipPreflight: true,
-              maxRetries: 0,
-              preflightCommitment: "confirmed",
-            },
-          ],
-        }),
-      });
-      requireGate(
-        response.ok &&
-          z
-            .object({
-              jsonrpc: z.literal("2.0"),
-              id: z.literal("gate"),
-              result: z.literal(a.signature),
-              error: z.never().optional(),
-            })
-            .safeParse(await response.json()).success,
-        "RPC did not acknowledge the expected negative probe identity.",
-      );
+      await dispatchNegative(s.rpcUrl, c.name, a.bytes, a.signature, guard);
     }
   } catch {
     s.journal.transition(a.signature, "unknown");
@@ -476,6 +519,15 @@ export async function runCase(s: Campaign, c: GateCase) {
       for (let i = 0; i < 55 && !result; i++) {
         await Bun.sleep(850);
         result = await fetchFinalized();
+        // Surface an unobserved signature while identical-byte recovery may
+        // still be possible. A missing acknowledgement never permits another
+        // signature. A visible status still needs the full finalized receipt.
+        if (
+          !result &&
+          i === 3 &&
+          !(await s.rpc.getSignatureStatus(a.signature))
+        )
+          break;
       }
     }
   }

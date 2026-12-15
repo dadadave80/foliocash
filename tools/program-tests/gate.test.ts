@@ -24,7 +24,8 @@ import {
   options,
   paramsFor,
 } from "./gate-input";
-import { checkPayerHistory } from "./gate-history";
+import { checkPayerHistory, checkProbeBalance } from "./gate-history";
+import { deadlineGuard } from "./gate-runner";
 import {
   GateJournal,
   claimSigningPosition,
@@ -97,6 +98,109 @@ const attempt: Attempt = {
   params: paramsFor(input, cases[0], mandate, "12"),
 };
 const flags = ["--case", "batch-gates"];
+test("probe balance reserves the exact receipt, rent and two independent CLI fees even after failed cases", () => {
+  const opening = { credit: "429600", retained: "329600", slot: "4" };
+  const prior = cases.slice(0, 7).map((c) => ({
+    name: c.name,
+    attempt: { ...attempt, stage: "verified" as const, post: pre },
+  }));
+  const payer = {
+    address: input.relayer,
+    contextSlot: "32",
+    owner: "11111111111111111111111111111111",
+    lamports: "359600",
+    executable: false,
+    data: new Uint8Array(),
+  };
+  const check = (
+    p = payer,
+    fee = "10000",
+    r = "329600",
+    i = input,
+    o = opening,
+    history = prior,
+  ) => checkProbeBalance(i, o, history, p, r, fee, "32");
+  expect(() => check()).not.toThrow();
+  expect(() =>
+    check(
+      { ...payer, lamports: "359601" },
+      "9999",
+      "329600",
+      input,
+      opening,
+      prior.map((r, index) =>
+        index ? r : { ...r, attempt: { ...r.attempt, fee: "9999" } },
+      ),
+    ),
+  ).not.toThrow();
+  for (const change of [
+    { lamports: "359599" },
+    { lamports: "359601" },
+    { contextSlot: "31" },
+    { address: input.planner },
+    { executable: true },
+    { data: Uint8Array.of(1) },
+    { owner: input.planner },
+  ]) {
+    expect(() => check({ ...payer, ...change })).toThrow();
+  }
+  expect(() => check(payer, "10001")).toThrow();
+  expect(() => check(payer, "10000", "329601")).toThrow();
+  expect(() =>
+    check(payer, "10000", "329600", { ...input, budgetLamports: "80001" }),
+  ).toThrow();
+  expect(() =>
+    check(payer, "10000", "329600", { ...input, maxFeeLamports: "10001" }),
+  ).toThrow();
+  expect(() =>
+    check({ ...payer, lamports: "359599" }, "10000", "329600", input, {
+      ...opening,
+      credit: "429599",
+    }),
+  ).toThrow();
+  expect(() =>
+    check(payer, "10000", "329600", input, opening, prior.toReversed()),
+  ).toThrow();
+});
+test("clock headroom is checked before signing and after queued dispatch", async () => {
+  let t = 0;
+  const guard = (
+    stage: "sign" | "send",
+    absoluteSlot: string,
+    blockHeight = "300",
+    delta = 0,
+  ) =>
+    deadlineGuard(
+      {
+        request: async (method, params) => {
+          expect(method).toBe("getEpochInfo");
+          expect(params).toEqual([
+            { commitment: "confirmed", minContextSlot: 14n },
+          ]);
+          t += delta;
+          return { absoluteSlot, blockHeight };
+        },
+      },
+      attempt.validity,
+      attempt.params,
+      "14",
+      stage,
+      () => t,
+    );
+  const sign = await guard("sign", "62", "308");
+  expect(sign()).toBeUndefined();
+  await expect(guard("sign", "63")).rejects.toThrow();
+  await expect(guard("sign", "62", "309")).rejects.toThrow();
+  await expect(guard("send", "13")).rejects.toThrow();
+  await expect(guard("send", "78")).rejects.toThrow();
+  await expect(guard("send", "77", "324")).rejects.toThrow();
+  const send = await guard("send", "77", "323", 2999);
+  expect(send()).toBeUndefined();
+  t++;
+  expect(send).toThrow();
+  t = -1;
+  expect(sign).toThrow();
+});
 test("loopback test transport rejects remote endpoints and live genesis before access", async () => {
   for (const url of [
     "https://example.invalid",
@@ -311,9 +415,12 @@ test("payer history must include exactly the funding and every prior fee, includ
   }));
   const state = [failed, sale, funding];
   const rpc = { request: async () => state };
-  await checkPayerHistory(rpc, input, prior, cases[2], "21");
+  await checkPayerHistory(rpc, input, prior, cases[2], "21", "4");
   await expect(
-    checkPayerHistory(rpc, input, prior.slice(0, 1), cases[1], "21"),
+    checkPayerHistory(rpc, input, prior, cases[2], "21", "3"),
+  ).rejects.toThrow(/payer history/);
+  await expect(
+    checkPayerHistory(rpc, input, prior.slice(0, 1), cases[1], "21", "4"),
   ).rejects.toThrow(/payer history/);
   for (const rows of [
     [sale, funding],
@@ -332,6 +439,7 @@ test("payer history must include exactly the funding and every prior fee, includ
         prior,
         cases[2],
         "21",
+        "4",
       ),
     ).rejects.toThrow(/payer history/);
     expect(calls).toBe(2);
