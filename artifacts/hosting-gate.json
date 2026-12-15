@@ -6,8 +6,8 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T11:38:32.000Z",
-    "source": "Railway workspace bill, environment, domains and TCP proxy inventory",
+    "observedAt": "2026-12-15T11:47:50.000Z",
+    "source": "Scoped CLI status and TCP check, Railway workspace bill, environment, service settings, domains, TCP proxy lists and staged changes",
     "plan": "free",
     "currentBillUsd": "0",
     "deployedServices": 0,
@@ -24,7 +24,10 @@
     "publicDomains": 0,
     "tcpProxies": 0,
     "pendingChanges": 0,
-    "limitations": "Configuration only. No runtime, volume mount, bucket access, recovery or usage projection tested."
+    "limitations": "Scope and configuration only. CLI legacy replica and unmerged fork counts were null. Effective replicas and absence of pending work were checked separately. No hosted runtime, volume mount, recovery or usage projection verified.",
+    "configuredReplicasPerService": 1,
+    "sharedVariables": 0,
+    "serviceVariables": 0
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
@@ -129,5 +132,13 @@
     "Representative production bursts, browser-closed progress, metered resource usage and quota",
     "Private worker link, Privy origins, WebSocket reconnect and health on hosted services",
     "One-volume backup recovery, migration rollback, redeploy and reconciliation on the provider"
-  ]
+  ],
+  "storageProbe": {
+    "observedAt": "2026-12-15T11:48:08.000Z",
+    "status": "blocked",
+    "reason": "STORAGE_PROBE_BLOCKED_CHECK_EMPTY",
+    "conditionalPutsAttempted": 0,
+    "conditionalCreate": "not_checked",
+    "journalAccessed": false
+  }
 }
