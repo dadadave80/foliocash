@@ -1,8 +1,7 @@
 import "@fontsource-variable/onest";
 import "./globals.css";
 import "./workspace.css";
-import { WalletProvider } from "../components/PrivyProvider";
-import { Shell } from "../components/Shell";
+import { AppFrame } from "../components/Shell";
 import type { ReactNode } from "react";
 
 export const metadata = {
@@ -18,9 +17,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: earlyTheme }} />
       </head>
       <body>
-        <WalletProvider>
-          <Shell>{children}</Shell>
-        </WalletProvider>
+        <AppFrame>{children}</AppFrame>
       </body>
     </html>
   );

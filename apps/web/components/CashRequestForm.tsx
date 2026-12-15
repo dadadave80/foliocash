@@ -18,6 +18,7 @@ import {
 } from "../lib/draft";
 import { shorten, units } from "../lib/format";
 import { SourceMark } from "./Common";
+import { useWallet } from "./PrivyProvider";
 
 export function CashRequestForm({
   draft,
@@ -47,6 +48,7 @@ export function CashRequestForm({
   error: string | null;
 }) {
   const signedIn = !!owner;
+  const { configured } = useWallet();
   const [saved, setSaved] = useState<"saved" | "error" | "deleted" | null>(
     null,
   );
@@ -319,8 +321,10 @@ export function CashRequestForm({
               </>
             ) : saved === "deleted" ? (
               "Saved draft removed."
-            ) : (
+            ) : configured ? (
               "Sign in to compare quotes and set sale limits."
+            ) : (
+              "Saved in this browser only. No tokens move."
             )}
           </div>
         ) : (

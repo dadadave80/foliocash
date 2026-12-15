@@ -154,7 +154,25 @@ export function Credit() {
   );
 }
 export function RequiredWallet() {
-  const { ready, account, authenticated, delayed } = useWallet();
+  const { ready, account, authenticated, delayed, configured } = useWallet();
+  if (!configured)
+    return (
+      <section className="panel inset stack">
+        <h2>Explore a completed mandate</h2>
+        <p>
+          Wallet access is off in this preview. See what sold, what the wallet
+          received and what the owner could take back.
+        </p>
+        <div className="row wrap">
+          <Link href="/#receipt" prefetch={false} className="btn primary">
+            View the sale receipt
+          </Link>
+          <Link href="/evidence#recovery" className="text-link">
+            Independent recovery <ArrowUpRight />
+          </Link>
+        </div>
+      </section>
+    );
   if (!ready && !delayed) return <Loading label="Checking your wallet" />;
   if (account) return null;
   return (

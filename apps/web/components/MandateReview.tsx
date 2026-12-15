@@ -18,7 +18,7 @@ import { useWallet } from "./PrivyProvider";
 import { RequiredWallet, Notice, PageHeading, Credit, Loading } from "./Common";
 import { Terms } from "./Terms";
 
-const editRequest = "/?edit=mandate";
+const editRequest = "/planner?edit=mandate";
 const deadlinePassed = (review: Review, now: number) =>
   BigInt(now) >= BigInt(review.params.terms.expiresAtUnixSeconds) * 1000n;
 

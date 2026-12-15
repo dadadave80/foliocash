@@ -345,7 +345,7 @@ async function scenario(
     lab.loop.start();
     const ui = automation(h, lab, source, html);
     try {
-      const draft = await ui.open("/");
+      const draft = await ui.open("/planner");
       await button(draft, "Claim starter assets").click();
       await button(draft, "Protect Test A").waitFor({ timeout: 70000 });
       const before = PortfolioSchema.parse(await api("portfolio"));
@@ -426,7 +426,7 @@ async function scenario(
         receipt.raisedAfter,
       );
       const restartAt = Date.now();
-      const status = await ui.open("/");
+      const status = await ui.open("/planner");
       const summary = status.getByRole("region", { name: "Mandate progress" });
       await summary
         .getByText(
@@ -484,7 +484,7 @@ async function scenario(
       await lab.stop();
       lab.stale = true;
       if (walletDemo) {
-        await status.goto(origin + "/");
+        await status.goto(origin + "/planner");
         await summary.getByText("Read directly from devnet").waitFor();
         const walletBalances = status
           .getByLabel("Verified wallet balances")

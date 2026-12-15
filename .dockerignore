@@ -12,6 +12,7 @@
 !apps/web/app/**/*.tsx
 !apps/web/app/**/*.css
 !apps/web/app/**/*.svg
+!apps/web/app/folio-envelope.webp
 !apps/web/components/**/*.tsx
 !apps/web/lib/**/*.ts
 !apps/worker/src/**/*.ts

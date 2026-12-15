@@ -216,7 +216,7 @@ export function Portfolio() {
         title="Mandates"
         description="Track new cash receipts, review your limits and return unused tokens."
       >
-        <Link href="/" className="btn primary">
+        <Link href="/planner" className="btn primary">
           <Plus />
           New request
         </Link>

@@ -8,13 +8,14 @@ import {
   ChevronDown,
   Copy,
   ExternalLink,
+  Info,
   LogOut,
   Moon,
   Sun,
   Wallet,
   X,
 } from "lucide-react";
-import { useWallet } from "./PrivyProvider";
+import { useWallet, WalletProvider } from "./PrivyProvider";
 import { accountURL, shorten, signatureURL } from "../lib/format";
 
 export function Dialog({
@@ -140,7 +141,12 @@ export function TxLink({ signature }: { signature: string }) {
 }
 export function Logo() {
   return (
-    <Link className="brand" href="/" aria-label="FolioCash home">
+    <Link
+      className="brand"
+      href="/"
+      prefetch={false}
+      aria-label="FolioCash home"
+    >
       <svg width="35" height="35" viewBox="0 0 40 40" aria-hidden="true">
         <path fill="var(--brand)" d="M6 5a2 2 0 0 1 2-2h28l-6 9H16v14L6 36z" />
         <path fill="var(--brand-two)" d="M19 15h13l-6 9h-7zm-3 13v9H7z" />
@@ -149,7 +155,7 @@ export function Logo() {
     </Link>
   );
 }
-function ThemeToggle() {
+export function ThemeToggle() {
   return (
     <button
       type="button"
@@ -215,30 +221,40 @@ export function WalletButton({
           else setShow(true);
         }}
       >
-        <Wallet />
-        {!ready
-          ? delayed
-            ? "Reload"
-            : "Loading…"
-          : account
-            ? shorten(account.address, 4)
-            : authenticated
-              ? "Choose wallet"
-              : label}
+        {configured ? <Wallet /> : <Info />}
+        {!configured
+          ? "Preview"
+          : !ready
+            ? delayed
+              ? "Reload"
+              : "Loading…"
+            : account
+              ? shorten(account.address, 4)
+              : authenticated
+                ? "Choose wallet"
+                : label}
         {account && <ChevronDown />}
       </button>
       {show && (
         <Dialog
-          title={configured ? "Operating wallet" : "Devnet sign-in unavailable"}
+          title={configured ? "Operating wallet" : "About this preview"}
           close={() => setShow(false)}
         >
           {!configured ? (
             <div className="stack">
               <p>
-                This site hasn’t enabled Privy sign-in yet. You can still save a
-                cash target in this browser. Holdings, quotes and approvals
-                require a connected wallet.
+                You can save a cash target in this browser and inspect a
+                completed devnet sale. Sign-in, live quotes and automatic sales
+                are off here. No funds move when you save a draft.
               </p>
+              <Link
+                className="text-link"
+                href="/#receipt"
+                prefetch={false}
+                onClick={() => setShow(false)}
+              >
+                See how one wallet received 100 Test USD <ArrowUpRight />
+              </Link>
               <Link
                 className="text-link"
                 href="/evidence#recovery"
@@ -319,16 +335,27 @@ export function WalletButton({
   );
 }
 
+// The public homepage works without booting an identity or wallet provider.
+export function AppFrame({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  if (path === "/") return children;
+  return (
+    <WalletProvider>
+      <Shell>{children}</Shell>
+    </WalletProvider>
+  );
+}
+
 const nav = [
-  ["/", "Planner"],
+  ["/planner", "Planner"],
   ["/portfolio", "Mandates"],
   ["/evidence", "Evidence"],
 ] as const;
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const active =
-    path === "/" || path === "/mandates/new"
-      ? "/"
+    path === "/planner" || path === "/mandates/new"
+      ? "/planner"
       : path === "/evidence"
         ? path
         : "/portfolio";

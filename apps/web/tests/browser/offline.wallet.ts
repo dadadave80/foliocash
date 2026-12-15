@@ -131,8 +131,8 @@ test("an unreachable Privy service preserves drafting and owner instructions wit
     return route.abort("internetdisconnected");
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
-  await expect(page).toHaveURL(baseURL + "/");
+  await page.goto("/planner");
+  await expect(page).toHaveURL(baseURL + "/planner");
   await expect(page).toHaveTitle(/Cash planner.*FolioCash/);
   const target = page.getByLabel("Additional cash target");
   await target.fill("317.001");
@@ -329,7 +329,7 @@ test("the signed-out chooser exposes detected Solana wallets without connecting 
       return route.fulfill({ headers, status: 503, body: "Directory offline" });
     return route.abort("internetdisconnected");
   });
-  await page.goto("/");
+  await page.goto("/planner");
   const signIn = page
     .getByRole("button", { name: "Sign in", exact: true })
     .first();

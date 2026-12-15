@@ -14,6 +14,7 @@ import {
   SourceName,
 } from "./Common";
 import { ServiceHealth } from "./ServiceHealth";
+import { useWallet } from "./PrivyProvider";
 import { Address, CopyButton } from "./Shell";
 
 function Launch({ config }: { config: DevnetConfig }) {
@@ -116,17 +117,22 @@ function Command({ children, label }: { children: string; label: string }) {
   );
 }
 function IndependentRecovery() {
+  const { configured } = useWallet();
   return (
     <section className="panel inset stack" id="recovery">
       <h2>Independent recovery</h2>
       <p>
-        In Mandates, the owner can cancel and recover directly on Solana devnet.
+        {configured
+          ? "In Mandates, the owner can cancel and recover directly on Solana devnet."
+          : "This preview cannot sign transactions. Owners can still recover their tokens directly on Solana devnet."}{" "}
         The public SDK also works without this website, the planner, market data
         or liquidity.
       </p>
-      <Link className="text-link" href="/portfolio">
-        Open your mandates <ArrowRight />
-      </Link>
+      {configured && (
+        <Link className="text-link" href="/portfolio">
+          Open your mandates <ArrowRight />
+        </Link>
+      )}
       <h3>Using the CLI</h3>
       <p>
         Save your mandate address and the trusted program address before going
@@ -294,8 +300,9 @@ function DataGuide() {
   );
 }
 export function Evidence() {
+  const { configured } = useWallet();
   const status = useResource(
-    "status",
+    configured ? "status" : null,
     api.health,
     "The planner service is unavailable.",
     30_000,
@@ -349,17 +356,27 @@ export function Evidence() {
           <section id="status" className="panel inset stack">
             <div className="row wrap between">
               <h2>Service status</h2>
-              <button
-                className="btn bare small"
-                type="button"
-                onClick={status.refresh}
-                disabled={status.pending}
-              >
-                <RefreshCw />
-                Refresh
-              </button>
+              {configured && (
+                <button
+                  className="btn bare small"
+                  type="button"
+                  onClick={status.refresh}
+                  disabled={status.pending}
+                >
+                  <RefreshCw />
+                  Refresh
+                </button>
+              )}
             </div>
-            {status.loading ? (
+            {!configured ? (
+              <p>
+                Public preview. You can save a draft and inspect the{" "}
+                <Link href="/#receipt" prefetch={false}>
+                  <u>completed devnet sale</u>
+                </Link>
+                . Wallet sign-in, live quotes and automatic sales are off here.
+              </p>
+            ) : status.loading ? (
               <Loading label="Checking planner" />
             ) : status.data ? (
               <ServiceHealth health={status.data} />

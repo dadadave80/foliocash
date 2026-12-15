@@ -1,4 +1,5 @@
 import { SOURCE_INDICES, type DevnetConfig } from "@foliocash/contracts";
+import Link from "next/link";
 import { assets } from "../lib/format";
 import { Credit, SourceName } from "./Common";
 import { WalletButton, Address } from "./Shell";
@@ -70,15 +71,31 @@ export function EmptyHoldings({ config }: { config: DevnetConfig | null }) {
       <div className="empty-wallet">
         <Folio />
         <div className="invitation">
-          <h3>{delayed ? "Wallet connection delayed" : "See your holdings"}</h3>
+          <h3>
+            {!configured
+              ? "Try a cash target"
+              : delayed
+                ? "Wallet connection delayed"
+                : "See your holdings"}
+          </h3>
           <p>
             {delayed
               ? "You can save a draft now. Reload to retry sign-in and see your holdings."
               : configured
                 ? "Use email, Google, or an installed Phantom or Solflare wallet."
-                : "Sign in to check balances and choose which assets to protect."}
+                : "This preview saves drafts on your device. Wallet sign-in, live quotes and sales are off."}
           </p>
-          <WalletButton label="Sign in" kind="secondary small" />
+          {configured ? (
+            <WalletButton label="Sign in" kind="secondary small" />
+          ) : (
+            <Link
+              href="/#receipt"
+              prefetch={false}
+              className="btn secondary small"
+            >
+              See the 100 Test USD sale
+            </Link>
+          )}
         </div>
       </div>
       <div className="supported">

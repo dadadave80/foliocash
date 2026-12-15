@@ -19,6 +19,12 @@ test.describe("Next.js without a configured identity or deployment", () => {
         requests.push(new URL(r.url()).pathname);
     });
     await page.goto("/");
+    const planner = page
+      .getByRole("main")
+      .getByRole("link", { name: "Open planner", exact: true });
+    await expect(planner).toHaveAttribute("href", "/planner");
+    await planner.click();
+    await expect(page).toHaveURL(/\/planner$/);
     const target = page.getByLabel("Additional cash target");
     await expect(target).toHaveValue("750");
     await target.fill("792.123456");
@@ -30,16 +36,20 @@ test.describe("Next.js without a configured identity or deployment", () => {
     await expect(
       page.getByRole("button", { name: "Draft saved" }),
     ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Sign in" })).toHaveCount(0);
+    await expect(
+      page.getByText(/Wallet sign-in, live quotes and sales are off/),
+    ).toBeVisible();
     await page
       .getByRole("banner")
-      .getByRole("button", { name: "Sign in" })
+      .getByRole("button", { name: "Preview" })
       .click();
     const dialog = page.getByRole("dialog", {
-      name: "Devnet sign-in unavailable",
+      name: "About this preview",
     });
-    await expect(dialog).toContainText("Privy");
+    await expect(dialog).toContainText("No funds move");
     await expect(dialog).toContainText(
-      "Holdings, quotes and approvals require",
+      "Sign-in, live quotes and automatic sales are off",
     );
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
@@ -74,7 +84,7 @@ test.describe("Next.js without a configured identity or deployment", () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 680 });
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.goto("/");
+    await page.goto("/planner");
     await expect(
       page.getByRole("button", { name: "Switch to light mode" }),
     ).toBeVisible();
@@ -102,7 +112,7 @@ test.describe("Next.js without a configured identity or deployment", () => {
   }) => {
     await page.goto("/portfolio");
     await expect(
-      page.getByRole("heading", { name: "Sign in to see your mandates" }),
+      page.getByRole("heading", { name: "Explore a completed mandate" }),
     ).toBeVisible();
     await page.goto("/mandates/new");
     await expect(
@@ -140,7 +150,7 @@ test.describe("Next.js without a configured identity or deployment", () => {
     page,
   }) => {
     await page.emulateMedia({ colorScheme: "light" });
-    await page.goto("/");
+    await page.goto("/planner");
     await page.evaluate(() => document.fonts.ready);
     for (const [width, height] of [
       [1366, 768],

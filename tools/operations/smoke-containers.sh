@@ -54,7 +54,7 @@ env -i PATH="$PATH" bun --no-env-file -e '
     mkdirSync(dir, { mode: 0o700 });
     const files = payload(process.cwd(), role);
     const required = role === "web"
-      ? ["apps/web/app/page.tsx", "artifacts/proof-status.json"]
+      ? ["apps/web/app/page.tsx", "apps/web/app/planner/page.tsx", "apps/web/app/folio-envelope.webp", "artifacts/proof-status.json"]
       : ["apps/worker/src/main.ts", "tools/operations/start-worker.ts", "tools/install-handoff.ts"];
     for (const p of [".dockerignore", "artifacts/bootstrap-manifest.json", ...required])
       assert.ok(files.has(p), "Missing " + role + " input " + p);
@@ -581,7 +581,16 @@ probe() {
     const proof = await (await request(web+"/api/verification")).json();
     assert.equal(proof.theoremCount,64);
     assert.equal(proof.upgradeAuthority,null);
-    const page = await request(web+"/");
+    const home = await request(web+"/");
+    assert.equal(home.status,200);
+    const html = await home.text();
+    assert.match(html,/Open planner/);
+    const image = html.match(/\/_next\/static\/media\/folio-envelope\.[a-zA-Z0-9_.-]+\.webp/);
+    assert.ok(image,"Missing receipt envelope asset");
+    const asset = await request(web+image[0]);
+    assert.equal(asset.status,200);
+    assert.equal(asset.headers.get("content-type"),"image/webp");
+    const page = await request(web+"/planner");
     assert.equal(page.status,200);
     assert.match(await page.text(),/FolioCash/i);
     console.log("Both health probes, private service auth, paused readiness and public draft passed");

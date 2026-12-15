@@ -78,7 +78,7 @@ test("an external recipient survives editing, requires separate consent and rema
   expect(await metric(page, "sends")).toBe("1");
   expect(JSON.parse((await metric(page, "sentKeys"))!)).toContain(recipient);
   await expect(page.getByText(recipient, { exact: true })).toBeVisible();
-  await page.goto("/");
+  await page.goto("/planner");
   await expect(page.getByLabel("Cash recipient", { exact: true })).toHaveValue(
     "owner",
   );
@@ -161,7 +161,7 @@ test("an edited recipient is never restored over a later choice during a holding
   await retry.click();
   await expect(ready).toBeVisible();
   await expect(address).toHaveValue("manual edit");
-  await page.goto("/?edit=unrelated");
+  await page.goto("/planner?edit=unrelated");
   await expect(ready).toBeVisible();
   await expect(choice).toHaveValue("owner");
   expect(await metric(page, "prompt")).toBeNull();
@@ -449,7 +449,7 @@ test("an expired deadline takes priority over stale prices and requires a new co
   const previous = await metric(page, "foliocash.review");
   await page.clock.fastForward(900_000);
   const edit = page.getByRole("link", { name: "Set a new deadline" });
-  await expect(edit).toHaveAttribute("href", "/?edit=mandate");
+  await expect(edit).toHaveAttribute("href", "/planner?edit=mandate");
   await expect(page.getByText(/Reference prices have expired/)).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Refresh review" }),

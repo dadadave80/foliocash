@@ -1,0 +1,622 @@
+.home {
+  --page: min(1320px, 90%);
+  --ink: light-dark(#11201d, #f3f5ee);
+  --muted: light-dark(#455553, #b9c9c3);
+  --divider: light-dark(#d7d7ce, #35413d);
+  --accent: light-dark(#00584f, #7de0c6);
+  color: var(--ink);
+  background: light-dark(#f8f5ef, #101817);
+  overflow-x: clip;
+}
+.inner,
+.hero,
+.how,
+.faq,
+.foot {
+  width: var(--page);
+  margin-inline: auto;
+}
+.mast {
+  border-bottom: 1px solid var(--divider);
+}
+.mast .inner,
+.foot,
+.actions,
+.primary,
+.secondary,
+.home nav,
+.breakdown,
+.paid,
+.topline,
+.paper dl div,
+.faq summary {
+  display: flex;
+  align-items: center;
+}
+.mast .inner,
+.foot,
+.paper dl div,
+.topline,
+.faq summary {
+  justify-content: space-between;
+}
+.mast .inner {
+  min-height: 86px;
+}
+.home :global(.brand) {
+  font-size: clamp(1.4rem, 2vw, 1.825rem);
+  letter-spacing: -0.053em;
+}
+.home :global(.brand) svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+.home nav {
+  gap: clamp(22px, 3.7vw, 56px);
+}
+.home nav a {
+  min-height: 44px;
+  font-size: clamp(0.9rem, 1.2vw, 1.08rem);
+  color: var(--ink);
+  gap: 5px;
+}
+.home nav a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.actions {
+  gap: clamp(14px, 2.1vw, 35px);
+}
+.primary,
+.secondary {
+  gap: 0.45em;
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  font-weight: 590;
+  min-height: 3.05em;
+  width: fit-content;
+}
+.primary {
+  color: var(--button-ink);
+  background: var(--button);
+  padding: 0.65em 1.32em;
+  border-radius: 10px;
+  transition: background-color 0.18s;
+}
+.primary:hover {
+  background: var(--button-hover);
+  text-decoration: none;
+}
+.primary:active {
+  background: var(--button-active);
+}
+.mast .primary {
+  font-size: clamp(0.9rem, 1.16vw, 1.05rem);
+  min-height: 2.85em;
+  padding-inline: 1.15em;
+}
+.secondary {
+  color: var(--ink);
+  font-weight: 510;
+}
+.secondary:hover {
+  color: var(--accent);
+}
+.actions svg,
+.primary svg,
+.foot nav svg,
+.faq p svg,
+.breakdown svg {
+  width: 1.16em;
+  height: 1.16em;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 51fr 49fr;
+  align-items: center;
+  padding: clamp(18px, 2.3vw, 34px) 0 clamp(36px, 4vw, 66px);
+  position: relative;
+  isolation: isolate;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0 -12% 0 34%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      38deg,
+      transparent 35%,
+      #795d3722 42%,
+      transparent 47% 74%,
+      #68533124 83%,
+      transparent 89%
+    ),
+    radial-gradient(
+      ellipse at center,
+      light-dark(#dacfc190, #1046386b),
+      transparent 68%
+    );
+  filter: blur(20px);
+  mask-image: radial-gradient(
+    ellipse 63% 61% at 63% 50%,
+    black 55%,
+    transparent 100%
+  );
+}
+.copy {
+  padding-block: 3rem 1rem;
+}
+.copy h1,
+.home h2 {
+  font-weight: 720;
+  letter-spacing: -0.048em;
+  line-height: 1.01;
+  text-wrap: initial;
+}
+.copy h1 {
+  font-size: min(5.94vw, 5.45rem);
+}
+.copy h1 span {
+  color: var(--accent);
+}
+.copy > p {
+  margin-top: clamp(20px, 2.6vw, 38px);
+  max-width: 26em;
+  font-size: clamp(1.04rem, 1.55vw, 1.4rem);
+  line-height: 1.48;
+  letter-spacing: -0.016em;
+  text-wrap: pretty;
+}
+.copy .actions {
+  margin-top: clamp(25px, 3.1vw, 46px);
+}
+.copy .disclaimer {
+  margin-top: 1.35em;
+  font-size: clamp(0.82rem, 1.1vw, 1rem);
+  max-width: none;
+  color: var(--quiet);
+  text-wrap: balance;
+}
+/* The receipt is selectable HTML. Keep its print aligned to the paper as
+   the illustration scales, including in the dark theme. */
+.folio {
+  position: relative;
+  width: 92%;
+  justify-self: center;
+  margin: 0;
+  aspect-ratio: 1122/1402;
+  container-type: inline-size;
+}
+.envelope {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(1.3cqw 2cqw 0.9cqw #1e130f47)
+    drop-shadow(6cqw 5cqw 2.6cqw #1e130f38);
+}
+.paper {
+  position: absolute;
+  top: 14.6%;
+  left: 28.3%;
+  width: 54.5%;
+  transform: rotate(5.1deg);
+  transform-origin: 0 0;
+  color-scheme: light;
+  color: #182521;
+  font-size: 3.36cqw;
+  line-height: 1.15;
+  letter-spacing: -0.018em;
+}
+.topline {
+  padding-bottom: 3cqw;
+  border-bottom: 1px dashed #606762;
+}
+.topline strong {
+  font-weight: 690;
+  font-size: 4.52cqw;
+  letter-spacing: -0.045em;
+}
+.topline time {
+  font-size: 2.6cqw;
+  font-weight: 530;
+  text-transform: uppercase;
+}
+.amount {
+  display: block;
+  font-size: 7.48cqw;
+  letter-spacing: -0.055em;
+  font-weight: 720;
+  margin-top: 3.35cqw;
+  line-height: 1.06;
+}
+.paid {
+  gap: 1.55cqw;
+  margin-top: 1.6cqw;
+  font-size: 3.25cqw;
+}
+.paid svg {
+  width: 4cqw;
+  height: 4cqw;
+  background: #25733c;
+  border-radius: 50%;
+  color: white;
+  stroke-width: 3;
+  padding: 0.65cqw;
+}
+.paper dl {
+  margin-top: 3.5cqw;
+}
+.paper dl div {
+  min-height: 7cqw;
+  border-bottom: 1px solid #36484047;
+}
+.paper dt {
+  background: #256656;
+  color: white;
+  border-radius: 1.1cqw;
+  padding: 0.24em 0.7em;
+  font-size: 2.9cqw;
+  font-weight: 510;
+}
+.paper dl div:nth-child(2) dt {
+  background: #47598d;
+}
+.paper dl div:nth-child(3) dt {
+  background: #8b5e18;
+}
+.paper dd {
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.breakdown {
+  width: fit-content;
+  color: #00564a;
+  font-weight: 570;
+  gap: 0.25em;
+  font-size: 3.25cqw;
+  min-height: 24px;
+  margin-top: 2.7cqw;
+}
+.breakdown:focus-visible {
+  outline-color: #00564a;
+}
+.home h2 {
+  font-size: clamp(2.3rem, 4.15vw, 3.95rem);
+  line-height: 1.08;
+  letter-spacing: -0.049em;
+  text-wrap: balance;
+}
+.how {
+  padding-block: clamp(32px, 4vw, 60px) clamp(60px, 8vw, 120px);
+}
+.how ol {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(24px, 4vw, 68px);
+  padding: 0;
+  margin-top: clamp(36px, 4.2vw, 68px);
+  counter-reset: step;
+}
+.how li {
+  border-top: 1px solid var(--accent);
+  counter-increment: step;
+}
+.how li::before {
+  content: counter(step, decimal-leading-zero);
+  display: block;
+  margin: 1em 0 1.6em;
+  font-size: 1.08rem;
+  font-weight: 590;
+  color: var(--accent);
+}
+.how h3 {
+  font-size: clamp(1.4rem, 2vw, 1.85rem);
+  font-weight: 660;
+  letter-spacing: -0.035em;
+  margin-bottom: 0.5em;
+}
+.how p,
+.sale p,
+.faq p {
+  font-size: clamp(1rem, 1.3vw, 1.17rem);
+  text-wrap: pretty;
+  letter-spacing: -0.012em;
+}
+.sale {
+  background: light-dark(#033f36, #0d362f);
+  color: #fffdf6;
+}
+.sale .inner,
+.faq {
+  display: grid;
+  grid-template-columns: 0.92fr 1fr;
+  gap: 8%;
+  padding-block: clamp(70px, 7.5vw, 120px);
+}
+.sale .inner {
+  align-items: center;
+}
+.sale h2 span,
+.ledger tfoot {
+  color: #99ebcb;
+}
+.sale p {
+  color: #e2eee7;
+  max-width: 34ch;
+  margin-top: 1.35em;
+}
+.sale .date,
+.ledger p {
+  font-size: clamp(0.87rem, 1.1vw, 1rem);
+  color: #b7d4c9;
+  max-width: 54ch;
+}
+.sale .date {
+  margin-top: 2em;
+}
+.ledger {
+  min-width: 0;
+}
+.ledger table {
+  font-size: clamp(1rem, 1.4vw, 1.3rem);
+  white-space: normal;
+}
+.ledger td,
+.ledger th {
+  border-color: #558076;
+  padding: 1em 0;
+}
+.ledger th {
+  font-weight: 560;
+}
+.ledger thead th {
+  font-size: 0.86em;
+  color: #c5e5d9;
+  background: none;
+  padding-top: 0;
+}
+.ledger tfoot th,
+.ledger tfoot td {
+  font-size: 1.14em;
+  font-weight: 640;
+  border: 0;
+  padding-bottom: 0.45em;
+}
+.faq h2 {
+  max-width: 10ch;
+  margin-bottom: 0.6em;
+}
+.faq details {
+  border-bottom: 1px solid var(--divider);
+}
+.faq details:first-child {
+  border-top: 1px solid var(--divider);
+}
+.faq summary {
+  cursor: pointer;
+  list-style: none;
+  gap: 1em;
+  padding-block: 1.22em;
+  font-size: clamp(1.08rem, 1.45vw, 1.32rem);
+  font-weight: 590;
+  line-height: 1.35;
+  letter-spacing: -0.023em;
+}
+.faq summary::-webkit-details-marker {
+  display: none;
+}
+.faq summary:hover,
+.faq svg {
+  color: var(--accent);
+}
+.faq .primary svg {
+  color: inherit;
+}
+.faq summary svg {
+  height: 1.15em;
+  width: 1.15em;
+}
+.faq details[open] summary svg path:last-child {
+  display: none;
+}
+.faq p {
+  padding: 0 1em 1.55em 0;
+}
+.faq p a {
+  text-decoration: underline;
+}
+.faq p svg {
+  display: inline;
+  vertical-align: text-bottom;
+}
+.foot {
+  border-top: 1px solid var(--divider);
+  padding: 34px 0 50px;
+}
+.foot nav a {
+  font-size: 0.98rem;
+}
+@media (max-width: 1000px) {
+  .home {
+    --page: 92%;
+  }
+  .sale .inner,
+  .faq {
+    gap: 5%;
+  }
+  .copy {
+    padding-block: 1.5rem;
+  }
+  .folio {
+    width: 100%;
+  }
+  .copy > p {
+    max-width: 95%;
+  }
+  .mast .actions {
+    gap: 8px;
+  }
+  .mast .inner {
+    min-height: 74px;
+  }
+}
+@media (max-width: 780px) {
+  .home {
+    --page: min(90%, 570px);
+  }
+  .mast .inner {
+    flex-wrap: wrap;
+    padding-top: 12px;
+  }
+  .mast nav {
+    order: 1;
+    width: 100%;
+    margin-top: 5px;
+    justify-content: space-between;
+  }
+  .mast nav a {
+    font-size: 0.875rem;
+  }
+  .mast .primary {
+    min-height: 42px;
+  }
+  .hero,
+  .how ol,
+  .faq,
+  .sale .inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+  .hero {
+    padding: 44px 0 24px;
+  }
+  .hero::after {
+    inset: 45% -12% 0 -10%;
+  }
+  .copy {
+    padding: 0;
+  }
+  .copy h1 {
+    font-size: min(11.5vw, 4.55rem);
+  }
+  .copy > p {
+    max-width: 27em;
+    font-size: clamp(1rem, 4.4vw, 1.2rem);
+  }
+  .copy .actions {
+    gap: 6vw;
+  }
+  .copy .disclaimer {
+    font-size: clamp(0.8rem, 3.45vw, 0.9rem);
+  }
+  .folio {
+    width: min(100%, 475px);
+  }
+  .how li {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 20px;
+    padding-top: 20px;
+  }
+  .how li::before {
+    margin: 0;
+    grid-row: 1/3;
+  }
+  .how ol {
+    gap: 24px;
+  }
+  .how h3 {
+    margin: 0;
+  }
+  .sale .inner,
+  .faq {
+    padding-block: 54px;
+  }
+  .faq h2 {
+    max-width: none;
+  }
+  .sale p,
+  .ledger p {
+    max-width: none;
+  }
+  .sale .date {
+    margin-top: 1em;
+  }
+  .foot {
+    align-items: start;
+    flex-direction: column;
+    gap: 20px;
+    padding: 25px 0;
+  }
+  .foot nav {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0 20px;
+  }
+}
+@media (max-width: 460px) {
+  .mast .primary {
+    font-size: 0.82rem;
+    padding-inline: 0.9em;
+    gap: 0.25em;
+  }
+  .mast .actions {
+    gap: 3px;
+  }
+  .mast :global(.brand) {
+    font-size: 1.28rem;
+    gap: 3px;
+  }
+  .copy .actions {
+    gap: 5vw;
+  }
+  .primary,
+  .secondary {
+    font-size: clamp(0.875rem, 4vw, 1rem);
+  }
+  .primary {
+    padding-inline: 1em;
+  }
+  .folio {
+    width: 105%;
+  }
+  .ledger table {
+    font-size: clamp(0.88rem, 4vw, 1rem);
+  }
+  .ledger thead th {
+    font-size: 0.88em;
+  }
+  .ledger tfoot td,
+  .ledger tfoot th {
+    font-size: 1.05em;
+  }
+}
+@media (max-width: 360px) {
+  .mast .primary svg {
+    display: none;
+  }
+  .mast :global(.brand) {
+    font-size: 1.12rem;
+  }
+  .home nav a {
+    font-size: 0.82rem;
+  }
+  .copy .actions {
+    gap: 12px;
+  }
+  .copy .disclaimer {
+    font-size: 0.76rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .folio {
+    transition: transform 0.4s var(--ease);
+  }
+  .folio:has(.breakdown:hover),
+  .folio:focus-within {
+    transform: translateY(-5px) rotate(-1deg);
+  }
+}

@@ -115,6 +115,7 @@ export function payload(root: string, role: Role): Payload {
     paths.push(
       "apps/web/next.config.ts",
       "apps/web/tsconfig.json",
+      "apps/web/app/folio-envelope.webp",
       "artifacts/proof-status.json",
     );
     tree("apps/web/app", /\.(ts|tsx|css|svg)$/);

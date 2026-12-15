@@ -22,7 +22,11 @@ const font = readFileSync(
   ),
 ).toString("base64");
 let source: Buffer | undefined;
-export async function openTestWallet(page: Page, scenario: string, path = "/") {
+export async function openTestWallet(
+  page: Page,
+  scenario: string,
+  path = "/planner",
+) {
   source ??= execFileSync("bun", ["--no-env-file", pageScript], {
     maxBuffer: 8_000_000,
   });

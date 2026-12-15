@@ -23,7 +23,7 @@ export function TestPage({
         {note}
       </div>
       <Shell>
-        {path === "/" ? (
+        {path === "/planner" ? (
           <CashPlanner />
         ) : path === "/portfolio" ? (
           <Portfolio />

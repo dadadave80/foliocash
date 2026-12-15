@@ -917,6 +917,7 @@ test("release allowlist excludes credentials and journals, binds exact source an
       "apps/web/tsconfig.json",
       "apps/web/next.config.ts",
       "apps/web/app/page.tsx",
+      "apps/web/app/folio-envelope.webp",
       "apps/web/components/A.tsx",
       "apps/web/lib/server/api.ts",
       "apps/worker/src/main.ts",
@@ -953,6 +954,7 @@ test("release allowlist excludes credentials and journals, binds exact source an
       "tools/bootstrap/index.ts",
       "apps/worker/src/dev-keypair.json",
       "apps/web/app/.env.local",
+      "apps/web/app/private-screenshot.webp",
       ".local/worker.sqlite",
       "tools/operations/release.ts",
       "tools/stage-handoff.ts",
@@ -972,6 +974,8 @@ test("release allowlist excludes credentials and journals, binds exact source an
       web: payload(root, "web"),
       worker: payload(root, "worker"),
     };
+    expect(files.web.has("apps/web/app/folio-envelope.webp")).toBeTrue();
+    expect(files.worker.has("apps/web/app/folio-envelope.webp")).toBeFalse();
     const stage = mkdtempSync(join(root, "stage-"));
     stagePayload(stage, files.web);
     expect(await Bun.file(join(stage, "Dockerfile")).text()).toBe("web");
