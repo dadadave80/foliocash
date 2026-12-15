@@ -244,6 +244,7 @@ const evidenceFiles = [
   "public-devnet-probe",
   "extraction-probe",
   "program-local",
+  "deployment-local",
   "bootstrap-local",
   "service-local",
   "worker-local",

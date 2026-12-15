@@ -14,7 +14,7 @@ check_validator_namespace() {
 
 run_validator_suites() {
   local suite
-  for suite in test:validator test:bootstrap:validator test:worker:validator \
+  for suite in test:validator test:deployment:validator test:bootstrap:validator test:worker:validator \
     test:services:validator test:cli:validator test:restore:validator; do
     echo "Isolated validator suite $suite"
     bun --no-env-file run "$suite" || return "$?"

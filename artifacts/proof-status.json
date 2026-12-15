@@ -1,9 +1,9 @@
 {
-  "checkedAt": "2026-12-14T21:52:02.082Z",
+  "checkedAt": "2026-12-15T02:52:36.137Z",
   "status": "verified",
   "route": "translated_core",
   "label": "Lean-checked properties of the translated Rust accounting core.",
-  "sourceCommit": "0bf3e12180d322e62a88cf49925ac3a7115d2ee3",
+  "sourceCommit": "6f216a310cd75ae67a82a20fd86c6e61db47f406",
   "workingProofChanges": false,
   "hashes": {
     "Cargo.lock": "5f96eac51c5ee316de555740c9766bc72a6716f6dc9333b46d2b99140a9c6107",
@@ -54,7 +54,7 @@
     "proofs/lean-toolchain": "582a63f8f9c5128067b688778c1051cf1464c3ca9d57b9325025c051c29b774a",
     "rust-toolchain.toml": "a28f5dcc5cbeb3fe45425efaf10a4bb1a46cd22b50af04328f394b39a3fd1636",
     "test-vectors/core/boundaries.json": "fdf4be77d0bcc411d3ce902884a46651128d3a247e6b07af97e279d2ab3b7c9c",
-    "tools/build-sbf.sh": "f44bc102aebc69fb61301608ec8af00afa5cb06b2aae9451744d7da26847f45d",
+    "tools/build-sbf.sh": "320c3a78be2cfa35ffe14f18a4e90f261387698ed5b4ea79c82388ab8f6e54ce",
     "tools/check-proof-status.ts": "63c3a411cfcdfb983f4b63c790025aab29ec62e689b5400eeb78b1bc8df66727",
     "tools/extract-core.sh": "ab45da734e0a14115d0aaa9e625023893bbaf3cab9774b1692e7afafaad6eaf8",
     "tools/install-extraction.sh": "1605c592f63feb557a6ebb091c9400746887864175922b1c4b17e9279411a1f1"
@@ -104,43 +104,43 @@
   "checks": [
     {
       "name": "Review pinned Rust, generated code, wrapper and proof inputs",
-      "elapsedMs": 10
+      "elapsedMs": 6
     },
     {
       "name": "Verify toolchain, binaries and pinned Lake imports",
-      "elapsedMs": 2798
+      "elapsedMs": 5930
     },
     {
       "name": "cargo test --locked --offline -p mandate-core --test transitions --test properties",
-      "elapsedMs": 239
+      "elapsedMs": 92
     },
     {
       "name": "bash tools/extract-core.sh",
-      "elapsedMs": 2520
+      "elapsedMs": 3539
     },
     {
       "name": "cd proofs && lake --wfail build",
-      "elapsedMs": 5427
+      "elapsedMs": 42402
     },
     {
       "name": "cd proofs && lake env lean -DwarningAsError=true FolioCash/AxiomAudit.lean",
-      "elapsedMs": 10274
+      "elapsedMs": 2706
     },
     {
       "name": "Match elaborated statements and transitive axiom lists",
-      "elapsedMs": 1
+      "elapsedMs": 2
     },
     {
       "name": "Reject absent audits, changed types, unsupported trust and input drift",
-      "elapsedMs": 9
+      "elapsedMs": 5
     },
     {
       "name": "cd proofs && LEAN_NUM_THREADS=1 lake env leanchecker --verbose --fresh FolioCash.AxiomAudit",
-      "elapsedMs": 126568
+      "elapsedMs": 131178
     },
     {
       "name": "Confirm checked inputs did not change during verification",
-      "elapsedMs": 21
+      "elapsedMs": 18
     }
   ],
   "theorems": {

@@ -1,0 +1,636 @@
+{
+  "scope": "Local validator · synthetic ledger, fixture program and separate disposable upload payer",
+  "checkedAt": "2026-12-15T02:54:49.145Z",
+  "genesis": "6hnVYSqAHWWkrMuFMLA1X13jKWpgUHEJk2Bgfw9eiUSq",
+  "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
+  "validatorSha256": "536dc12a49e399791ee088b498d557d78985dd5e271e483349cbad4c46cb0c9d",
+  "funding": {
+    "status": "finalized",
+    "slot": "6",
+    "signature": "aysXpV1px3UgbswGoJcHLd52YPCQEFjoFAakx5TApYF3hzDfEsf5vRYe3ossGiAjsGxsSN6dVq9MiQL8g2jdXCn",
+    "submissions": 1,
+    "resumed": true,
+    "feeLamports": "5000",
+    "debitLamports": "1570005000",
+    "payerAfterLamports": "429995000",
+    "credits": [
+      {
+        "role": "upgradeAuthority",
+        "address": "2fYLyRszFhVjhna6rzTzoQ1L6oLAnMrFRczQs5JuVZzf",
+        "lamports": "350000000"
+      },
+      {
+        "role": "bootstrapAuthority",
+        "address": "BuUp8qvjJJPeb8iRSJQsDqY18DYvaFabaF9LYeDdFMY5",
+        "lamports": "720000000"
+      },
+      {
+        "role": "liquidityAuthority",
+        "address": "59E1rLQomvrvgfK6kxQaZX9QJGTvyjhESsgRu96ZbaJc",
+        "lamports": "500000000"
+      }
+    ],
+    "grantAfterLamports": "0",
+    "relayerAfterLamports": "0"
+  },
+  "upload": {
+    "status": "finalized",
+    "roles": {
+      "program": "4sEfKA7xyaHwZHR97MEZdZVdkhDSinYojbb5ip9nDQ3o",
+      "buffer": "Fy7VWdgFWdHdPPsxev2h2aqp5vn3PAPH7QN1yQt4y8nR",
+      "authority": "9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj"
+    },
+    "programData": "4xJKZMbvWg4oRfzxYcPJVrjzDwzarTXJbgL3uDFsrzpp",
+    "activationSlot": "1640",
+    "executableBytes": 67024,
+    "programDataBytes": 67069,
+    "bufferClosed": true,
+    "interruptedAfter": [
+      "465S4njSS1GZKHqVdFbU4dwSFhTKZGyYzqzCcxSaMUH3ntwhaqynoVxzHr7NqUMtn9B37GY81f9U4X5T6Y2PiXrA",
+      "4V4JeGiGw8VBjVDwuByd9DnDr4x45D8oqAiW3rgxJiRgiDsxMD39dyb45AajDyy1hBTdCULiJHb6tUFtsZX1YU89"
+    ],
+    "submissions": 72,
+    "accountRent": "468832560",
+    "bufferRent": "467635440",
+    "networkFees": "370000",
+    "observedDebitLamports": "469202560",
+    "rows": [
+      {
+        "name": "initialize",
+        "signature": "465S4njSS1GZKHqVdFbU4dwSFhTKZGyYzqzCcxSaMUH3ntwhaqynoVxzHr7NqUMtn9B37GY81f9U4X5T6Y2PiXrA",
+        "slot": "38",
+        "debitLamports": "467645440",
+        "bytes": 412,
+        "signatures": 2
+      },
+      {
+        "name": "write-0",
+        "signature": "4V4JeGiGw8VBjVDwuByd9DnDr4x45D8oqAiW3rgxJiRgiDsxMD39dyb45AajDyy1hBTdCULiJHb6tUFtsZX1YU89",
+        "slot": "61",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-960",
+        "signature": "3AFnR7zbBagVdMedKtQ6zokjrFSziq8RATqy6HxZyr9gToTZYKqVXSdTYsM25KKFfsyYnKDWqsTBhVModdC8FUk3",
+        "slot": "79",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-1920",
+        "signature": "2u9YtnjvVfZGDSPnLooBf8efboGEEjub1MEEuGUSTKawGgmGy2Vn1oKzGSqeDyrimv6fv3CLkU68ZqHCpw3CdkZd",
+        "slot": "102",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-2880",
+        "signature": "4ffd9GZ2HXqrmq36Cd9W9Qdmq4pJM5Zojh4un6kZjcNuAkhePWkKuar9GzSEX61dDJuSjdKKN1KJJ6ACSt5jp4XM",
+        "slot": "125",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-3840",
+        "signature": "K4qvCaQUjJAooRGWW4N5sSiFRc6ciM41K1cMYYCNpb5PfdtMeBPFm9S3yyAJELnVH5PoAWGg7QKVfNm7zydnhXF",
+        "slot": "147",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-4800",
+        "signature": "34bWB4Y1XGup5TDFhgGitjL5dMNRs5iSMUugf6Yykvot4qD1vNM7ERre1RWjcfPXFdLBjmCStQJwAUvZbzxpBfMF",
+        "slot": "170",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-5760",
+        "signature": "3m6V5XQZENUV8PkpYb5DYtUNLfieB6SYXCfoUL3kzij1LekY8tZhSdFcvh7ydkhiRnPjqynqtf6zwWzoXoqE3gNd",
+        "slot": "193",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-6720",
+        "signature": "2snXyUirSUePoVbXjcokiJwaNvby85FmoUWmTAacxzmCyZRb9dRGcpxddFwUN4scrydnAyAfBzeat9LjRh2F4Nzp",
+        "slot": "216",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-7680",
+        "signature": "5hRKxryEn9xrRpPimQJv2Trq3ao15q7S9EcCifjJxL8sQeyg3aYpaigJpu8xmjsYCxjQxzbatttgH4oUHmaW8tnY",
+        "slot": "239",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-8640",
+        "signature": "SvbCxFQMufn5F8buVMqUxFGqaVcdBg4HzpW2VKu4gHLzScaHkVd46tD6ti7GszCsVRtSm87DCxfDcu8J6BAnwpt",
+        "slot": "262",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-9600",
+        "signature": "34FzMgAuhMR2HQhsLmyfZhvQYnBNhWXxTUr4uhZRjASnkdoD76FK3yUcauhbppYeNFzhX1ZZTU1By5CyPP6qNmJK",
+        "slot": "285",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-10560",
+        "signature": "4e5LuwQZATEUZHhtpgZEaypnckWJKxW2JpTTHC5EsQZ9TtMgeyNgHrvaJ977p5PNjNSSD4g9oqiSa2PGTAFW1NKh",
+        "slot": "307",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-11520",
+        "signature": "4hfV1ZoWyLMyVifrWiCF9Jmyw74ueFr45p1ECk7WHwjYZcYeoc2d7XFmo3gA39HuNUHUw34r7xM1LESBQH94rwmf",
+        "slot": "330",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-12480",
+        "signature": "udJqXcQ2k2nJ4baG8wFnqkYmLcRn15dXc9TGPbpRd62uVULLUixAofG5deoYxPnraXnHohVQCd2mHqnChVG9UvJ",
+        "slot": "353",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-13440",
+        "signature": "Qg1JDkqFyz3yiXvutShEc6Zcfx6PEWZ86zcEjk1fgwpFUnrfwoQdBysJQRK7vkBAEFx853x9bS7LWPrFFefPLgW",
+        "slot": "375",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-14400",
+        "signature": "2r3AJx7zmXBhFCy9WowFgxREqt7zn3DuVt37ogJAC7BhnCqj5HkPtWe8e5UcuqGrqbyX1uXU3pVfkscfDJwRTe6g",
+        "slot": "398",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-15360",
+        "signature": "6ZZJYHSmkScddapx55iS2cC2BeXumCHgeqssGqBMyHJWX6HfzTwvH3bGhBsxMrKahEByv6BBFRfSoFmjLKBNc6Q",
+        "slot": "421",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-16320",
+        "signature": "4CXbtCP4BUXCFTZXWvn1eYPRTNaq7dVHwUrmcgcgc4CK18V5CrMgDp695iMPvLVRt91fiLyDwYfSicnWgEei5pdy",
+        "slot": "443",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-17280",
+        "signature": "5CLF9PGEdf8onCTCiMGQpyhCSJVfPeU2RuvcQBvdYXuuV57Tp9x8HScHbBPixf3K6YTMH7GYeaiozYQiEvy7Zjge",
+        "slot": "466",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-18240",
+        "signature": "3p3hqPkoLgeYUbGf6J5jU9mRfkHLkwf4MnuAr9zHbV5Q72WG35vUT6kaw31QGmJrtaxqUFesFoLxxujuYN2dheqQ",
+        "slot": "489",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-19200",
+        "signature": "4JR7ntgRywrQEHAMdwzWcpb6LQhXH3MPShRHXtncxzUHSeAvGxMNzCFnvFcPJowD1HcpCD6LzmFuU3j3zfBu2Azk",
+        "slot": "511",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-20160",
+        "signature": "3uMTijTj6DGD21Zw8js5vmeecX8wGYqasDNYK19DifaUHEwwcxRP7oB3BFJsyhKuBsFfdCptQwLho66sttqNfvK5",
+        "slot": "534",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-21120",
+        "signature": "5NACyWYMACQVTmrrGc4dvaoTNFKUpwAa9mSyW9v9Z1PCr7M3c5L7KmFuWir2rRLidzvrujdPZSn6yxyvxT3kNu7c",
+        "slot": "557",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-22080",
+        "signature": "2NvaQubuqnUURRBHiQg2rxwtKN84yqwfu2Pk957ZnfhfsjXvB6ixTFmVrdfx3ryjtoAJVr4UmXuxHGSnLvP923Ca",
+        "slot": "579",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-23040",
+        "signature": "5cDUV14BjXoof8ddiCqaJR9eF41mLeGVRgrzDSmJgvXubEqyYq7DXKQRjCMqcpM7rTBmATEWYQMeTudYmzHF4Gdq",
+        "slot": "602",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-24000",
+        "signature": "4Q43QrTjo2abXzQUsFWVh8f1x55yEJdbHP9bB9Xs9VZkMVj9GMemAedYqLUFm44hQm4ii4C6RneQP45kFGieJz8H",
+        "slot": "625",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-24960",
+        "signature": "3ikNdHw61mWpkHFDEEQqLVrsxw1rtrGxjtknJgw3odDR1cBtMxkQvEKRuUZoJ42zmb8f6BQMEeGEsAcAwLDLnQs4",
+        "slot": "647",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-25920",
+        "signature": "44jwTdFxyFdL2mMZkwpfHQ3SxqAhVnhDVT1y733M1ZovvFoZ6x6UJYUX2eGtxYbYvY9ahyMDwTVGEqBuXYB5Up55",
+        "slot": "670",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-26880",
+        "signature": "4LWCA5MJiEAW7NfgkRYYVGrrdPWvaKfzvaHFkBfSWqLSgng3mWhTMyDDvLMzwuMRdPFKKtcwRt8YmUBjf3GY5CJx",
+        "slot": "693",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-27840",
+        "signature": "4tAY9XpAPycoU1S6kCH1ToAjSgoLuzeRF25c9RZ5JSrpbHePQATfjgPRf1axiK7n4kqznofNMiV7DGeBmh16emyN",
+        "slot": "715",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-28800",
+        "signature": "62eCivYSu3yzfGqmY4JV1JtHSHmUxzzbQ2XVuQjkqCCLk4hsgfLcNihwZVxRj5urvrGCnu5MfwYH3K3UZvzou4tp",
+        "slot": "738",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-29760",
+        "signature": "zgV3UrVc24JX45w2fX5C9Y2EaDQxcqhA3DrdNn1i1wmeuX4UPm2gYFA719nHTTigBeeZTQ8SU6jiCCUDPNW5o3E",
+        "slot": "760",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-30720",
+        "signature": "2MiaCmQ13Lw3uo5bKVQRrD7sygJMEgVmPfbAkAZKh7X8fDpwDkenxEwPm7vgSmamfddZo4stnC6jqdmyi2MPkeC1",
+        "slot": "783",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-31680",
+        "signature": "3teSu9owN11tgPTTfhNJ6AKusdhsCpQUKSa4wvqFsVyAyUJHU754vcmf86aq7eUCHcKZG58r2cfZq8RQh5worTTy",
+        "slot": "805",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-32640",
+        "signature": "3rEUkAchxG4rhzGxqSQVQ6qQ6tvcRt2KnH4KrVWZo84frYdCd4KRPBiYk8TBLzmhmSoMyYtEhVztypMQzxqTdcjR",
+        "slot": "828",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-33600",
+        "signature": "W5Ng2HieRYkoP3WeLB7XmXKyQ5reCVQrqgQzW7oobyXsowZ11MadUA4r4c8rLERXEWuwfFyyvq2c5kwKB5fJ4MH",
+        "slot": "850",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-34560",
+        "signature": "2vkU8TuUqDBwt7YSzHGLdja8X4duuTABJmyAY2y6R7XwJDMWtprsjFcXH3mq3rnToTXP5ceZjasWxS6vxBVKdAGU",
+        "slot": "873",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-35520",
+        "signature": "Pngfe16zCen9Xb7ZL36iraAkWZXCPseMWGkU3Tri35s7CM2yzdHZr2Y1rpd6seHcoZNkWLrHkVG4PPnR3QzXaw4",
+        "slot": "896",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-36480",
+        "signature": "3c83qg1F9ASnBsfActkfc1dFQzGgsoBiTTGQozh4VxNuPTy42XAYLKqBtUxF32AMaV2fvgpbhKJCijW9jhwJiaPn",
+        "slot": "918",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-37440",
+        "signature": "3EazLxpyrZwHqah46A8PHY1H38Uv92gEug1TuxokzeQs8oQVkgGAh9KWZ6NnLRY53v9z5qxqp61rga7SPS35DnJy",
+        "slot": "941",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-38400",
+        "signature": "Y8kFAJL2bqt3nmrhSFKpDH2UW1sqMksksFpyoVkaFhmNHru6AqsVDpYe311UTBfzjQ64D2ZYaFDb9aXnk13JNYB",
+        "slot": "964",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-39360",
+        "signature": "3BbTwdhU7Lw63GSzsayEdNhBV9hXjJ2resy8taytq4Zwt3aa3PZ6RnQqExQKY5zELZPBxrNaZp7xh44U8SNhBjYp",
+        "slot": "987",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-40320",
+        "signature": "3mWCRMsDGAhVYC1qQzyqAEDQwgqJuRNeEZ5nV9HGzoZY9UumDmGuB5uPcoa8qtmbM8gy8Sa7EzTbYnJnbst7Qndr",
+        "slot": "1009",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-41280",
+        "signature": "2cywHjecxTzGpoPFZPiGjd1LXjTLnDnuJDtps3XfUaT5VZxYSwmKrkr8VzvQpcugaLx1F2G97qeLTNdvmYAityUV",
+        "slot": "1031",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-42240",
+        "signature": "4spMu92UX7eVPYEMcYsvaR7EsYCXwjntAD2ozcQmRTKXwVxChqtnkjYorzYbWK6QCLpZZ8cmXd6UPMtyw9vPUr2s",
+        "slot": "1054",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-43200",
+        "signature": "sYz3q3jZnKtrp8MyqYtGp4hCdGFvBPCP2pmgnMMbeGjSyBRVGA9hkEkd4hvoiwVDdSDKZnRn2wPEsuSYn6mRwza",
+        "slot": "1077",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-44160",
+        "signature": "5uKV4oecJLrDkWgZmQj3xKzQfoK9H4UUeQin5hrbfrP2D3t11nT3VzzpDPiwENvht2tr1Vhen2bYttCP93FudUvZ",
+        "slot": "1099",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-45120",
+        "signature": "23wLFe3WFVdBS5oKTiW6Bhwk8YnUibvETtXyWiYN3mGbjev2dvjbhC49BT7wSfZ2hGZ9ke1Qa7W8t3S7g74wGyRa",
+        "slot": "1122",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-46080",
+        "signature": "2QLzXwoDj2sGrKvknMRmrKbkEhd8X9EJYZeNtQ1rTMTL7hYbwyHS98WZmEXYHXTcAQTgi6JczjkCK2v2wbRswHCw",
+        "slot": "1145",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-47040",
+        "signature": "2NH9zA3ix9Bkk4BawUt1cgT5PYdFh1yiMgyDrzgh58jg3RHMz11R8E5mpchczs5gjSwojQiovxDLX9sr68dsExdu",
+        "slot": "1167",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-48000",
+        "signature": "3yMoK3nMJJshk6qygihbqCRuzAdsHyyDeypH7VCsUGznLXTY9A5AFXFmZmzkbCDeVaqmRr8vSYXgPKfa7BWYkLqs",
+        "slot": "1190",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-48960",
+        "signature": "4WVcTenynAwbV8KTqGBk4MntNFNRRp5cZGrAi1Zecm8UVSsRK8nte8gGmvXAUeBmYVyxJWtGGwmXskRJsq5kYUPy",
+        "slot": "1212",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-49920",
+        "signature": "25vhLxKrDBBhnQ4cjDmm1BVNDLADWBkRpHQZoGVMHsJYnLrprTdGC2XWsqh2mtgc7eyWgo1hfikEnsezeGB7SMGA",
+        "slot": "1235",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-50880",
+        "signature": "5SoTjJoe5rEsGB7FZn7XEp49UaYY7ByXLuBYh39M6Eunpu8GG7gSz4Pkt21st3ejh2QHAj5SxdY5cY6QYauqgfi8",
+        "slot": "1258",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-51840",
+        "signature": "2Xur3kMiQUrk6RFMAEkR9CJ9G9mAFVNfBTbA2DDbyCndPQAW1hASKkkks4kxwTX3azfpv4aH8GcfxyCMNxFhvNQK",
+        "slot": "1280",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-52800",
+        "signature": "24kCDGeRG8HS5c3W2nck1BHgJBXFVE4zsLkvUzoy1Ljc1XgvFVeTDiQxJcuGCa7toACzCKUh8KbqysLby99sSFmB",
+        "slot": "1303",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-53760",
+        "signature": "5e93LsFz7TjtpXk7C3A8TaVzyaUgZcpEkrxPE4uFX2ogB1gwuhn561mJ8zCBu1DM8yVK8TBLiCUZeTowJ1VyEAAx",
+        "slot": "1325",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-54720",
+        "signature": "5KBDEQTY92gLUuGU4h3oPPu6VXNfxbFLYTzRpcRtcZa9s12Jaa624HkEZBSQMLue3stKHyFB9i7BYmLNAMPJkkTL",
+        "slot": "1347",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-55680",
+        "signature": "2N9YGUSeL2ano8d6dV8EooA71VdF9bSdewrSSTPj4WF4WrwReHVj8PDGmsgEyChbfGKDeRJsx5GRtEEZ3hdobGYr",
+        "slot": "1370",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-56640",
+        "signature": "4C7tMo1ejf6JyBQAwBfRHxJWaCTupi87Y9tZEdAzrZKyprtAPLkKiSeouDCXYJVe6TSDMnWuappnzw7bkiFMFSjP",
+        "slot": "1393",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-57600",
+        "signature": "321Avkz11i5V4TFyX5xoPy8bqBZ29rJ7wxD8QZGAERdPchZtN9kUH42bJ1xpsnFdvKk9b23gvNG6p25YiCMcWeLN",
+        "slot": "1415",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-58560",
+        "signature": "eYV4CWonuHtU8yNvsJCBFYXBKQdneaCBc5poU1rGX1HhzyF94DXPHMUooQEWtKdKEr28QwedivZa7U1d8EesQbK",
+        "slot": "1439",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-59520",
+        "signature": "2hdQVSfzUwx6EVw4suzEGvYvBUfzW679sF8dFdUJdKuQkH1tJZQqmrRst6XcXEwLxfhJi6hZExiuWk2US9aV9Sns",
+        "slot": "1462",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-60480",
+        "signature": "5GJrvcFxx6x3yexWgBfdTEPiKtTJLdzCEN6zMyE5GpNYb3J7xCU9z1GQK3awGbB7FGC8aGo7MG7MLqBjTA2i6v2X",
+        "slot": "1484",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-61440",
+        "signature": "4QhgjSq3vEmFoMwbukCbefGJ8vVF3NBJxgy95dbNpjZmbFtnMVhJg75ZyAjZA6DyKBkPaQUU11n1HYiEvkXGxyew",
+        "slot": "1507",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-62400",
+        "signature": "34scssdgvt1qeWUBK4cGJRkeosFNiocGkVuCiCtY4GpYCumT9dD1Apk9QajKaTKkYB51CGeQn5ZeCg3ooSB6ZDVm",
+        "slot": "1529",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-63360",
+        "signature": "595KfzCECHFfhGZDRn2LVG3ygC3V5YoigAZnj8CbE24n4aexJU7S97QdjfPhqvt5VXhqutTnqarBAJQzxdEKp7ci",
+        "slot": "1552",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-64320",
+        "signature": "4zMRGNZnWoJNBzZkfMYbkjbTbPkUQ4ojJ6VNriTHeX94sKEdhC3gj1adNunkH9ScY9eW8cJC9iVfTJ98FZgwfyb",
+        "slot": "1575",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-65280",
+        "signature": "218GBMmRUjAicSjKyPEpcsrrJuEVTBT7Fhw65XPVngcZQv7ANU2TzS71XCtoyaPXNzGUPpqM1TfdPzmnApyHqdUK",
+        "slot": "1597",
+        "debitLamports": "5000",
+        "bytes": 1232,
+        "signatures": 1
+      },
+      {
+        "name": "write-66240",
+        "signature": "5v97x9gKoca76ujjrThoQZb2dwU3P7AvL2vMwNYLdjjzu6mHyUY2AYpgFypevKFuetugMq8TVo5CmDiGxTYYBQDu",
+        "slot": "1619",
+        "debitLamports": "5000",
+        "bytes": 1056,
+        "signatures": 1
+      },
+      {
+        "name": "deploy",
+        "signature": "3hTxw7Kb3ThDwd9wuKPjX3A67sztkfEKa5bcjRSDMJYaVpEsBZKQ9nw95ogKyCtH5TRB2WACoU2Bmkgt7zEbZM8V",
+        "slot": "1640",
+        "debitLamports": "1207120",
+        "bytes": 554,
+        "signatures": 2
+      }
+    ]
+  }
+}

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   bootstrapEvidence,
+  deploymentEvidence,
   cliEvidence,
   programEvidence,
   restoreEvidence,
@@ -9,7 +10,7 @@ import {
 } from "../evidence/local";
 import { verifyPlannerReport } from "../evidence/planner";
 import { manifestHash } from "@foliocash/service-auth";
-import { DEVNET_GENESIS_HASH } from "@foliocash/contracts";
+import { DEVNET_GENESIS_HASH, SYSTEM_PROGRAM } from "@foliocash/contracts";
 import {
   createBenchmarks,
   digest,
@@ -23,13 +24,70 @@ import program from "../../artifacts/program-local.json";
 import service from "../../artifacts/service-local.json";
 import worker from "../../artifacts/worker-local.json";
 import bootstrap from "../../artifacts/bootstrap-local.json";
+import deployment from "../../artifacts/deployment-local.json";
 import cli from "../../artifacts/cli-local.json";
 import restore from "../../artifacts/restore-local.json";
+
+test("operator evidence binds one transfer, the interrupted prefix, activation and the buffer refund", () => {
+  const { upload } = deploymentEvidence(deployment);
+  expect(upload.rows.length).toBe(72);
+  expect(upload.rows.reduce((n, t) => n + t.signatures, 0)).toBe(74);
+  expect(upload.rows.map((t) => t.bytes).reduce((a, b) => Math.max(a, b))).toBe(
+    1232,
+  );
+  type Report = typeof deployment;
+  const mutations: ((d: Report) => void)[] = [
+    (d) => (d.genesis = DEVNET_GENESIS_HASH),
+    (d) =>
+      (d.scope = "Production deployment validated by a synthetic validator"),
+    (d) => (d.funding.credits[1].address = SYSTEM_PROGRAM),
+    (d) => (d.funding.credits[1].lamports = "720000001"),
+    (d) => d.funding.submissions++,
+    (d) => (d.funding.grantAfterLamports = "1"),
+    (d) => d.upload.interruptedAfter.reverse(),
+    (d) => d.upload.submissions++,
+    (d) => (d.upload.programData = d.upload.roles.buffer),
+    (d) => d.upload.programDataBytes++,
+    (d) => (d.upload.rows[2].signature = d.funding.signature),
+    (d) => (d.upload.rows[3].name = d.upload.rows[2].name),
+    (d) => (d.upload.rows[5].slot = d.upload.rows[4].slot),
+    (d) => (d.upload.rows[3].debitLamports = "5001"),
+    (d) => d.upload.rows[6].bytes--,
+    (d) => (d.upload.rows[0].bytes = 1),
+    (d) => (d.upload.rows.at(-1)!.bytes = 1),
+    (d) => d.upload.rows[0].signatures--,
+    (d) => d.upload.rows.splice(4, 1),
+    (d) => (d.upload.activationSlot = d.upload.rows[4].slot),
+    (d) => {
+      d.upload.bufferRent = String(BigInt(d.upload.bufferRent) + 1n);
+      d.upload.rows[0].debitLamports = String(
+        BigInt(d.upload.rows[0].debitLamports) + 1n,
+      );
+      const last = d.upload.rows.at(-1)!;
+      last.debitLamports = String(BigInt(last.debitLamports) - 1n);
+    },
+    (d) =>
+      (d.upload.observedDebitLamports = String(
+        BigInt(d.upload.observedDebitLamports) + BigInt(d.upload.bufferRent),
+      )),
+    (d) => (d.upload.bufferClosed = false),
+  ];
+  for (const mutate of mutations) {
+    const bad = structuredClone(deployment);
+    mutate(bad);
+    expect(() => deploymentEvidence(bad)).toThrow();
+  }
+});
 
 test("local history checks reject failed receipts, affected rollback state, a missing CPI or a different genesis", () => {
   programEvidence(program);
   for (const mutate of [
     (d: typeof program) => (d.genesis = DEVNET_GENESIS_HASH),
+    (d: typeof program) =>
+      (d.program.toolchain.validatorSha256 = "0".repeat(64)),
+    (d: typeof program) =>
+      (d.program.toolchain.validator = "solana-test-validator 3.0.0"),
+    (d: typeof program) => (d.program.bootstrapAuthority = d.genesis),
     (d: typeof program) => (d.rows[5].receiptVerified = false),
     (d: typeof program) =>
       (d.gateSelfTest.rows[2].postStateDigest = "9".repeat(64)),

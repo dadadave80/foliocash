@@ -24,6 +24,9 @@ test("only the independently checked theorem and source inventory gets a histori
     { hashes: {} },
     { theorems: {} },
     { checks: [] },
+    { assumptions: [...report.assumptions, "Additional trusted component"] },
+    { exclusions: report.exclusions.slice(1) },
+    { correspondence: { ...report.correspondence, features: ["extra"] } },
     { label: "Verified app" },
   ]) {
     expect(proofSummary({ ...report, ...override }).theoremCount).toBe(0);

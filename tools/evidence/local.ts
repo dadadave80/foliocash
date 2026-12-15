@@ -1,11 +1,17 @@
 import { programInputs } from "../program-tests/inputs";
 import { strict as assert } from "node:assert";
 import { createHash } from "node:crypto";
-import { PublicKey } from "@solana/web3.js";
+import {
+  ComputeBudgetProgram,
+  PublicKey,
+  SYSVAR_CLOCK_PUBKEY,
+  SYSVAR_RENT_PUBKEY,
+} from "@solana/web3.js";
 import { z } from "zod";
 import {
   AddressSchema as address,
   CPMM_PROGRAM,
+  SYSTEM_PROGRAM,
   DEVNET_GENESIS_HASH,
   ExecuteBatchParamsSchema,
   ExecutionReceiptSchema as receipt,
@@ -35,6 +41,7 @@ import { allocations } from "../bootstrap/input";
 import { feeConfig } from "../bootstrap/funding";
 import { LABELS, metadataAddress } from "../bootstrap/mints";
 import { poolBinding } from "../bootstrap/pools";
+import { LOADER_V3, programDataAddress } from "../bootstrap/loader";
 
 const slot = positive;
 const bytes = z.int().positive().max(MAX_TRANSACTION_BYTES);
@@ -76,6 +83,160 @@ function chronological(slots: string[]) {
       BigInt(slots[i]) >= BigInt(slots[i - 1]),
       "Transaction history out of order",
     );
+}
+/** Cross-check the operator rehearsal without the deleted keys or ledger.
+ * The two stages use different payers because local validator rent differs
+ * from the unsigned funding estimate. A buffer refund reduces the last debit. */
+export function deploymentEvidence(input: unknown) {
+  const credit = (role: string, amount: string) =>
+    z.strictObject({
+      role: z.literal(role),
+      address,
+      lamports: z.literal(amount),
+    });
+  const d = local
+    .extend({
+      scope: z.literal(
+        "Local validator · synthetic ledger, fixture program and separate disposable upload payer",
+      ),
+      checkedAt: z.iso.datetime(),
+      programHash: hash,
+      validatorSha256: hash.refine((v) => !/^0+$/.test(v)),
+      funding: z.strictObject({
+        status: finalized,
+        signature,
+        slot,
+        submissions: z.literal(1),
+        resumed: yes,
+        feeLamports: z.literal("5000"),
+        debitLamports: positive,
+        payerAfterLamports: positive,
+        credits: z.tuple([
+          credit("upgradeAuthority", "350000000"),
+          credit("bootstrapAuthority", "720000000"),
+          credit("liquidityAuthority", "500000000"),
+        ]),
+        grantAfterLamports: z.literal("0"),
+        relayerAfterLamports: z.literal("0"),
+      }),
+      upload: z.strictObject({
+        status: finalized,
+        roles: z.strictObject({
+          program: address,
+          authority: address,
+          buffer: address,
+        }),
+        programData: address,
+        activationSlot: slot,
+        executableBytes: z
+          .int()
+          .positive()
+          .max(10485760 - 45),
+        programDataBytes: z.int().positive(),
+        bufferClosed: yes,
+        interruptedAfter: z.tuple([signature, signature]),
+        submissions: z.int().positive(),
+        accountRent: positive,
+        bufferRent: positive,
+        networkFees: positive,
+        observedDebitLamports: positive,
+        rows: z
+          .array(
+            z.strictObject({
+              name: z.string(),
+              slot,
+              signature,
+              debitLamports: positive,
+              bytes,
+              signatures: z.int().positive(),
+            }),
+          )
+          .min(3),
+      }),
+    })
+    .strict()
+    .parse(input);
+  const { funding: f, upload: u } = d;
+  const principal = f.credits.reduce((sum, c) => sum + BigInt(c.lamports), 0n);
+  assert.equal(BigInt(f.debitLamports), principal + BigInt(f.feeLamports));
+  assert.equal(
+    BigInt(f.debitLamports) + BigInt(f.payerAfterLamports),
+    2000000000n,
+  );
+  const keys = [...f.credits.map((c) => c.address), ...Object.values(u.roles)];
+  const reserved = [
+    SYSTEM_PROGRAM,
+    TOKEN_PROGRAM,
+    ATA_PROGRAM,
+    CPMM_PROGRAM,
+    CPMM_AUTHORITY,
+    LOADER_V3.toBase58(),
+    ComputeBudgetProgram.programId.toBase58(),
+    SYSVAR_CLOCK_PUBKEY.toBase58(),
+    SYSVAR_RENT_PUBKEY.toBase58(),
+    u.programData,
+  ];
+  assert.equal(
+    new Set([...keys, ...reserved]).size,
+    keys.length + reserved.length,
+  );
+  assert(keys.every((k) => PublicKey.isOnCurve(k)));
+  assert.equal(u.programData, programDataAddress(u.roles.program).toBase58());
+  assert.equal(u.programDataBytes, u.executableBytes + 45);
+  // Compare the two independently observed rent amounts on this synthetic
+  // ledger. The buffer has a 37-byte header. Each account adds 128 bytes.
+  const bufferSize = BigInt(128 + 37 + u.executableBytes);
+  const rate = BigInt(u.bufferRent) / bufferSize;
+  assert.equal(BigInt(u.bufferRent), rate * bufferSize);
+  assert.equal(
+    BigInt(u.accountRent),
+    rate * BigInt(128 + 36 + 128 + u.programDataBytes),
+  );
+  assert.equal(u.rows.length, Math.ceil(u.executableBytes / 960) + 2);
+  assert.equal(u.submissions, u.rows.length);
+  assert.deepEqual(
+    u.interruptedAfter,
+    u.rows.slice(0, 2).map((r) => r.signature),
+  );
+  identities([f, ...u.rows]);
+  let previous = BigInt(f.slot),
+    total = 0n,
+    fees = 0n;
+  for (const [i, row] of u.rows.entries()) {
+    const first = i === 0,
+      last = i === u.rows.length - 1;
+    const offset = (i - 1) * 960;
+    assert.equal(
+      row.name,
+      first ? "initialize" : last ? "deploy" : "write-" + offset,
+    );
+    assert(BigInt(row.slot) > previous);
+    previous = BigInt(row.slot);
+    assert.equal(row.signatures, first || last ? 2 : 1);
+    // Signed legacy layout with both compute-budget instructions. The
+    // compact length uses one byte for payloads shorter than 128 bytes.
+    const chunk = Math.min(960, u.executableBytes - offset);
+    const length = first
+      ? 412
+      : last
+        ? 554
+        : 271 + Number(chunk + 16 >= 128) + chunk;
+    assert.equal(row.bytes, length);
+    const fee = BigInt(row.signatures) * 5000n;
+    fees += fee;
+    const rent = first
+      ? BigInt(u.bufferRent)
+      : last
+        ? BigInt(u.accountRent) - BigInt(u.bufferRent)
+        : 0n;
+    assert.equal(BigInt(row.debitLamports), fee + rent);
+    total += BigInt(row.debitLamports);
+  }
+  assert.equal(String(previous), u.activationSlot);
+  assert.equal(String(fees), u.networkFees);
+  assert.equal(String(total), u.observedDebitLamports);
+  assert.equal(total, BigInt(u.accountRent) + fees);
+  return d;
 }
 // Local validators have a 5,000 lamport base fee and these harnesses all use
 // zero priority fees. A failed submission still pays for every signature.
@@ -212,8 +373,19 @@ export function programEvidence(input: unknown) {
       observedAt: z.iso.datetime(),
       program: z.object({
         sha256: hash,
+        bootstrapAuthority: z.literal(
+          "9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj",
+        ),
         fixture: yes,
         bytes: z.int().positive(),
+        toolchain: z.strictObject({
+          bun: z.literal("1.4.5"),
+          rustc: z.string().regex(/^rustc 1\.100\.1 /),
+          builder: z.literal("cargo-build-sbf 4.6.0"),
+          sbfRust: z.string().regex(/^rustc 1\.95\.0-dev /),
+          validator: z.literal("solana-test-validator 4.5.0"),
+          validatorSha256: hash.refine((v) => !/^0+$/.test(v)),
+        }),
         sourceSha256: hashes,
       }),
       cpmm: z.object({

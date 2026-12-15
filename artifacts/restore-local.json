@@ -1,12 +1,12 @@
 {
   "scope": "Isolated local validator and encrypted local SQLite files. Synthetic keys, reserves and benchmark inputs. No hosted storage, off-volume rehearsal or devnet claim.",
-  "checkedAt": "2026-12-14T22:24:00.679Z",
-  "genesis": "F8yvV744BjxBrTjxcadxfxc8s74N3geBwzzUaLdtwQ8f",
+  "checkedAt": "2026-12-15T02:52:50.512Z",
+  "genesis": "CkHxshuhf6UQwKryqWLKwFhvKYCSTufKUe3BKgwtBAYp",
   "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
   "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
   "anchor": {
     "name": "prefund",
-    "signature": "4t8ZLEeKo3w6RhspMrHxUpYvm8XgBzzDQPXFciVUHgMS6U6vDCSryYb1USfC9eSyDuws6NMHnDgMyA8cb2eAaj9x",
+    "signature": "3JCh4KLEDCmum9RgL5m7TENcrGXGpFwjeQkMmw1no27WhccMeQjDAtQtJg75yz44rvUiBPeKg1pWczKjzFDMZysP",
     "state": "finalized",
     "slot": "9",
     "minimumRetainedPerWallet": "890880",
@@ -27,17 +27,17 @@
     "relayerSpendableLamports": "0"
   },
   "starter": {
-    "signature": "5ijWhLVfvFMGckHVA4Tbz8Wvi5oZoWB8PyDAJnB1sCbdVdS35JU8peWKkMmNCfXDscNzd2kbE8LAhV884yLTEzJe",
+    "signature": "2Gfm2uFCvdEYGbtTH9qWE7LNf6vyatzKTSwy1aK8ZoDFDmvyyVKEhMe721G35pLLimYmiV75prduwjx4VfzMsGMn",
     "stage": "finalized",
     "slot": "10",
-    "sha256": "d06c72beb7030b8bff6cd70f479ec66eadb5d612a58777e8d886ea68cd47970a",
+    "sha256": "8d2626ee9b4eab4bd544d40d2edb8154259a80138a9dfea4fa77f4049eb9cba5",
     "reserved": "34999100"
   },
   "attempt": {
-    "signature": "4gDL6duaiNC7FNM5yejWaaYSmQVDpAxG9VMSXqRMbRde2hCzA16kMS1f1jXJXC2bbgRTf7Xb5ZpwRvfsxotx2Lbp",
+    "signature": "jj77ektxkzxu59A5namo4T6HxrYMrPKpA6T4XM8nuuh8mYiBBRzCEH8EVi4rARQw3FSKkSGd2UasSk9LuNKfPdW",
     "stage": "finalized",
     "slot": "13",
-    "sha256": "b043562a68cd4c288d185c93c4a00f5c13b871eb153c5198225d050ae95c7922",
+    "sha256": "04aa87f84f0d43ed4e71400feb961ba8708537859be1f2a450ea10c963857839",
     "reserved": "10000",
     "legs": 3,
     "newCash": "700000000",
@@ -46,8 +46,8 @@
   "snapshots": [
     {
       "name": "beforeGrant",
-      "lastBackupAt": 1797286995668,
-      "sha256": "f7a351bcb728717dc39a75bf2e13e1c2b8be53065758274cc5865a76b3c1dcaa",
+      "lastBackupAt": 1797303125411,
+      "sha256": "f478bbf71dee729955a9c0ceccd899652c20c8a647cde5f7fe5e0f2f43150abb",
       "bytes": 127020,
       "contextSlot": "14",
       "lastValidBlockHeight": "164",
@@ -57,8 +57,8 @@
     },
     {
       "name": "beforeAttempt",
-      "lastBackupAt": 1797286996096,
-      "sha256": "17aadf5b33107fd16b710ce67138ea5960b6a9eb28927d3a7eecbd1a6859531d",
+      "lastBackupAt": 1797303125845,
+      "sha256": "9769b922d8a459be9a06881ac6ec6d82b91415ca326194681175119726f127d9",
       "bytes": 127020,
       "contextSlot": "14",
       "lastValidBlockHeight": "164",
@@ -68,35 +68,35 @@
     },
     {
       "name": "unknownAttempt",
-      "lastBackupAt": 1797286996466,
-      "sha256": "48414c26c8451cf42ee28c436ff1fd4e04b6ebdae04030e282818cd0af98d72f",
+      "lastBackupAt": 1797303126229,
+      "sha256": "5fe85c57ddb5ee18ed2f71dd19ca8bd5050b95210c13334d060dd4789f7c2813",
       "bytes": 131116,
       "contextSlot": "14",
       "lastValidBlockHeight": "164",
       "earlyReleaseDenied": true,
       "status": "reconciled",
-      "archiveSha256": "48414c26c8451cf42ee28c436ff1fd4e04b6ebdae04030e282818cd0af98d72f",
+      "archiveSha256": "5fe85c57ddb5ee18ed2f71dd19ca8bd5050b95210c13334d060dd4789f7c2813",
       "finalizedHeight": "166",
       "finalizedSlot": "166",
       "grants": 1,
       "attempts": 1,
-      "checkedAt": 1797287040655
+      "checkedAt": 1797303170487
     },
     {
       "name": "finalized",
-      "lastBackupAt": 1797286996884,
-      "sha256": "8d348b7db578e1024dc06035545529ef5147d1473e1ec60f885d8edc06a9427a",
+      "lastBackupAt": 1797303126647,
+      "sha256": "3988e18f944c2e376f2fc607801940b6f8c7b31b2104dcb2312e19c246afe125",
       "bytes": 131116,
       "contextSlot": "14",
       "lastValidBlockHeight": "164",
       "earlyReleaseDenied": true,
       "status": "reconciled",
-      "archiveSha256": "8d348b7db578e1024dc06035545529ef5147d1473e1ec60f885d8edc06a9427a",
+      "archiveSha256": "3988e18f944c2e376f2fc607801940b6f8c7b31b2104dcb2312e19c246afe125",
       "finalizedHeight": "166",
       "finalizedSlot": "166",
       "grants": 1,
       "attempts": 1,
-      "checkedAt": 1797287040674
+      "checkedAt": 1797303170505
     }
   ],
   "restoredGrantCount": "1",

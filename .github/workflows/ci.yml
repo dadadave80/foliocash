@@ -81,7 +81,7 @@ jobs:
         run: |
           cargo fetch --locked --manifest-path tools/loader-svm/Cargo.toml
           bun run test:loader
-      - name: Run the six validator suites with only loopback available
+      - name: Run the seven validator suites with only loopback available
         run: bash tools/operations/isolated-validator.sh
 
   proof:

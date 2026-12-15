@@ -57,9 +57,10 @@ test("the offline check requires a new network namespace, only active loopback a
   }
 });
 
-test("the harness orders all six offline suites and stops at the original failure", () => {
+test("the harness orders all seven offline suites and stops at the original failure", () => {
   const suites = [
     "test:validator",
+    "test:deployment:validator",
     "test:bootstrap:validator",
     "test:worker:validator",
     "test:services:validator",

@@ -1,6 +1,7 @@
 /** Initial Loader V3 deployment only. A preview never opens a signer or journal.
  * A live run uses the exact same instructions, one finalized step at a time. */
 import { existsSync } from "node:fs";
+import type { Keypair } from "@solana/web3.js";
 import {
   AddressSchema,
   HashSchema,
@@ -170,6 +171,99 @@ export function checkUploadStep(
   } else verifyBuffer(bank.buffer, roles, amounts, bytes, step.prefix);
 }
 
+/** The same signed journal and per-step guards back the operator and
+ * isolated validator harness. Callers must check activation independently. */
+export async function performUpload({
+  rpc,
+  roles,
+  bytes,
+  registryAddress,
+  journal,
+  quote,
+  payer,
+  buffer,
+  program,
+  mode,
+}: {
+  rpc: DevnetRpc;
+  roles: UploadRoles;
+  bytes: Uint8Array;
+  registryAddress: string;
+  journal: BootstrapJournal;
+  quote: Awaited<ReturnType<typeof quoteUpload>>;
+  payer: Keypair;
+  buffer: Keypair;
+  program: Keypair;
+  mode: "initial" | "resume";
+}) {
+  const { amounts, quotedFees, summary } = quote;
+  const steps = uploadSteps(roles, bytes, amounts);
+  if (
+    payer.publicKey.toBase58() !== roles.authority ||
+    buffer.publicKey.toBase58() !== roles.buffer ||
+    program.publicKey.toBase58() !== roles.program ||
+    quotedFees.length !== steps.length ||
+    BigInt(summary.grossLimitRequired) > journal.max
+  )
+    throw Error("Upload role or limit mismatch");
+  const terms = {
+    amounts,
+    accountRent: summary.accountRent,
+    fees: quotedFees.map(String),
+  };
+  checkSchedule(journal, terms, mode === "initial");
+  const verify = uploadVerifier(roles, bytes, steps, terms);
+  journal.checkSequence(steps.map((s) => s.name));
+  if (mode === "resume" && !journal.get(steps[0].name))
+    throw Error("No deployment signature to resume");
+  let last: { signature: string; slot: string } | undefined;
+  for (const [i, step] of steps.entries()) {
+    // A restart reconciles each existing signed message byte for byte.
+    // Never use fresh identities, adopt an old buffer or upgrade a program.
+    const guard = async (debit: bigint, message: Uint8Array) => {
+      const current = await openingBank(
+        rpc,
+        roles,
+        registryAddress,
+        last?.slot,
+      );
+      checkUploadStep(current, step, roles, amounts, bytes);
+      const fee = await feeFor(rpc, message);
+      const rentDelta =
+        step.name === "initialize"
+          ? BigInt(amounts.buffer)
+          : step.name === "deploy"
+            ? BigInt(summary.accountRent) - BigInt(amounts.buffer)
+            : 0n;
+      if (
+        fee !== quotedFees[i] ||
+        debit !== fee + rentDelta ||
+        BigInt(current.payerLamports) <
+          debit + BigInt(summary.retainedLamports) ||
+        (i === 0 &&
+          BigInt(current.payerLamports) <
+            BigInt(summary.requiredWorkingLamports))
+      )
+        throw Error("Deployment debit or working balance changed");
+    };
+    const op = new Operator(rpc, journal, payer, async (row, raw) => {
+      const check = await verify(i, row, BigInt(last?.slot ?? "0"));
+      await check(raw);
+    });
+    last = await op.perform(
+      step.name,
+      { ...uploadBudget, instructions: step.instructions },
+      step.extra === "buffer"
+        ? [buffer]
+        : step.extra === "program"
+          ? [program]
+          : [],
+      guard,
+    );
+  }
+  return last;
+}
+
 export async function deployProgram(
   env: Record<string, string | undefined>,
   args: ReturnType<typeof deploymentArgs>,
@@ -225,11 +319,8 @@ export async function deployProgram(
       submitted: false,
     };
   }
-  const { steps, amounts, quotedFees, summary } = await quoteUpload(
-    rpc,
-    roles,
-    bytes,
-  );
+  const quote = await quoteUpload(rpc, roles, bytes);
+  const { summary } = quote;
   const bank = await openingBank(rpc, roles, registry.address);
   const unused = bank.unused && bank.buffer === null;
   const funded =
@@ -261,61 +352,18 @@ export async function deployProgram(
   ]);
   const journal = new BootstrapJournal(path, identity, args.max, args.mode);
   try {
-    const terms = {
-      amounts,
-      accountRent: summary.accountRent,
-      fees: quotedFees.map(String),
-    };
-    checkSchedule(journal, terms, args.mode === "initial");
-    const verify = uploadVerifier(roles, bytes, steps, terms);
-    journal.checkSequence(steps.map((s) => s.name));
-    if (args.mode === "resume" && !journal.get(steps[0].name))
-      throw Error("No deployment signature to resume");
-    let last: { signature: string; slot: string } | undefined;
-    for (const [i, step] of steps.entries()) {
-      // A restart reconciles each existing signed message byte for byte.
-      // Never use fresh identities, adopt an old buffer or upgrade a program.
-      const guard = async (debit: bigint, message: Uint8Array) => {
-        const current = await openingBank(
-          rpc,
-          roles,
-          registry.address,
-          last?.slot,
-        );
-        checkUploadStep(current, step, roles, amounts, bytes);
-        const fee = await feeFor(rpc, message);
-        const rentDelta =
-          step.name === "initialize"
-            ? BigInt(amounts.buffer)
-            : step.name === "deploy"
-              ? BigInt(summary.accountRent) - BigInt(amounts.buffer)
-              : 0n;
-        if (
-          fee !== quotedFees[i] ||
-          debit !== fee + rentDelta ||
-          BigInt(current.payerLamports) <
-            debit + BigInt(summary.retainedLamports) ||
-          (i === 0 &&
-            BigInt(current.payerLamports) <
-              BigInt(summary.requiredWorkingLamports))
-        )
-          throw Error("Deployment debit or working balance changed");
-      };
-      const op = new Operator(rpc, journal, payer, async (row, raw) => {
-        const check = await verify(i, row, BigInt(last?.slot ?? "0"));
-        await check(raw);
-      });
-      last = await op.perform(
-        step.name,
-        { ...uploadBudget, instructions: step.instructions },
-        step.extra === "buffer"
-          ? [buffer]
-          : step.extra === "program"
-            ? [program]
-            : [],
-        guard,
-      );
-    }
+    const last = await performUpload({
+      rpc,
+      roles,
+      bytes,
+      registryAddress: registry.address,
+      journal,
+      quote,
+      payer,
+      buffer,
+      program,
+      mode: args.mode,
+    });
     const result = await audit(args.max);
     if (
       !last ||

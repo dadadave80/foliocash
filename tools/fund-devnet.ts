@@ -272,6 +272,22 @@ export async function fundDevnet(
   env: Record<string, string | undefined>,
   directory = ".local",
 ) {
+  return runFunding(
+    argv,
+    env,
+    directory,
+    () => new DevnetRpc(env.SOLANA_RPC_URL ?? ""),
+  );
+}
+
+// Only the offline test harness supplies its own verified loopback connection.
+// The CLI has no network override and accepts only a devnet RPC.
+export async function runFunding(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  directory: string,
+  connect: () => DevnetRpc,
+) {
   const args = fundingArgs(argv);
   const input = InputSchema.parse(
     await Bun.file(
@@ -288,7 +304,7 @@ export async function fundDevnet(
     throw Error("The funding approval does not match the launch");
   if (args.mode !== "dry-run" && existsSync(path) !== (args.mode === "resume"))
     throw Error("Funding journal state mismatch");
-  const rpc = new DevnetRpc(env.SOLANA_RPC_URL ?? "");
+  const rpc = connect();
   await rpc.assertDevnet();
   let initial: Opening | undefined;
   if (args.mode !== "resume") {

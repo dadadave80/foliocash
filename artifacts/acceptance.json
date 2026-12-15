@@ -7,10 +7,11 @@
       "evidence": [
         "artifacts/preflight.json",
         "artifacts/public-devnet-probe.json",
+        "artifacts/deployment-local.json",
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius devnet transaction history and filtered reads, public WebSocket subscriptions, CPMM fees, rent and sponsor-confirmed CoinGecko coverage passed. Privy settings were accessible. Unsigned program and setup quotes were measured. The reserve lacked funding.",
+      "observed": "Helius devnet transaction history and filtered reads, public WebSocket subscriptions, CPMM fees, rent and sponsor-confirmed CoinGecko coverage passed. Privy settings were accessible. Unsigned program and setup quotes were measured. A separate local ledger verified one transfer and all 72 interrupted and resumed upload transactions. The devnet reserve lacked funding.",
       "remaining": [
         "Required Privy methods and origins, provider allowance review and signed-in journeys",
         "Approved devnet funding, signed launch and opening reserve coverage",

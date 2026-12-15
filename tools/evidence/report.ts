@@ -25,6 +25,7 @@ import {
 } from "./files";
 import {
   bootstrapEvidence,
+  deploymentEvidence,
   serviceEvidence,
   programEvidence,
   cliEvidence,
@@ -84,7 +85,13 @@ export const manifestSchema = z.strictObject({
 export type Release = z.infer<typeof manifestSchema>;
 
 export const localReferences = {
-  G0: ["preflight", "public-devnet-probe", "bootstrap-local", "hosting-gate"],
+  G0: [
+    "preflight",
+    "public-devnet-probe",
+    "deployment-local",
+    "bootstrap-local",
+    "hosting-gate",
+  ],
   G1: ["program-local", "cli-local"],
   G2: ["program-local", "transaction-capacity"],
   G3: ["service-local", "transaction-capacity"],
@@ -287,12 +294,22 @@ export async function validatePackage() {
       program.program.bytes === release.localProgram.bytes,
     "FIXTURE_MISMATCH",
   );
+  const deployment = deploymentEvidence(
+    json("artifacts/deployment-local.json"),
+  );
+  ensure(
+    deployment.upload.executableBytes === program.program.bytes &&
+      deployment.upload.roles.authority ===
+        program.program.bootstrapAuthority &&
+      deployment.validatorSha256 === program.program.toolchain.validatorSha256,
+    "DEPLOYMENT_FIXTURE_MISMATCH",
+  );
   const init = bootstrapEvidence(json("artifacts/bootstrap-local.json"));
   const service = serviceEvidence(json("artifacts/service-local.json"));
   const worker = workerEvidence(json("artifacts/worker-local.json"));
   const cli = cliEvidence(json("artifacts/cli-local.json"));
   const restore = restoreEvidence(json("artifacts/restore-local.json"));
-  for (const record of [init, service, worker, cli, restore])
+  for (const record of [deployment, init, service, worker, cli, restore])
     ensure(
       record.programHash === program.program.sha256,
       "INCONSISTENT_TEST_BINARY",
