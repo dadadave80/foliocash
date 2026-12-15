@@ -6,7 +6,7 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T13:22:42.000Z",
+    "observedAt": "2026-12-15T16:43:22.000Z",
     "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
     "plan": "free",
     "currentBillUsd": "0",
@@ -24,10 +24,10 @@
     "publicDomains": 0,
     "tcpProxies": 0,
     "pendingChanges": 0,
-    "limitations": "Only the worker has four native bucket references. No running application. The provider separately confirmed legacy replica and change counters. Live service costs and recurring resource fit remain unmeasured.",
+    "limitations": "Seven worker settings and none on web. Three provider settings and one existing backup setting are sealed. Only their names are visible. The original bucket references were verified in the earlier rehearsal. Current storage access, live service costs and recurring resource fit remain unmeasured.",
     "configuredReplicasPerService": 1,
     "sharedVariables": 0,
-    "serviceVariables": 4,
+    "serviceVariables": 7,
     "projectedBillUsd": "0",
     "privateProject": true,
     "prDeploys": false,
@@ -36,26 +36,27 @@
       "FOLIOCASH_BACKUP_S3_BUCKET",
       "FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID",
       "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY"
-    ]
+    ],
+    "sealedVariableCount": 4
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T15:06:14.000Z",
+    "observedAt": "2026-12-15T16:47:58.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "e6627840e731ed560d2f12c48c2422a291d87b9e09e9296d63c3a929300e2c78",
+    "smokeScriptSha256": "7ae8595b33d767c6bf08430647fdcac17ede647058b9f8692a4705e1f9e36548",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:6750b6b5d1c4077f3e7034fe67352eb5e19af5563d3eec8f74af859684525449",
-      "imageBytes": "1584598068",
-      "peakRamBytes": "100200448",
-      "cpuTimeMicros": "454782",
+      "localImageId": "sha256:50f2ae6b43abae33e911ed10c769506dcf69775da23e26562a7312e61205358a",
+      "imageBytes": "1584589876",
+      "peakRamBytes": "103002112",
+      "cpuTimeMicros": "439690",
       "internalTxBytes": "9703",
       "healthHttp": 200,
       "statusHttp": 200,
@@ -65,10 +66,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:d421bc262b81de18e893a9920acf7fe3aaa60d3d5269ed0ebe3dcfa1a4104602",
-      "imageBytes": "728323943",
-      "peakRamBytes": "78524416",
-      "cpuTimeMicros": "453356",
+      "localImageId": "sha256:4ea5c840566336f532f8b57baedd2809e0cf20be6e39ef2e1c561bbbb08534b1",
+      "imageBytes": "728328039",
+      "peakRamBytes": "79486976",
+      "cpuTimeMicros": "451023",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -158,8 +159,8 @@
     },
     "recoveryRehearsal": {
       "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
-      "saveContextSha256": "de30494c12fe5d23ec211819aea64d12da1b149635db0905d3eb529d1eaa8d4d",
-      "verifyContextSha256": "e7d49d0500586d2e835520fc248ce90a157825fb87660c905ef1e32a59ff4ff9",
+      "saveContextSha256": "c2c59f198371286f60e42a980608bf14ef559ad158cc377538768b92271e5bd8",
+      "verifyContextSha256": "9e670bf9ed19922c6975738cd9bc2d46495942cc39d28ecde3fe0887d92cf1df",
       "files": [
         "001_initial.sql",
         "Dockerfile",
@@ -168,33 +169,39 @@
       "saveBytes": 241757,
       "verifyBytes": 241826,
       "archiveBytes": 127020,
-      "saveReceiptSha256": "e279d5b68021dd445b775cc5a022e738342570cfd585ae5fdc77f0bc39de7035",
-      "archiveSha256": "7c5f139ae31bde2bc5132b1ba4a316236d9dc7e56c7171e69c036d1e25f305d3",
+      "saveReceiptSha256": "c8c225893ac37569598cb0a128682ef44beb0bf5e2f8cba70809dd47a96cdc22",
+      "archiveSha256": "cf27a27cdf0bc697e76b6b02982d219ae5e1ea2e8eac919c9a02324c9a128b6c",
       "restoreHeld": true,
       "workerDirectoryEmpty": true
     },
     "providerCheck": {
       "scope": "Non-root image with no network, synthetic HTTP and WebSocket replies and an isolated disposable mount",
-      "codeSha256": "8bb70d5e8c9fec0f492f67cee8d024f3bb3083918d2b8a188c9f6efdfc004f15",
+      "codeSha256": "548807d8573cf0f95bba64fee752ca5a529f3b598e8fd33f9b7ff4c507db4d8d",
       "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
-      "syntheticContextSha256": "29633a5327ad114b317857ecefa7b9afeb503f6d01a0a71a23c3a5fd8b731f3f",
+      "syntheticContextSha256": "300c689a732fe2622bfbed48ad5f3fbdc5641dd36c68f94c8f434846273ddd26",
       "files": [
         "Dockerfile",
         "probe.json",
         "probe.mjs"
       ],
-      "bytes": 295058,
+      "bytes": 296222,
       "rejectedSignerSetting": true,
       "workerDirectoryEmpty": true,
       "acknowledgedSubscriptions": 12,
-      "liveAccessVerified": false
+      "liveAccessVerified": false,
+      "refusals": [
+        "worker_extra_setting",
+        "backup_secret",
+        "backup_reference",
+        "helius_pair"
+      ]
     }
   },
   "verification": {
-    "observedAt": "2026-12-15T14:18:55.000Z",
+    "observedAt": "2026-12-15T16:50:08.240Z",
     "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,production-restore,probe-host-rpc,provider-check,railway-readiness,storage-probe,replacement-probe,volume-setup,storage-rehearsal,download-archive}.test.ts",
-    "passed": 132,
-    "assertions": 5140,
+    "passed": 163,
+    "assertions": 7596,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -213,7 +220,8 @@
       "Restore without signing keys checks archive identity, launch, migration and signing history and leaves the recovered journal on hold",
       "Consecutive monitoring windows, persistent volume and encrypted retention allowance, same-receipt and release digest enforcement",
       "Isolated provider request ceilings, devnet identities and scans, price freshness, stale history and socket failures",
-      "ETag replacement using one synthetic key, wrong preconditions, unexpected XML in success responses and verified readback after a stale write"
+      "ETag replacement using one synthetic key, wrong preconditions, unexpected XML in success responses and verified readback after a stale write",
+      "Independent deployment reviewers and exact approval history, storage reference rendering checks, fixed provider refusal stages and cleanup before transport"
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",
@@ -577,5 +585,39 @@
     "scope": "First public main revision on standard GitHub-hosted Linux runners. No deployment or authenticated provider checks.",
     "anonymousReadback": true,
     "manualWorkflowsRun": false
+  },
+  "providerCheck": {
+    "status": "blocked",
+    "privateService": true,
+    "restarts": false,
+    "priorRedeployment": {
+      "createdAt": "2026-12-15T16:36:23.553Z",
+      "sameImageAsRecoveryVerifier": true,
+      "status": "rehearsal_unconfirmed",
+      "phase": "private_target",
+      "providerStatus": "CRASHED",
+      "stopped": true,
+      "observedOutboundFlows": 0
+    },
+    "attempts": [
+      {
+        "createdAt": "2026-12-15T16:42:14.086Z",
+        "receiptAt": "2026-12-15T16:42:34.553Z",
+        "status": "providers_unconfirmed",
+        "stage": "worker",
+        "providerStatus": "CRASHED",
+        "stopped": true,
+        "contextSha256": "5717994046cc206e855124f9a6abd7f49ec884a84be7c34f00f928f6565fa989",
+        "codeSha256": "8bb70d5e8c9fec0f492f67cee8d024f3bb3083918d2b8a188c9f6efdfc004f15",
+        "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
+        "bytes": 295058,
+        "observedOutboundFlows": 0,
+        "observedDnsLookups": 0,
+        "rpcReads": 0,
+        "subscriptions": 0,
+        "priceServiceReads": 0
+      }
+    ],
+    "limitations": "The initial configuration check failed before transport or storage access. The original stage does not identify which prerequisite failed. No automatic retry."
   }
 }
