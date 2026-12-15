@@ -11,7 +11,11 @@ import { checkLaunch } from "../apps/worker/src/launch";
 import { meteredFetch } from "../apps/worker/src/runtime";
 import { readKey } from "./operations/backup";
 import { checkOpening } from "./operations/opening-history";
-import { applyHandoff, reviewHandoff } from "./operations/journal-handoff";
+import {
+  applyHandoff,
+  localHandoffFingerprint,
+  reviewHandoff,
+} from "./operations/journal-handoff";
 
 export function handoffArgs(argv: string[]) {
   const args = argv[0] === "--" ? argv.slice(1) : argv;
@@ -23,7 +27,10 @@ export function handoffArgs(argv: string[]) {
     output?.startsWith("/") &&
     output.endsWith(".fcb")
   ) {
-    if (operation === "--review" && args.length === 3)
+    if (
+      (operation === "--review" || operation === "--local-fingerprint") &&
+      args.length === 3
+    )
       return { operation, output } as const;
     if (
       operation === "--apply" &&
@@ -51,10 +58,13 @@ export async function runHandoff(
   )
     throw Error("LOCAL_OPERATOR_SETTINGS_REQUIRED");
   const launch = await readLaunch(env, process.cwd());
-  const rpc = new DevnetRpc(env.SOLANA_RPC_URL ?? "", {
-    fetch: meteredFetch(env.SOLANA_RPC_REQUESTS_PER_MINUTE),
-  });
-  await checkLaunch(rpc, launch);
+  const openRpc = async () => {
+    const rpc = new DevnetRpc(env.SOLANA_RPC_URL ?? "", {
+      fetch: meteredFetch(env.SOLANA_RPC_REQUESTS_PER_MINUTE),
+    });
+    await checkLaunch(rpc, launch);
+    return rpc;
+  };
   const budget = launch.budget,
     id = deploymentId(budget);
   const databasePath = resolve(env.DATABASE_PATH),
@@ -63,11 +73,10 @@ export async function runHandoff(
     { FOLIOCASH_BACKUP_DIR: env.FOLIOCASH_BACKUP_DIR },
     id,
   );
-  const verifyOpening = () => checkOpening(rpc, launch);
   if (args.operation === "--check-source") {
     const key = readKey(keyPath);
     try {
-      const opening = await verifyOpening();
+      const opening = await checkOpening(await openRpc(), launch);
       await inspectUnusedJournal(databasePath, budget, source, key);
       return {
         status: "source_unused",
@@ -92,18 +101,21 @@ export async function runHandoff(
     },
     id,
   );
-  const input = {
+  const local = {
     source,
     target,
     budget,
     databasePath,
     keyPath,
     output: args.output,
-    verifyOpening,
   };
-  return args.operation === "--review"
-    ? reviewHandoff(input)
-    : applyHandoff(input, args.approval);
+  if (args.operation === "--local-fingerprint")
+    return localHandoffFingerprint(local);
+  const rpc = await openRpc();
+  const input = { ...local, verifyOpening: () => checkOpening(rpc, launch) };
+  return args.operation === "--apply"
+    ? applyHandoff(input, args.approval)
+    : reviewHandoff(input);
 }
 
 if (import.meta.main) {

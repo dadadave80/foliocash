@@ -72,7 +72,10 @@ function requireState(ok: unknown, code: string): asserts ok {
 }
 const held = (id: string) => ({ permanentlyRetired: id });
 
-function frozenInputs(o: Handoff, key: Buffer) {
+type SourceInputs = Omit<Handoff, "verifyOpening" | "target"> & {
+  target: Pick<InspectableAttemptStore, "scope" | "offVolume">;
+};
+function frozenInputs(o: SourceInputs, key: Buffer) {
   const id = deploymentId(o.budget);
   requireState(
     !o.source.offVolume &&
@@ -96,6 +99,8 @@ function frozenInputs(o: Handoff, key: Buffer) {
   const dir = lstatSync(parent);
   const sentinel = openingMarker(key, source);
   const unchanged = () => {
+    // Also runs synchronously inside the first retirement transaction.
+    readKey(o.keyPath, key).fill(0);
     const now = checkDatabaseFile(file),
       current = lstatSync(privateDirectory(dirname(o.output)));
     requireState(
@@ -218,7 +223,7 @@ async function checkTarget(o: Handoff, marker: string) {
 }
 
 type Source = ReturnType<typeof frozenInputs>;
-async function precheck(o: Handoff, x: Source, approved?: string) {
+async function inspectSource(o: SourceInputs, x: Source, approved?: string) {
   const { approval, status } = readSource(x);
   requireState(
     approved === undefined ? !status : HashSchema.parse(approved) === approval,
@@ -231,14 +236,44 @@ async function precheck(o: Handoff, x: Source, approved?: string) {
         (await o.source.highest()) === 0,
       "SOURCE_NOT_UNUSED",
     );
-    requireState(await o.target.isEmpty(), "DESTINATION_NOT_EMPTY");
   }
+  return { approval, status };
+}
+
+// Recover the digest from the exact local inputs if a report was lost.
+// The target exposes no I/O methods here. Only precheck can check readiness.
+export async function localHandoffFingerprint(o: SourceInputs) {
+  const key = readKey(o.keyPath);
+  try {
+    const x = frozenInputs(o, key);
+    const original = await inspectSource(o, x);
+    requireState(isDeepStrictEqual(readSource(x), original), "SOURCE_CHANGED");
+    return {
+      status: "local_fingerprint",
+      fingerprintSha256: original.approval,
+      destination: "not_checked",
+      openingBalances: "not_checked",
+    } as const;
+  } finally {
+    key.fill(0);
+  }
+}
+
+async function precheck(o: Handoff, x: Source, approved?: string) {
+  const initial = await inspectSource(o, x, approved);
   const balances = await o.verifyOpening();
+  // Check the destination after RPC latency, then re-read the local key,
+  // source markers, file identities and journal before entering retirement.
+  // Once retired, resume only with the original fence and target nonce.
+  if (!initial.status)
+    requireState(await o.target.isEmpty(), "DESTINATION_NOT_EMPTY");
+  const current = await inspectSource(o, x, approved);
   requireState(
-    isDeepStrictEqual(readSource(x), { approval, status }),
+    isDeepStrictEqual(current, initial) &&
+      isDeepStrictEqual(readSource(x), initial),
     "SOURCE_CHANGED",
   );
-  return { approval, status, balances };
+  return { ...initial, balances };
 }
 
 export async function reviewHandoff(o: Handoff) {

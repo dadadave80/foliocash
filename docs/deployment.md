@@ -138,7 +138,9 @@ bun --env-file=.env.local --env-file=.env.railway.local tools/handoff-journal.ts
   --review --output "$HANDOFF_FILE"
 ```
 
-**Irreversible retirement requires separate approval of the exact review digest.** The first command below disables the source, binds a new signing marker and creates a held encrypted copy. It does not upload the database. The second requires approval to stage that specific ciphertext in the private bucket under its launch and archive digests. It verifies the original hold, approval, key, opening marker, authenticated scope and content. A failed acknowledgement never authorizes an overwrite. Resolve uncertainty by inspecting the original operation and checking exact readback.
+If a review response is lost, use `--local-fingerprint` in place of `--review` with the same output path and storage settings to recompute its local digest. It checks the signed launch, untouched source, backup key and target identity without reading the remote prefix or the chain. It cannot verify the remote destination, open balances or prior review. Capture standard output separately from diagnostics. Verify the remote state before retiring a writer.
+
+**Irreversible retirement requires separate approval of the exact review digest.** The first command below disables the source, binds a new signing marker and creates a held encrypted copy. It does not upload the database. The second requires approval to stage that specific ciphertext in the private bucket under its launch and archive digests. It verifies the original hold, approval, key, opening marker, authenticated scope and content. A failed acknowledgement never authorizes an overwrite. Resolve uncertainty by inspecting the original operation and checking exact readback. Do not change keys, allow other writers or modify storage during transfer. The tool checks the target after RPC verification and reinspects local state before retirement. A subsequent remote change can still interrupt the move. Retain the old key, original source and both marker histories even on failure.
 
 ```sh
 bun --env-file=.env.local --env-file=.env.railway.local tools/handoff-journal.ts \

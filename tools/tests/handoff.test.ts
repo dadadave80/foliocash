@@ -39,6 +39,7 @@ import { backupDatabase } from "../backup-db";
 import { handoffArgs } from "../handoff-journal";
 import {
   applyHandoff,
+  localHandoffFingerprint,
   reviewHandoff,
   type Handoff,
 } from "../operations/journal-handoff";
@@ -124,6 +125,12 @@ test("operator can inspect locally but cannot infer an approval or reuse another
     operation: "--check-source",
   });
   expect(handoffArgs(["--", "--review", ...args]).operation).toBe("--review");
+  expect(handoffArgs(["--local-fingerprint", ...args]).operation).toBe(
+    "--local-fingerprint",
+  );
+  expect(() =>
+    handoffArgs(["--local-fingerprint", ...args, "--approval-sha256", id]),
+  ).toThrow("INVALID_ARGUMENTS");
   expect(
     handoffArgs(["--apply", ...args, "--approval-sha256", id]).approval,
   ).toBe(id);
@@ -138,6 +145,67 @@ test("operator can inspect locally but cannot infer an approval or reuse another
     ["--apply", ...args, "--approval-sha256", id, "--apply"],
   ])
     expect(() => handoffArgs(bad)).toThrow("INVALID_ARGUMENTS");
+});
+
+test("local fingerprint matches review without claiming provider access or invoking a remote method", async () => {
+  const { input, jobs, source, target, entries, dir, output } = await fixture();
+  const before = jobs.db.query("SELECT * FROM checkpoints").all();
+  const reviewed = await reviewHandoff(input);
+  let remoteCalls = 0;
+  const unexpected = async (): Promise<never> => {
+    remoteCalls++;
+    throw Error("unexpected access");
+  };
+  const restricted = {
+    ...input,
+    target: {
+      ...target,
+      get: unexpected,
+      highest: unexpected,
+      isEmpty: unexpected,
+      create: unexpected,
+    },
+    verifyOpening: unexpected,
+  };
+  const local = await localHandoffFingerprint(restricted);
+  expect(local).toEqual({
+    status: "local_fingerprint",
+    fingerprintSha256: reviewed.approvalSha256,
+    destination: "not_checked",
+    openingBalances: "not_checked",
+  });
+  expect(
+    (
+      await localHandoffFingerprint({
+        ...restricted,
+        output: join(dir, "other.fcb"),
+      })
+    ).fingerprintSha256,
+  ).not.toBe(local.fingerprintSha256);
+  expect(
+    (
+      await localHandoffFingerprint({
+        ...restricted,
+        target: { ...restricted.target, scope: "3".repeat(64) },
+      })
+    ).fingerprintSha256,
+  ).not.toBe(local.fingerprintSha256);
+  expect(remoteCalls).toBe(0);
+  expect(existsSync(output)).toBeFalse();
+  expect(jobs.db.query("SELECT * FROM checkpoints").all()).toEqual(before);
+  expect(await source.highest()).toBe(0);
+  expect(entries.size).toBe(0);
+  await expect(
+    localHandoffFingerprint({
+      ...restricted,
+      source: { ...source, highest: async () => 1 },
+    }),
+  ).rejects.toThrow("SOURCE_NOT_UNUSED");
+  writeFileSync(output, "existing");
+  await expect(localHandoffFingerprint(restricted)).rejects.toThrow(
+    "EXPORT_EXISTS",
+  );
+  expect(remoteCalls).toBe(0);
 });
 
 test("review is repeatable and read-only, binding the unused source, target and exact new archive", async () => {
@@ -221,6 +289,9 @@ test("one encrypted copy stays quarantined, retires active and archived writers,
   const mirror = reopen();
   const result = await applyHandoff(input, approvalSha256);
   expect(result.status).toBe("retired_and_exported");
+  await expect(localHandoffFingerprint(input)).rejects.toThrow(
+    "REVIEW_REQUIRED",
+  );
   expect(result.requiresRestoreAudit).toBeTrue();
   expect(statSync(output).mode & 0o077).toBe(0);
   expect(
@@ -415,6 +486,51 @@ test("claims, reservations, stale permits, changed markers, pre-existing destina
     expect(await f.source.highest()).toBe(issue === "marker" ? 1 : 0);
     if (issue === "archive")
       expect(readFileSync(f.output, "utf8")).toBe("do not overwrite");
+  }
+});
+
+test("inputs changed during payer verification or the final listing cannot retire the source", async () => {
+  for (const change of [
+    "backup-key",
+    "destination",
+    "source",
+    "late-key",
+    "late-marker",
+    "late-export",
+  ] as const) {
+    const f = await fixture();
+    const { approvalSha256 } = await reviewHandoff(f.input);
+    const opening = f.input.verifyOpening;
+    const list = f.target.isEmpty;
+    let writes = 0;
+    const create = f.target.create;
+    f.target.create = async (i, v) => {
+      writes++;
+      return create(i, v);
+    };
+    f.input.verifyOpening = async () => {
+      if (change === "backup-key") writeFileSync(f.keyPath, randomBytes(32));
+      if (change === "destination") f.entries.set(0, "a".repeat(64));
+      if (change === "source") await f.source.create(1, "b".repeat(64));
+      return opening();
+    };
+    f.target.isEmpty = async () => {
+      if (change === "late-key") writeFileSync(f.keyPath, randomBytes(32));
+      if (change === "late-marker") await f.source.create(1, "c".repeat(64));
+      if (change === "late-export") writeFileSync(f.output, "unrelated");
+      return list();
+    };
+    await expect(applyHandoff(f.input, approvalSha256)).rejects.toThrow();
+    expect(f.jobs.read(RETIRED), change).toBeUndefined();
+    expect(f.jobs.read("restoreHold"), change).toBeUndefined();
+    expect(writes).toBe(0);
+    expect(f.entries.size).toBe(change === "destination" ? 1 : 0);
+    expect(await f.source.highest()).toBe(
+      change === "source" || change === "late-marker" ? 1 : 0,
+    );
+    if (change === "late-export")
+      expect(readFileSync(f.output, "utf8")).toBe("unrelated");
+    else expect(existsSync(f.output)).toBeFalse();
   }
 });
 
