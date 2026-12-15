@@ -18,6 +18,10 @@ import { useWallet } from "./PrivyProvider";
 import { RequiredWallet, Notice, PageHeading, Credit, Loading } from "./Common";
 import { Terms } from "./Terms";
 
+const editRequest = "/?edit=mandate";
+const deadlinePassed = (review: Review, now: number) =>
+  BigInt(now) >= BigInt(review.params.terms.expiresAtUnixSeconds) * 1000n;
+
 function Approval({
   account,
   review,
@@ -26,11 +30,11 @@ function Approval({
 }: {
   account: Account;
   review: Review;
-  initial: BuildResponse;
+  initial: BuildResponse | null;
   refresh: () => void;
 }) {
   const router = useRouter(),
-    now = useNow();
+    now = useNow(initial);
   const [busy, setBusy] = useState(false),
     [ack, setAck] = useState(false),
     [confirmedRecipient, confirmRecipient] = useState<string>(),
@@ -44,6 +48,26 @@ function Approval({
   }, []);
   const { params, config } = review,
     { terms: t } = params;
+  // Don't replace an in-flight wallet request with a fresh-start action.
+  // A new deadline requires an explicit comparison and another review.
+  if (!initial || (!busy && deadlinePassed(review, now)))
+    return (
+      <div className="planner-layout">
+        <section className="panel inset stack">
+          <h2>Deadline passed</h2>
+          <Notice>
+            This request expired at {deadline(t.expiresAtUnixSeconds)}. Compare
+            plans again to set a new deadline before approving.
+          </Notice>
+          {issue && <Notice tone="danger">{issue}</Notice>}
+          <Link className="btn primary wide" href={editRequest}>
+            <ArrowLeft />
+            Set a new deadline
+          </Link>
+        </section>
+        <Terms config={config} params={params} approval />
+      </div>
+    );
   const snapshot = initial.plan.result.snapshot,
     quote = initial.plan.result.candidates[0];
   const waiting = needsWarning(initial);
@@ -55,7 +79,7 @@ function Approval({
     (waiting && !ack) ||
     (external && confirmedRecipient !== params.recipient);
   async function submit() {
-    if (disabled) return;
+    if (disabled || !initial || deadlinePassed(review, Date.now())) return;
     setBusy(true);
     setIssue(null);
     try {
@@ -145,7 +169,7 @@ function Approval({
               <input
                 type="checkbox"
                 checked={confirmedRecipient === params.recipient}
-                disabled={busy}
+                disabled={busy || stale}
                 onChange={(e) =>
                   confirmRecipient(
                     e.currentTarget.checked ? params.recipient : undefined,
@@ -171,7 +195,7 @@ function Approval({
               <input
                 type="checkbox"
                 checked={ack}
-                disabled={busy}
+                disabled={busy || stale}
                 onChange={(e) => setAck(e.currentTarget.checked)}
               />
               I understand that my funds may wait unused. Authorize the planner
@@ -218,35 +242,46 @@ function Approval({
           rent. The mandate record remains. Failed transactions may incur a
           network fee.
         </p>
-        {stale && (
-          <Notice>
-            Refresh the review to check current data. Approved limits stay
-            unchanged.
-          </Notice>
-        )}
         {issue && <Notice tone="danger">{issue}</Notice>}
-        <div className="stack tight">
-          <button
-            className="btn primary wide"
-            type="button"
-            disabled={disabled}
-            onClick={submit}
-          >
-            <Wallet />
-            {busy ? "Checking wallet request…" : "Approve and fund"}
-          </button>
-          {busy ? (
-            <p className="help">
-              The reviewed terms are frozen. Complete or decline the request in
-              your wallet. Wait for confirmation before retrying.
-            </p>
-          ) : (
-            <button className="btn bare" type="button" onClick={refresh}>
+        {stale && !busy ? (
+          <div className="stack tight">
+            <Notice>
+              Reference prices have expired. Refresh to check current prices.
+              Your limits, recipient and deadline stay the same.
+            </Notice>
+            <button
+              type="button"
+              className="btn primary wide"
+              onClick={refresh}
+            >
               <RefreshCw />
               Refresh review
             </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <div className="stack tight">
+            <button
+              className="btn primary wide"
+              type="button"
+              disabled={disabled}
+              onClick={submit}
+            >
+              <Wallet />
+              {busy ? "Checking wallet request…" : "Approve and fund"}
+            </button>
+            {busy ? (
+              <p className="help">
+                The reviewed terms are frozen. Complete or decline the request
+                in your wallet. Wait for confirmation before retrying.
+              </p>
+            ) : (
+              <button className="btn bare" type="button" onClick={refresh}>
+                <RefreshCw />
+                Refresh review
+              </button>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );
@@ -256,6 +291,7 @@ function AccountReview({ account }: { account: Account }) {
     account.address,
     async () => {
       const data = readReview(account.address);
+      if (deadlinePassed(data, Date.now())) return { data, build: null };
       const { build } = await buildReview(account, data);
       return { data, build };
     },
@@ -272,7 +308,7 @@ function AccountReview({ account }: { account: Account }) {
       <div className="panel inset stack">
         <Notice>{review.error}</Notice>
         <div className="row wrap">
-          <Link href="/" className="btn primary">
+          <Link href={editRequest} className="btn primary">
             Return to planner
           </Link>
           <button
@@ -302,7 +338,7 @@ export function MandateReview() {
         title="Review mandate"
         description="Approval fixes these terms. To change them later, cancel, recover and start again."
       >
-        <Link href="/?edit=mandate" className="btn secondary">
+        <Link href={editRequest} className="btn secondary">
           <ArrowLeft />
           Edit request
         </Link>

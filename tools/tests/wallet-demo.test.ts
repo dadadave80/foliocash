@@ -4,12 +4,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { readLaunch } from "@foliocash/service-auth";
+import { DevnetRpc } from "@foliocash/sdk";
 import { attemptStore } from "../../apps/worker/src/attempt-store";
 import { deploymentId, provisionedLaunch } from "../../apps/worker/src/db";
 import { grantTx } from "../../apps/worker/src/grants";
 import { attemptTx } from "../../apps/worker/src/relayer";
 import {
   attempt,
+  committedGrant,
   b,
   principal,
   other,
@@ -27,7 +29,13 @@ import {
 } from "../../packages/sdk/tests/fixtures";
 import { demoBudget, maxLamports } from "../demo/profile";
 import { command, demoEnv, demoRpc } from "../demo/run";
-import { sessionEnd, checkOpening } from "../demo/service";
+import {
+  sessionEnd,
+  checkOpening,
+  openSalesOnly,
+  demoTransport,
+  saleApproval,
+} from "../demo/service";
 import {
   closeWindowMs,
   DemoJobs,
@@ -54,8 +62,12 @@ async function fixture() {
   const until = Date.now() + durationMs;
   const signingKey = randomBytes(32);
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
-  const open = async (mode: "initialize" | "resume") => {
-    const jobs = new DemoJobs(file, budget, mode, [key("reserve")], until);
+  const open = async (
+    mode: "initialize" | "resume",
+    end = until,
+    scope?: string,
+  ) => {
+    const jobs = new DemoJobs(file, budget, mode, [key("reserve")], end, scope);
     cleanups.push(() => jobs.close());
     await jobs.connectAttempts(
       attemptStore({ FOLIOCASH_BACKUP_DIR: dir }, deploymentId(budget)),
@@ -69,6 +81,7 @@ async function fixture() {
     until,
     jobs: await open("initialize"),
     reopen: () => open("resume"),
+    sales: (end: number, scope: string) => open("resume", end, scope),
   };
 }
 
@@ -143,7 +156,24 @@ test("command parsing, devnet pin and role isolation prevent accidental executio
     RELAYER_KEYPAIR_PATH: "relayer",
     PRIVY_APP_SECRET: "secret",
   };
-  for (const action of ["plan", "fund", "start", "resume"]) {
+  const deadline = new Date(Date.now() + durationMs).toISOString();
+  const scope = "b".repeat(64);
+  expect(command(["sales-only", "dir", digest, scope, deadline])).toEqual({
+    action: "sales-only",
+    dir: "dir",
+    approval: digest,
+    sales: { scope, until: Date.parse(deadline) },
+  });
+  for (const tail of [
+    [],
+    [digest, deadline],
+    [scope, "3600000"],
+    [scope, deadline, "again"],
+    [scope, deadline.slice(0, -1)],
+  ]) {
+    expect(() => command(["sales-only", "dir", digest, ...tail])).toThrow();
+  }
+  for (const action of ["plan", "fund", "start", "resume", "sales-only"]) {
     const scoped = demoEnv(env, action);
     expect(scoped.OWNER_KEYPAIR_PATH).toBe(
       action === "fund" ? "owner" : undefined,
@@ -152,7 +182,9 @@ test("command parsing, devnet pin and role isolation prevent accidental executio
     expect(scoped.RELAYER_KEYPAIR_PATH).toBeUndefined();
     expect(scoped.FOLIOCASH_MANIFEST_PATH).toBeUndefined();
     expect(scoped.PLANNER_KEYPAIR_PATH).toBe(
-      ["start", "resume"].includes(action) ? "planner" : undefined,
+      ["start", "resume", "sales-only"].includes(action)
+        ? "planner"
+        : undefined,
     );
   }
   for (const url of [
@@ -391,4 +423,138 @@ test("reopening cannot extend signing time or move a session to a new approval",
   );
   expect(() => sessionEnd(file, "b".repeat(64), start)).toThrow();
   expect(() => sessionEnd(file, approval, start - 1)).toThrow();
+});
+
+async function previousClaim() {
+  const start = Date.now(),
+    approval = "a".repeat(64);
+  setSystemTime(start);
+  const { jobs, file, sales } = await fixture();
+  jobs.checkpoint("wallet-demo:session", { start, approval });
+  await grant(jobs);
+  jobs.rememberBuild(principal, mandate().address, create);
+  const claim = jobs.get(jobs.read<string>("wallet-demo:grant")!);
+  if (claim.progress.stage !== "finalized") throw Error("Missing grant");
+  const tx = { ...committedGrant(claim.bytes!), slot: claim.progress.slot };
+  const funding = { slot: "111", signature: "funding" };
+  const final = { confirmationStatus: "finalized" as const, err: null };
+  const receipt = {
+    signature: claim.progress.signature,
+    slot: tx.slot,
+    ...final,
+  };
+  const history = [{ ...funding, ...final }];
+  const rpc = {
+    getSignatureStatus: async (s: string) =>
+      s === receipt.signature
+        ? receipt
+        : s === funding.signature
+          ? history[0]
+          : null,
+    request: async (method: string, params: readonly unknown[] = []) => {
+      if (method === "getTransaction" && params[0] === receipt.signature)
+        return tx;
+      if (method === "getSignaturesForAddress")
+        return params[0] === budget.relayer ? history : [receipt, ...history];
+      throw Error("Unexpected request");
+    },
+  };
+  const until = start + durationMs * 2;
+  const scope = saleApproval(approval, receipt.signature, until);
+  const open = (db: DemoJobs) => openSalesOnly(db, rpc, r, funding, approval);
+  setSystemTime(start + durationMs);
+  return {
+    file,
+    start,
+    approval,
+    until,
+    scope,
+    tx,
+    history,
+    sales,
+    open,
+    receipt,
+  };
+}
+test("a separately authorized sale uses the existing wallet, a new review and the original fee ledger once", async () => {
+  const { file, start, approval, until, scope, sales, open } =
+    await previousClaim();
+  const db = await sales(until, scope);
+  expect(() => db.allowBuild(principal, create)).toThrow();
+  await open(db);
+  expect(sessionEnd(file, approval, Date.now())).toBe(start + durationMs);
+  expect(db.usage("grant").count).toBe(1n);
+  expect(db.usage("attempt").signedOrReserved).toBe(0n);
+  expect(() => db.reserveGrant(other, funds)).toThrow();
+  expect(() =>
+    db.allowBuild(other, { ...create, owner: other.owner }),
+  ).toThrow();
+  expect(() =>
+    db.allowBuild({ ...principal, userHash: other.userHash }, create),
+  ).toThrow();
+  expect(db.observe(mandate())).toBe(false);
+  expect(db.read("wallet-demo:selected")).toBeUndefined();
+  expect(() =>
+    db.rememberBuild(principal, mandate().address, create),
+  ).toThrow();
+  await expect(open(await sales(until, scope))).rejects.toThrow();
+  const fresh = { ...create, nonceHex: "c".repeat(32) };
+  const m = mandate(r, fresh);
+  db.rememberBuild(principal, m.address, fresh);
+  expect(db.observe(m)).toBe(false);
+  setSystemTime(Date.now() + closeWindowMs);
+  expect(db.observe(m)).toBe(true);
+  expect(db.canReserveAttempt(10000n, "30000")).toBe(true);
+  expect(db.canReserveAttempt(10001n, "30000")).toBe(false);
+  setSystemTime(until);
+  expect(db.observe(m)).toBe(false);
+  expect(db.canReserveAttempt(10000n, "30000")).toBe(false);
+});
+
+test("a final devnet check crossing the cutoff must not dispatch even a previously signed transaction", async () => {
+  const { jobs, until } = await fixture();
+  const tx = grantTx(principal.owner, r, budget, validity.blockhash);
+  tx.sign([treasury]);
+  let calls: string[] = [];
+  const rpc = new DevnetRpc("https://api.devnet.solana.com", {
+    fetch: async (_url, init) => {
+      const { id, method } = JSON.parse(String(init.body));
+      calls.push(method);
+      if (method !== "getGenesisHash") throw Error("Unexpected dispatch");
+      setSystemTime(until);
+      return Response.json({ jsonrpc: "2.0", id, result: b.genesisHash });
+    },
+  });
+  await expect(demoTransport(rpc, jobs).send(tx.serialize())).rejects.toThrow(
+    "dispatch blocked",
+  );
+  expect(calls).toEqual(["getGenesisHash"]);
+});
+test("the funding approval alone, altered deadline, bad claim or changed payer history never opens sales", async () => {
+  const { start, approval, until, scope, sales, open, tx, history, receipt } =
+    await previousClaim();
+  await expect(open(await sales(until, approval))).rejects.toThrow();
+  await expect(open(await sales(until - 1, scope))).rejects.toThrow();
+  for (const end of [until + 1, Date.now(), Date.now() - 1]) {
+    await expect(
+      open(await sales(end, saleApproval(approval, receipt.signature, end))),
+    ).rejects.toThrow();
+  }
+  const db = await sales(until, scope);
+  const balance = tx.meta.postBalances[0];
+  tx.meta.postBalances[0] = "1";
+  await expect(open(db)).rejects.toThrow();
+  tx.meta.postBalances[0] = balance;
+  history.push({ ...history[0], signature: "unexplained" });
+  await expect(open(db)).rejects.toThrow();
+  history.pop();
+  setSystemTime(start + durationMs - 1);
+  await expect(open(db)).rejects.toThrow();
+  setSystemTime(start + durationMs);
+  db.checkpoint("wallet-demo:selected", {
+    address: mandate().address,
+    firstObserved: start,
+  });
+  await expect(open(db)).rejects.toThrow();
+  expect(db.read("wallet-demo:sales-only")).toBeUndefined();
 });

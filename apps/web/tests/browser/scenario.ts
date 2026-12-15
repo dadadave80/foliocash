@@ -267,6 +267,8 @@ export const fixtureFetch = (async (
   const current = position();
   p.mandates = mode === "settled" ? [active, current] : [current];
   if (path === "/api/portfolio") {
+    // Comparison deadlines and the review's display clock advance together.
+    p.unixTimestamp = String(Math.floor(Date.now() / 1000));
     if (
       mode === "first-visit" ||
       mode === "claimed-empty" ||

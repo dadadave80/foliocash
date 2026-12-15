@@ -398,6 +398,91 @@ test("a modified transaction is rejected before any wallet prompt", async ({
   ).toHaveCount(0);
   expect(await metric(page, "prompt")).toBeNull();
 });
+test("expired review prices promote a refresh while retaining the original deadline and recipient", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-12-15T19:00:00Z") });
+  await openTestWallet(page, "quoted");
+  await externalRecipient(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  const submit = page.getByRole("button", { name: "Approve and fund" });
+  const consent = page.getByRole("checkbox", {
+    name: /confirm this exact recipient/,
+  });
+  await consent.check();
+  await expect(submit).toBeEnabled();
+  const review = await metric(page, "foliocash.review");
+  await page.clock.fastForward(121_000);
+  const refresh = page.getByRole("button", { name: "Refresh review" });
+  await expect(page.getByText(/Reference prices have expired/)).toBeVisible();
+  await expect(refresh).toHaveClass(/primary/);
+  await expect(submit).toHaveCount(0);
+  await expect(consent).toBeDisabled();
+  await checkAccessibility(page);
+  await capture(page, "review-prices");
+  await refresh.click();
+  await expect(submit).toBeVisible();
+  await expect(page.locator(".recipient-confirm code")).toHaveText(recipient);
+  await expect(consent).not.toBeChecked();
+  await expect(submit).toBeDisabled();
+  expect(await metric(page, "foliocash.review")).toBe(review);
+  await consent.check();
+  await expect(submit).toBeEnabled();
+  expect(await metric(page, "prompt")).toBeNull();
+  expect(await metric(page, "sends")).toBeNull();
+});
+test("an expired deadline takes priority over stale prices and requires a new comparison", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2026-12-15T19:00:00Z") });
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openTestWallet(page, "quoted");
+  await page.getByLabel("Time limit").selectOption("900");
+  await page.getByLabel("Max sale · Test A").fill("400");
+  await externalRecipient(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  const submit = page.getByRole("button", { name: "Approve and fund" });
+  await expect(submit).toBeVisible();
+  const previous = await metric(page, "foliocash.review");
+  await page.clock.fastForward(900_000);
+  const edit = page.getByRole("link", { name: "Set a new deadline" });
+  await expect(edit).toHaveAttribute("href", "/?edit=mandate");
+  await expect(page.getByText(/Reference prices have expired/)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Refresh review" }),
+  ).toHaveCount(0);
+  await expect(submit).toHaveCount(0);
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await capture(page, "review-expired");
+  await page.reload();
+  await expect(edit).toBeInViewport();
+  expect(await metric(page, "foliocash.review")).toBe(previous);
+  await edit.click();
+  await expect(page.getByLabel("Recipient wallet address")).toHaveValue(
+    recipient,
+  );
+  await expect(page.getByLabel("Max sale · Test A")).toHaveValue("400");
+  await expect(page.getByLabel("Time limit")).toHaveValue("900");
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await expect(submit).toBeVisible();
+  const next = JSON.parse((await metric(page, "foliocash.review"))!).params;
+  const old = JSON.parse(previous!).params;
+  expect(BigInt(next.terms.expiresAtUnixSeconds)).toBeGreaterThan(
+    BigInt(old.terms.expiresAtUnixSeconds),
+  );
+  expect(next.terms).toEqual({
+    ...old.terms,
+    expiresAtUnixSeconds: next.terms.expiresAtUnixSeconds,
+  });
+  expect(next.recipient).toBe(recipient);
+  expect(await metric(page, "prompt")).toBeNull();
+  expect(await metric(page, "sends")).toBeNull();
+});
 test("a price refresh between clock ticks immediately replaces the stale notice", async ({
   page,
 }) => {

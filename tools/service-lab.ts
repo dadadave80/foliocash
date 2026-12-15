@@ -16,6 +16,7 @@ import { PlannerLoop } from "../apps/worker/src/planner-loop";
 import { privateApi } from "../apps/worker/src/api";
 import { handleWebRequest } from "../apps/web/lib/server/handler";
 import { DemoJobs, DemoMarkets, durationMs } from "./demo/policy";
+import { demoTransport } from "./demo/service";
 export const origin = "http://localhost:3000";
 export const waitFor = async (
   predicate: () => boolean,
@@ -90,7 +91,7 @@ async function startService(h: LocalValidator, walletDemo = false) {
     };
     const markets =
       db instanceof DemoJobs
-        ? new DemoMarkets(db, rpc, config, data)
+        ? new DemoMarkets(db, demoTransport(rpc, db), config, data)
         : new Markets(db, rpc, config, data);
     const createLoop = () =>
       new PlannerLoop(

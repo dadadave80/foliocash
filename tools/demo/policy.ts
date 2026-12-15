@@ -14,7 +14,11 @@ export const closeWindowMs = 30_000;
 export const durationMs = 3_600_000;
 const selection = "wallet-demo:selected";
 type Selection = { address: string; firstObserved: number };
-type Preview = { principal: Principal; params: CreateMandateParams };
+type Preview = {
+  principal: Principal;
+  params: CreateMandateParams;
+  salesScope?: string;
+};
 
 function paused(message: string): never {
   throw new ServiceError(409, "DEMO_PAUSED", message);
@@ -29,20 +33,35 @@ export class DemoJobs extends Jobs {
     mode: "initialize" | "resume",
     private readonly excluded: readonly string[],
     readonly until: number,
+    readonly salesScope?: string,
   ) {
     super(file, budget, mode);
   }
+  private activeWindow(now: number) {
+    if (now >= this.until) return false;
+    const saved = this.read<{ scope: string; until: number; start: number }>(
+      "wallet-demo:sales-only",
+    );
+    return this.salesScope === undefined
+      ? saved === undefined
+      : saved?.scope === this.salesScope &&
+          saved.until === this.until &&
+          saved.start <= now;
+  }
   private allowWallet(owner: string) {
-    if (Date.now() >= this.until)
+    if (!this.activeWindow(Date.now()))
       paused("This demo session ended. Recovery is still available.");
     if (this.excluded.includes(owner))
       paused("Choose a personal devnet wallet outside the service accounts.");
   }
   override reserveGrant(...args: Parameters<Jobs["reserveGrant"]>) {
+    if (this.salesScope !== undefined)
+      paused("This session uses your existing starter assets.");
     this.allowWallet(args[0].owner);
     return super.reserveGrant(...args);
   }
   override signGrant(id: string, owner: string, sign: () => Uint8Array) {
+    if (this.salesScope !== undefined) paused("Starter transfers are off.");
     this.allowWallet(owner);
     this.closeStrandedClaim();
     // Commit a one-use reservation before handing control to the signer.
@@ -91,8 +110,14 @@ export class DemoJobs extends Jobs {
     return grant;
   }
   override submitted(...args: Parameters<Jobs["submitted"]>) {
-    if (Date.now() >= this.until) paused("This demo session ended.");
+    this.checkDispatch();
+    if (this.salesScope !== undefined && this.get(args[0]).kind !== "attempt")
+      paused("Starter transfers are off.");
     return super.submitted(...args);
+  }
+  checkDispatch() {
+    this.assertWritable();
+    if (!this.activeWindow(Date.now())) paused("This demo session ended.");
   }
   private claimed(p: Principal) {
     const grant = this.grantFor(p);
@@ -106,6 +131,8 @@ export class DemoJobs extends Jobs {
   allowBuild(p: Principal, request: CreateMandateParams) {
     this.allowWallet(p.owner);
     this.allowWallet(request.recipient);
+    if (Date.now() + closeWindowMs >= this.until)
+      paused("The demo is ending. There is no time for another sale check.");
     if (p.owner !== request.owner || !this.claimed(p))
       paused(
         "Claim the starter assets with this wallet and wait for confirmation.",
@@ -122,7 +149,11 @@ export class DemoJobs extends Jobs {
   ) {
     this.allowBuild(principal, params);
     const name = "wallet-demo:preview:" + address;
-    const preview = { principal, params };
+    const preview: Preview = {
+      principal,
+      params,
+      ...(this.salesScope === undefined ? {} : { salesScope: this.salesScope }),
+    };
     const prior = this.read<Preview>(name);
     if (prior && !isDeepStrictEqual(prior, preview))
       paused("Refresh your review to get a new mandate address.");
@@ -133,6 +164,7 @@ export class DemoJobs extends Jobs {
     const { owner, planner, recipient, nonceHex, terms } = m;
     return !!(
       preview &&
+      preview.salesScope === this.salesScope &&
       this.claimed(preview.principal) &&
       preview.principal.owner === owner &&
       !this.excluded.includes(owner) &&
@@ -152,7 +184,7 @@ export class DemoJobs extends Jobs {
   /** Called only after the normal planner has verified the funded account.
    * An abandoned wallet prompt never selects a mandate. */
   observe(m: MandateView, now = Date.now()) {
-    if (now >= this.until || !this.matches(m)) return false;
+    if (!this.activeWindow(now) || !this.matches(m)) return false;
     if (this.read(selection) === undefined) {
       this.db
         .transaction(() => {
@@ -180,14 +212,22 @@ export class DemoJobs extends Jobs {
     return (
       !!chosen &&
       chosen.address === m.address &&
-      now < this.until &&
+      this.activeWindow(now) &&
       now >= chosen.firstObserved + closeWindowMs &&
       this.matches(m)
     );
   }
+  unusedAttemptBudget() {
+    const used = this.usage("attempt");
+    return (
+      used.count === 0n &&
+      used.signedOrReserved === 0n &&
+      super.canReserveAttempt(10000n, "30000")
+    );
+  }
   override canReserveAttempt(fee: bigint, available: string) {
     return (
-      Date.now() < this.until &&
+      this.activeWindow(Date.now()) &&
       this.usage("attempt").signedOrReserved < maxAttempts &&
       super.canReserveAttempt(fee, available)
     );

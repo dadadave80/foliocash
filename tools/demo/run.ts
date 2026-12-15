@@ -22,6 +22,19 @@ export function command(args: string[]) {
       return { action, dir, approval, limit };
     if ((action === "start" || action === "resume") && args.length === 3)
       return { action, dir, approval };
+    if (
+      action === "sales-only" &&
+      args.length === 5 &&
+      /^[a-f0-9]{64}$/.test(limit) &&
+      limit !== approval
+    ) {
+      const until = Date.parse(args[4]);
+      if (
+        Number.isSafeInteger(until) &&
+        new Date(until).toISOString() === args[4]
+      )
+        return { action, dir, approval, sales: { scope: limit, until } };
+    }
   }
   throw Error("Invalid local demo command");
 }
@@ -50,7 +63,7 @@ export function demoEnv(env: Env, action: string) {
     "SOLANA_RPC_URL",
     "SOLANA_RPC_REQUESTS_PER_MINUTE",
     ...(action === "fund" ? ["OWNER_KEYPAIR_PATH"] : []),
-    ...(["start", "resume"].includes(action)
+    ...(["start", "resume", "sales-only"].includes(action)
       ? [
           "SOLANA_WS_URL",
           "PLANNER_KEYPAIR_PATH",
@@ -105,6 +118,7 @@ async function main() {
     mapping,
     args.approval!,
     args.action === "start" ? "initialize" : "resume",
+    args.sales,
   );
 }
 if (import.meta.main) {
