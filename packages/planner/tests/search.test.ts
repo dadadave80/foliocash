@@ -2,6 +2,7 @@ import { test, expect, spyOn } from "bun:test";
 import type { MandateTerms } from "@foliocash/contracts";
 import {
   plan,
+  matchesRecordedPlan,
   chooseForExecution,
   quote,
   explainCandidate,
@@ -93,6 +94,52 @@ test("full mixed plan, protection, immutable caps and no silent floor relaxation
       }),
     ).feasibility,
   ).toBe("constraint_violation");
+});
+
+test("Complete explains the exact net gap only when every requested cap is quotable", async () => {
+  const m = await marketFixture().load();
+  const draft = terms({
+    mode: "complete_only",
+    target: units(100n),
+    surplus: "500000",
+    caps: [units(20n), units(20n), units(20n)],
+  });
+  const explain = { explainDraftShortfall: true };
+  const result = plan(m, draft, explain);
+  expect(result.feasibility).toBe("no_plan_found");
+  expect(result.candidates).toHaveLength(0);
+  expect(result.reasons).toEqual([
+    "Selling at your limits would bring in an estimated 59.770237 Test USD after fees. That leaves 40.229763 Test USD to reach your target of 100.",
+  ]);
+  expect(chooseForExecution(result)).toBeNull();
+  const feasible = plan(m, { ...draft, target: units(50n) }, explain);
+  expect(feasible.candidates[0]?.quotedNet).toBe(units(50n));
+  expect(feasible.reasons.join(" ")).not.toContain("Selling at your limits");
+  const oneShort = plan(m, { ...draft, target: "59770238" }, explain);
+  expect(oneShort.reasons.join(" ")).toContain("0.000001 Test USD");
+  const constrained = plan(
+    m,
+    { ...draft, floors: [floor, floor, { num: "2", den: "1" }] },
+    explain,
+  );
+  expect(constrained.feasibility).toBe("no_plan_found");
+  expect(constrained.reasons.join(" ")).not.toContain("Selling at your limits");
+  const timedOut = plan(m, draft, { ...explain, budgetMs: 0 });
+  expect(timedOut.feasibility).toBe("unknown");
+  expect(timedOut.reasons.join(" ")).not.toContain("Selling at your limits");
+  const funded = await marketFixture({ terms: draft, funded: true }).load();
+  expect(plan(funded, draft, explain).reasons.join(" ")).not.toContain(
+    "Selling at your limits",
+  );
+  const patient = { ...draft, mode: "patient" as const };
+  expect(plan(m, patient, explain).reasons).toEqual(plan(m, patient).reasons);
+  const recorded = plan(m, draft);
+  expect(recorded.reasons).toEqual([
+    "The observed limits, liquidity and floors leave a shortfall at the evaluated sale boundaries.",
+    "No qualifying plan was found in the bounded search.",
+  ]);
+  expect(matchesRecordedPlan(m, draft, recorded)).toBe(true);
+  expect(matchesRecordedPlan(m, draft, result)).toBe(false);
 });
 
 test("Patient discovers sub-eighth opportunity, largest slice, operational dust threshold", async () => {

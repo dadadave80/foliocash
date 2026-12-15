@@ -116,7 +116,9 @@ export function privateApi(
           return json(route.response.parse(await m.data.research(route.index)));
         case "plans": {
           const { terms } = PlanRequestSchema.parse(body);
-          return json(m.compare(await m.snapshot({ owner: p.owner }), terms));
+          return json(
+            m.compare(await m.snapshot({ owner: p.owner }), terms, "draft"),
+          );
         }
         case "build":
           return json(await m.build(p, BuildRequestSchema.parse(body).params));

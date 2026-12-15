@@ -283,8 +283,8 @@ export class Markets {
       }),
     );
   }
-  compare(m: MarketSnapshot, terms: MandateTerms) {
-    const result = plan(m, terms);
+  compare(m: MarketSnapshot, terms: MandateTerms, stage: "draft" | "funding") {
+    const result = plan(m, terms, { explainDraftShortfall: stage === "draft" });
     const details = result.candidates
       .filter((c) => c.feasibility === "feasible")
       .map((c) => ({ id: c.id, ...explainCandidate(m, c, terms) }));
@@ -329,7 +329,7 @@ export class Markets {
       );
     const m = await this.snapshot({ owner });
     this.health.requireReady();
-    const comparison = this.compare(m, params.terms);
+    const comparison = this.compare(m, params.terms, "funding");
     if (routeState(comparison.result) === "blocked")
       throw new ServiceError(
         422,

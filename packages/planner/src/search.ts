@@ -9,6 +9,7 @@ import {
   type SourceIndex,
   type Triple,
 } from "@foliocash/contracts";
+import { formatUnits } from "@foliocash/sdk";
 import {
   allocate,
   baselines,
@@ -216,6 +217,8 @@ export type SearchOptions = {
   budgetMs?: number;
   /** Monotonic elapsed-time source for deterministic budget tests. */
   clock?: () => number;
+  /** Only interactive drafts need a price estimate. Keep recorded comparisons reproducible. */
+  explainDraftShortfall?: boolean;
 };
 
 export function plan(
@@ -302,6 +305,7 @@ function rank(
     required = 0n,
     remaining = 0n;
   let scored: ReturnType<typeof scoreBasis> | undefined;
+  let quotedAtCaps: bigint | undefined;
   let termId = "";
   const ranked = new Map<string, Ranked>();
   const elapsed = () => Math.max(0, Math.ceil(clock() - start));
@@ -375,10 +379,21 @@ function rank(
         !isOpen(m.pools[i], m.unixTimestamp),
     );
     const observedCapacity = legs.reduce((sum, l) => sum + l.capacity, 0n);
-    if (observedCapacity < remaining)
-      reasons.add(
-        "The observed limits, liquidity and floors leave a shortfall at the evaluated sale boundaries.",
-      );
+    if (observedCapacity < remaining) {
+      // A smaller floor-constrained probe is not a quote for the owner's
+      // full limits. Report a number only for a fresh, complete draft search.
+      if (
+        options.explainDraftShortfall &&
+        !m.mandate &&
+        t.mode === "complete_only" &&
+        legs.every((leg, i) => leg.edge === BigInt(t.caps[i]))
+      )
+        quotedAtCaps = observedCapacity;
+      else
+        reasons.add(
+          "The observed limits, liquidity and floors leave a shortfall at the evaluated sale boundaries.",
+        );
+    }
     let best: Ranked | undefined;
 
     function phase(
@@ -528,7 +543,9 @@ function rank(
         )
       : empty(
           "no_plan_found",
-          "No qualifying plan was found in the bounded search.",
+          quotedAtCaps === undefined
+            ? "No qualifying plan was found in the bounded search."
+            : `Selling at your limits would bring in an estimated ${formatUnits(String(quotedAtCaps))} Test USD after fees. That leaves ${formatUnits(String(remaining - quotedAtCaps))} Test USD to reach your target of ${formatUnits(String(remaining))}.`,
         );
   }
   const ordered = [...ranked.values()].sort(compare);

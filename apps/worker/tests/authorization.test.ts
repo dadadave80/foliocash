@@ -11,6 +11,7 @@ import {
   type CreateMandateParams,
 } from "@foliocash/contracts";
 import { decodeTransaction, deriveAta } from "@foliocash/sdk";
+import { matchesRecordedPlan } from "@foliocash/planner";
 import { authenticate, type IdentityProvider } from "@foliocash/service-auth";
 import {
   create,
@@ -191,6 +192,31 @@ test("service authority, identity, selected wallet, owner and recipient are inde
   }
   expect(w.calls()).toBe(0);
   expect(w.jobs.usage("grant").count).toBe(2n);
+});
+
+test("only a draft explains the gap, and a waiting mandate keeps replayable evidence", async () => {
+  const { markets, jobs, calls } = worker();
+  try {
+    const m = await marketFixture().load();
+    const t = terms({
+      mode: "complete_only",
+      target: "100000000",
+      caps: ["20000000", "20000000", "20000000"],
+    });
+    const draft = markets.compare(m, t, "draft").result;
+    const funding = markets.compare(m, t, "funding").result;
+    expect(draft.reasons.join(" ")).toContain("40.229763 Test USD");
+    expect(funding.feasibility).toBe("no_plan_found");
+    expect(matchesRecordedPlan(m, t, funding)).toBe(true);
+    expect({ ...draft, elapsedMs: 0, reasons: [] }).toEqual({
+      ...funding,
+      elapsedMs: 0,
+      reasons: [],
+    });
+    expect(calls()).toBe(0);
+  } finally {
+    jobs.close();
+  }
 });
 
 test("funding binds the selected wallet, beneficiary, immutable terms and simulated ATA without requiring the recipient to sign", async () => {
