@@ -6,7 +6,7 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T11:05:21.000Z",
+    "observedAt": "2026-12-15T11:38:32.000Z",
     "source": "Railway workspace bill, environment, domains and TCP proxy inventory",
     "plan": "free",
     "currentBillUsd": "0",
@@ -28,34 +28,35 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T11:20:29.467Z",
+    "observedAt": "2026-12-15T11:38:10.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "c145372bab301475d1f654d24cfc8ab80415b002196de826dd94c5c4f22337f8",
+    "smokeScriptSha256": "bc6f0460578e7c4d610996c96fbc879fca73be963e382902176744505e6bcb94",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:0d04fbb54d4269bc2f7e2b80b25f4e3a929871cdca8af4cc3a6bdb0c608df662",
-      "imageBytes": "1584578684",
-      "peakRamBytes": "98897920",
-      "cpuTimeMicros": "418037",
-      "internalTxBytes": "9704",
+      "localImageId": "sha256:904ed418dc87f79c4862665c129e93af29892d102fb12f4946d631252bb8bdd9",
+      "imageBytes": "1584595042",
+      "peakRamBytes": "101728256",
+      "cpuTimeMicros": "470893",
+      "internalTxBytes": "9705",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
-      "upgradeAuthority": null
+      "upgradeAuthority": null,
+      "stagedFiles": 104
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:513fed1153da7d97bf60da0135dcd4a6b5bd11488c6bf71094047d5ec5716ed8",
-      "imageBytes": "728234017",
-      "peakRamBytes": "76140544",
-      "cpuTimeMicros": "380941",
+      "localImageId": "sha256:11600798b924d03a30f8110e8ae2289b26e7f31a3c2979125841c3bc7553fbb7",
+      "imageBytes": "728221845",
+      "peakRamBytes": "74952704",
+      "cpuTimeMicros": "454981",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -69,15 +70,36 @@
         "manualNotChecked": 3
       },
       "heldArchiveReaderOnly": true,
-      "refusedUnmountedInstall": true
+      "refusedUnmountedInstall": true,
+      "stagedFiles": 85
     },
-    "limitations": "Peak RAM and cumulative CPU time cover startup and health probes. Network bytes are internal. The packaged journal, launch digest, schema and marker survived a container replacement on the test volume. Off-volume retention remains unverified."
+    "limitations": "Peak RAM and cumulative CPU time cover startup and health probes. Network bytes are internal. The packaged journal, launch digest, schema and marker survived a container replacement on the test volume. Off-volume retention remains unverified.",
+    "volumePreparation": {
+      "scope": "Isolated Docker volume, synthetic platform metadata, network disabled",
+      "syntheticContextSha256": "2fa9b703d60f44deded45d325bfed1f7de80c1daa476b7758df3405762760f79",
+      "files": [
+        "Dockerfile",
+        "prepare-volume.ts",
+        "volume-target.ts"
+      ],
+      "bytes": 8030,
+      "filesystem": "ext4",
+      "freshDirectoryMode": "0700",
+      "workerOwnershipChecked": true,
+      "refused": [
+        "missing mount",
+        "wrong service",
+        "unexpected credential",
+        "non-root setup",
+        "second preparation"
+      ]
+    }
   },
   "verification": {
-    "observedAt": "2026-12-15T11:22:13.842Z",
-    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,railway-readiness,storage-probe}.test.ts",
-    "passed": 49,
-    "assertions": 1193,
+    "observedAt": "2026-12-15T11:42:15.000Z",
+    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,railway-readiness,storage-probe,volume-setup}.test.ts",
+    "passed": 53,
+    "assertions": 1278,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -86,7 +108,8 @@
       "Private key materialization, staged files, empty public TCP inventory, latest and serving deployment identities, replicas, and observation freshness",
       "Rejection of Privy app IDs with the wrong length before upload",
       "One-way source retirement, conflicting and lost writes, original handoff hold, scope, digest, mount, file replacement and sidecar checks",
-      "Empty service inventory, single-region checks, partial provider replies and private synthetic marker readback"
+      "Empty service inventory, single-region checks, partial provider replies and private synthetic marker readback",
+      "Exclusive volume setup, targeted staging, exact service trees and rejection of extra environment variables"
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",

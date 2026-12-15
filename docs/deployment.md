@@ -4,7 +4,7 @@
 
 The [hosting gate](../artifacts/hosting-gate.json) remains blocked. On 15 December 2026 Railway reported a Free workspace with US$0 billed. Its private FolioCash project has one environment, two empty services without public domains or TCP proxies, a 500 MB worker volume at `/data` and a private bucket. This confirms the provider configuration. The deployed service, actual monthly allowance and costs, off-volume recovery, GitHub jobs and browser journeys still require evidence.
 
-**Hosting authorization currently covers empty resources only.** No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
+**The two approved live checks cover one synthetic bucket test and one subsequent private directory setup if the test passes and the Free inventory still matches.** No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
 
 ## Verify locally
 
@@ -21,7 +21,7 @@ bun run test:containers
 bun run check:budget
 ```
 
-The last command exits nonzero until measured evidence is available. The container test builds the digest-pinned Linux Bun 1.4.5 images, caps each at one CPU and 500,000,000 bytes, and uses an internal network with no host ports. It checks both processes, a denied private request, web proxy authorization, the proof report, draft and paused readiness, then replaces the worker on its original SQLite volume. It removes only its own temporary resources. [Next runs through Bun](https://bun.com/docs/guides/ecosystem/nextjs). Browser values are fixed at build time. The production command starts the built app through `bun --bun next start`.
+The last command exits nonzero until measured evidence is available. The container test stages the exact release trees, builds the digest-pinned Linux Bun 1.4.5 images, prepares a disposable volume in a separate one-off image, caps each at one CPU and 500,000,000 bytes, and uses an internal network with no host ports. It checks both processes, a denied private request, web proxy authorization, the proof report, draft and paused readiness, then replaces the worker on its original SQLite volume. It removes only its own temporary resources. [Next runs through Bun](https://bun.com/docs/guides/ecosystem/nextjs). Browser values are fixed at build time. The production command starts the built app through `bun --bun next start`.
 
 | Probe | Expected signal |
 | --- | --- |
@@ -38,7 +38,7 @@ Use [.env.example](../.env.example) as a list of names. Supply each value throug
 
 1. Verify the account's **recurring Free** status, available credit, outbound connectivity, billing controls and capacity. A 30-day trial cannot clear this check. Railway documents [one Free project with constrained CPU, memory, volume and bucket](https://docs.railway.com/pricing/free-plan). Confirm that the provider stops at the allowance, with no paid overage, upgrade or automatic refill. Confirm GitHub Actions spending is disabled beyond included usage.
 2. Verify the approved devnet launch separately. Check the program build against the reviewed authority and byte hash, then run `bun run devnet:verify-registry` on the approved endpoint. Require the signed `artifacts/bootstrap-manifest.json`, `config/devnet.json`, `config/launch-budget.json`, `config/benchmarks.json` and reviewed `artifacts/proof-status.json`. Keep operator journals private. Neither workflow initializes a registry or sends a Solana transaction.
-3. For a separately authorized host rehearsal use a dedicated project and environment with two existing services named `web` and `worker`. Give each one replica, no cron or automatic repository deploy, and a Dockerfile builder. Attach the sole persistent volume at `/data` on the worker only. Reserve one private bucket if eligible. Only web may have the reviewed `https://<name>.up.railway.app` domain. Verify no worker domain, TCP proxy or public port exists. Use [private networking](https://docs.railway.com/networking/private-networking/how-it-works) within that environment.
+3. For a separately authorized host rehearsal use a dedicated project and environment with two existing services named `web` and `worker`. Give each one replica, no cron or automatic repository deploy, and a root `Dockerfile` in each staged directory. Railway [detects that filename automatically](https://docs.railway.com/builds/dockerfiles). Confirm Dockerfile use in the build log. Attach the sole persistent volume at `/data` on the worker only. Reserve one private bucket if eligible. Only web may have the reviewed `https://<name>.up.railway.app` domain. Verify no worker domain, TCP proxy or public port exists. Use [private networking](https://docs.railway.com/networking/private-networking/how-it-works) within that environment.
 4. Use the settings below in the service dashboard. [Railway Config as Code](https://docs.railway.com/reference/config-as-code) is retired for new services. The checked-in `railway.web.toml` and `railway.worker.toml` describe legacy checkout settings through the documented 2027-01-01 cutoff. The release tool stages each selected Dockerfile as `Dockerfile` at the upload root. Use the default Dockerfile path, a 120-second health check, restart on failure with three retries and no normal start override. Keep Free idle behavior. Use real reconciliation and subscriptions while active, never artificial keepalives.
 
 | Location | Required settings |
@@ -80,13 +80,29 @@ railway deployment list --json --project "$RAILWAY_PROJECT_ID" \
 
 Keep provider output private. [A detached upload](https://docs.railway.com/cli/up) returns a deployment ID. Require that exact ID as the newest [successful deployment](https://docs.railway.com/cli/deployment) and check runtime health. If the result is ambiguous, investigate that ID before any further upload.
 
-[Railway volumes](https://docs.railway.com/volumes) mount as root at runtime. Check the actual mount and space. For a new empty volume only, a one-off maintenance command can create `/data/worker` with mode 0700 owned by the image's `bun` user. If root is required for this setup, temporarily use `RAILWAY_RUN_UID=0` **without any signing or provider secrets** and an explicit [start override](https://docs.railway.com/deployments/start-command) of `sh -ec 'mkdir -m 700 /data/worker && chown bun:bun /data/worker'`. Stop on existing files. Remove the override and UID setting, then verify the normal process is non-root. Never run the signing worker as root.
+### Prepare the private worker volume
+
+[Railway mounts a volume as root](https://docs.railway.com/volumes). Keep the normal app image unprivileged. For the first mount only, the [standalone setup](../tools/operations/prepare-volume.ts) needs no packages, application sources, signing material, database, storage keys or external requests. Use a fresh empty volume attached solely to the intended worker. Complete the empty-service, target and conditional storage checks in the [handoff procedure](#transfer-the-unused-journal) first.
+
+Use the full `installationTargetSha256` from the scoped empty-service inventory. Confirm its immutable volume ID separately. The runtime exposes its name and path. The [stager](../tools/operations/stage-volume.ts) includes only a generated Dockerfile with the reviewed digest and two small TypeScript files. It reuses the pinned Bun runtime of `Dockerfile.worker`. Run this stage locally with no service secrets.
+
+```sh
+volume_stage=$(mktemp -d)
+bun --no-env-file tools/operations/stage-volume.ts --stage "$volume_stage" \
+  --target-sha256 "$INSTALLATION_TARGET"
+```
+
+Before any upload, verify the exact three file hashes and the combined context digest against the specific approval. Recheck the Free bill, project privacy, pending changes, sources, domains, TCP proxies, environment, both service IDs, worker volume ID and mount. Require an empty service variable list with no inherited credentials. Disable automatic restarts for the authorized one-time run. Use no health, cron, start, build, UID or repository override. Check the resulting service settings. Keep the full worker application away from this root job.
+
+With an explicit approval, run the scoped `railway up` command above with **only** `"$volume_stage"` in place of `"$stage/worker"`. Confirm the Dockerfile was used. Match the resulting deployment ID to its private logs and require the exact `prepared_empty` receipt, target digest, nonzero available bytes, mode 0700, Bun ownership and successful exit. Check that no process remains, the same volume is still attached and neither service is public. Record the stopped deployment ID. The earlier empty-service check no longer applies once a deployment exists. A one-off job cannot satisfy the running-service release check.
+
+Stop on an ambiguous outcome. An interrupted mkdir or ownership change may leave an empty root-owned or worker-owned directory. The tool refuses repeat setup, pre-existing data, unsafe permissions, nested mounts, a mismatched target or unexpected environment variables. Inspect the existing mount before any remediation. Never delete, truncate or reinitialize an existing journal. Recheck the exact volume, privacy, absence of a running writer, lack of UID overrides and the non-root runtime before an independently approved installation. A successful setup only establishes the empty directory.
 
 ### Transfer the unused journal
 
 **The live launch already has a journal.** Its launch identity is blocked from `worker:init`. Keep the old worker stopped. Do not put a journal, a marker or any secrets in the upload directory. The receipts and fingerprints below belong in private operator records. A successful check never grants permission to make a change.
 
-For initial inventory, use a mode 0600 ignored `.env.railway.local` with the five Railway IDs and a production environment project token from [Project Settings](https://docs.railway.com/integrations/api). Use the four bucket settings described [below](#encrypted-backup-and-recovery). Keep the existing local backup key, source directory and database path in the separate owner-only `.env.local`. Keep this profile out of the normal worker runtime. Use Railway CLI 5.81.1 on `PATH`. The inventory requires two undeployed services, no public domains, no worker TCP proxy, one matching worker volume and no staged or contradictory provider state.
+For initial inventory, use a mode 0600 ignored `.env.railway.local` with the five Railway IDs and a production environment project token from [Project Settings](https://docs.railway.com/integrations/api). Keep `RAILWAY_TOKEN` on the operator machine. Use the four bucket settings described [below](#encrypted-backup-and-recovery). Keep the existing local backup key, source directory and database path in the separate owner-only `.env.local`. Keep this profile out of the normal worker runtime. Use Railway CLI 5.81.1 on `PATH`. The inventory requires two undeployed services, no public domains, no worker TCP proxy, one matching worker volume and no staged or contradictory provider state.
 
 ```sh
 bun --env-file=.env.railway.local tools/operations/railway-readiness.ts --read-only
@@ -94,7 +110,7 @@ bun --env-file=.env.railway.local tools/operations/probe-storage.ts --review
 bun --env-file=.env.local tools/handoff-journal.ts --check-source
 ```
 
-Review the exact bucket target digest. A separately approved `--probe-private-store --target-sha256 "$BUCKET_DIGEST"` in place of `--review` uses a new synthetic prefix. It attempts two conditional writes, expects one collision, verifies the original value and leaves one 64-byte test object. It never addresses the real signing history. If conditional writes or complete reads cannot be established, stop before transferring.
+Review the exact bucket target digest. A separately approved `--probe-private-store --target-sha256 "$BUCKET_DIGEST"` in place of `--review` uses a new synthetic prefix. It attempts two conditional writes, expects one collision, verifies the original value and leaves one 64-byte test object. It never addresses the real signing history. If conditional writes or complete reads cannot be established, stop before transferring. Complete and verify the [separate volume setup](#prepare-the-private-worker-volume) before retiring the local source.
 
 Choose a new absolute `HANDOFF_FILE` ending in `.fcb` inside an owner-only directory outside the checkout. Check all old signers are stopped and retain the original backup, key and marker directory independently. The combined profiles below are only for the local transfer commands. Review checks the opening payer balances and history, SQLite identity, original signing position and whether the target marker prefix is unused. It writes no marker or archive.
 
