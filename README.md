@@ -1,5 +1,10 @@
 # FolioCash
 
+[![FolioCash CI on main](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml)
+[![Solana devnet](https://img.shields.io/badge/Solana-devnet-6542B4?logo=solana&logoColor=white)](#how-solana-is-used)
+[![Data by CoinGecko API](https://img.shields.io/badge/Data-CoinGecko_API-397325)](#how-coingecko-api-is-used)
+[![Lean 4 accounting core proofs](https://img.shields.io/badge/Lean_4-accounting_core-086154)](docs/verification.md)
+
 [Open FolioCash](https://foliocash.up.railway.app) · [Try a cash target](https://foliocash.up.railway.app/planner) · [See the 100 Test USD receipt](https://foliocash.up.railway.app/#receipt) · [Inspect the evidence](https://foliocash.up.railway.app/evidence)
 
 **How do you raise $100 from several tokens without watching prices all day?** Tell FolioCash how much you need, which tokens it can sell and the lowest price you'll accept. Approve those limits once. The planner can complete a sale while you're away. You can cancel an open request and recover unsold tokens yourself.
@@ -184,3 +189,9 @@ The wallet outage test builds a temporary copy of the app with the Privy SDK, a 
 Read the [integrator guide](docs/integrator-guide.md), [SDK walkthrough](examples/sdk/README.md), [independent CLI](examples/cli/README.md) and [v1 protocol](docs/protocol-v1.md). The reusable code is in [contracts](packages/contracts/), [SDK](packages/sdk/), [planner](packages/planner/), [Rust core](crates/mandate-core/) and [onchain program](programs/foliocash/). The [Next app](apps/web/), [worker](apps/worker/) and [CLI](apps/cli/) consume those interfaces.
 
 The [demo script](docs/demo-script.md) identifies the evidence required for a recording. The [release manifest](artifacts/release-manifest.json) carries the actual release state.
+
+## Community
+
+[Get help](docs/SUPPORT.md) · [Report a bug](https://github.com/dadadave80/foliocash/issues/new?template=bug_report.md) · [Request a feature](https://github.com/dadadave80/foliocash/issues/new?template=feature_request.md) · [Contribute](docs/CONTRIBUTING.md) · [Code of conduct](docs/CODE_OF_CONDUCT.md)
+
+If you suspect a vulnerability, follow the [security policy](docs/SECURITY.md) and [report it privately](https://github.com/dadadave80/foliocash/security/advisories/new). Keep credentials and signed transaction bytes out of public issues and pull requests.
