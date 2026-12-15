@@ -13,6 +13,37 @@ The public preview lets you save a draft in your browser and inspect a completed
   </picture>
 </a>
 
+## How CoinGecko API is used
+
+[Data by CoinGecko API](https://www.coingecko.com/en/api). The worker calls the API server-side with the Analyst key in the `x-cg-pro-api-key` header. The key never reaches the browser.
+
+| Endpoint | What it drives |
+| --- | --- |
+| `/simple/token_price/solana` for the JUP, JTO and BONK mints, with `precision=full` and `include_last_updated_at=true` | The planner values each holding and suggests a minimum rate of 95% of its benchmark. The owner can edit that rate before signing it as an onchain floor. For the same cash goal, the planner ranks plans by the benchmark value of tokens sold minus the quoted net Test USD. The worker caches prices for 60 seconds. Planning pauses if any provider price is older than 120 seconds. |
+| `/onchain/networks/solana/tokens/{mint}/pools` | The "Production pools" panel shows up to three mainnet pools per reference token in the order CoinGecko returns them. It lists reserves and 24-hour volume when available. |
+| `/onchain/networks/solana/pools/{pool}/ohlcv/hour` | The same panel shows up to 24 hourly candles for the first pool in the list. |
+| `/key` | The client checks remaining monthly credits. It reserves one credit before each price, pool or candle request and blocks further data requests when the checked allowance runs out. |
+
+The worker parses prices as exact decimal strings and keeps each observation's provider timestamp and endpoint. Each devnet test token tracks one production token's USD price relative to its [launch price](config/benchmarks.json). See the [API client](packages/planner/src/data/coingecko.ts), [benchmark calculation](packages/planner/src/data/reference.ts), [freshness checks](packages/planner/src/data/provenance.ts) and [ranking formula](packages/planner/src/score.ts).
+
+## How Solana is used
+
+- **A custom program on devnet.** FolioCash uses Pinocchio for [`FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF`](https://explorer.solana.com/address/FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF?cluster=devnet). Its five [instructions](programs/foliocash/src/entrypoint.rs) are initialize registry, create, execute, cancel and recover.
+- **One owner signature** creates a mandate at a program-derived address (PDA). It fixes the cash target, surplus limit, expiry, mode, per-token sale caps and minimum rates, recipient and planner. The same transaction moves up to three types of tokens into vaults the PDA owns.
+- **Sales by cross-program invocation (CPI).** Only the designated planner can authorize `execute`. The program signs for the mandate PDA to swap through up to three registered Raydium CPMM pools. Proceeds go straight to the recipient's token account.
+- **Limits enforced onchain.** The program checks the sequence number and slot deadline before swapping. It measures each vault debit and recipient credit to enforce the sale cap, minimum rate and surplus ceiling. It stops at the target. In Complete mode a shortfall reverts the whole transaction.
+- **Owner exit without the service.** Only the owner can cancel or recover. After cancellation, completion or expiry, the owner can [recover unsold tokens](examples/cli/README.md#cancel-and-recover-independently) with the owner signer, trusted program address and a devnet RPC endpoint.
+- **Versioned transactions** use an address lookup table so a three-token sale [fits in one transaction](artifacts/transaction-capacity.json).
+- **Wallets** include Privy embedded wallets (email or Google), Phantom and Solflare.
+
+## Screenshots
+
+| Draft | Holdings | Approval |
+| --- | --- | --- |
+| ![Cash draft](artifacts/demo/draft-desktop.png) | ![Holdings](artifacts/demo/holdings-isolated.png) | ![Approval review](artifacts/demo/review-isolated.png) |
+
+The holdings and approval captures come from an isolated browser test with simulated services and a test wallet.
+
 ## One approval, 100 Test USD received
 
 In the [wallet demo](#try-the-wallet-demo), the owner funded three vaults with one signature. The planner sold 40 Test A, 40 Test B and 20.360116 Test C. The wallet reached its target 44 seconds after funding. The owner could recover the unused 19.639884 Test C. This sale used a local app and worker with real Solana devnet transactions.
@@ -111,7 +142,7 @@ To rehearse without a live wallet, follow the [isolated validator setup](docs/pr
 
 ## Where the numbers come from
 
-[Data provided by CoinGecko](https://www.coingecko.com/en/api). The Analyst integration reads production JUP, JTO and BONK prices, normalizes each against its fixed launch observation, and retains exact decimals and provider times. These references inform valuation, preapproval floor suggestions and candidate ranking. They cannot change signed floors. Current devnet reserves and fees determine estimated swap outputs. Only a successful transaction with verified effects establishes proceeds.
+[Data by CoinGecko API](https://www.coingecko.com/en/api). The Analyst integration reads production JUP, JTO and BONK prices, normalizes each against its fixed launch observation, and retains exact decimals and provider times. These references inform valuation, preapproval floor suggestions and candidate ranking. They cannot change signed floors. Current devnet reserves and fees determine estimated swap outputs. Only a successful transaction with verified effects establishes proceeds.
 
 The [search and data guide](docs/data-semantics.md) explains equal-goal comparisons, baselines, truncation and the unattended receipt minimum. A bounded search gives no guarantee of best execution. [Pool capacity](docs/market-capacity.md) and starter grant budgets are separate limits.
 
