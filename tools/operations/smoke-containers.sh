@@ -131,10 +131,11 @@ mkdir -m 700 "$stage/volume"
 sample_project=874ca6fb-f46f-4ffb-8151-08db030ac429
 sample_environment=7ab2f8b3-05de-4014-a32a-3e8f7fc9c0bd
 sample_service=82684ab6-2257-43b6-a938-2df3457b8384
+sample_volume=e673e81a-f139-4d4a-a84f-b040dd81866b
 target=$(env -i PATH="$PATH" bun --no-env-file -e '
   import { installationTarget } from "./tools/operations/volume-target";
   console.log(installationTarget(...process.argv.slice(1)));
-' "$sample_project" "$sample_environment" "$sample_service" worker-data)
+' "$sample_project" "$sample_environment" "$sample_service" worker-data "$sample_volume")
 env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
   --stage "$stage/volume" --target-sha256 "$target"
 docker build --network none --tag "$id-setup:test" "$stage/volume"
@@ -144,11 +145,14 @@ env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
   --stage-inspection "$stage/inspection" --target-sha256 "$target"
 docker build --network none --tag "$id-inspection:test" "$stage/inspection"
 created+=(inspection-image)
-setup=(--network none --cap-drop=ALL --cap-add=CHOWN --security-opt=no-new-privileges --read-only
+metadata_only=(--network none --cap-drop=ALL --security-opt=no-new-privileges --read-only
   --env "RAILWAY_PROJECT_ID=$sample_project" --env "RAILWAY_ENVIRONMENT_ID=$sample_environment"
   --env "RAILWAY_SERVICE_ID=$sample_service" --env RAILWAY_SERVICE_NAME=worker
-  --env RAILWAY_VOLUME_NAME=worker-data --env RAILWAY_VOLUME_MOUNT_PATH=/data
+  --env RAILWAY_ENVIRONMENT=production --env RAILWAY_ENVIRONMENT_NAME=production
+  --env RAILWAY_REPLICA_ID=70a56aae-4c76-4ad2-b868-23a91b6f197d --env RAILWAY_REPLICA_INCARNATION=1
+  --env "RAILWAY_VOLUME_ID=$sample_volume" --env RAILWAY_VOLUME_NAME=worker-data --env RAILWAY_VOLUME_MOUNT_PATH=/data
   --env RAILWAY_DEPLOYMENT_ID=667d79b8-0828-4e26-90f7-d174d063ef0a)
+setup=("${metadata_only[@]}" --cap-add=CHOWN)
 mount=(--mount "type=volume,source=$volume,target=/data,volume-nocopy")
 inspect_disposable_volume() {
   local observation expected=$1
@@ -173,6 +177,10 @@ inspect_disposable_volume() {
     console.log("Inspection reports worker directory "+r.directory.worker.state+" without disclosing metadata values");
   ' "$target" "$expected"
 }
+blocked=0
+no_chown=$(docker run --rm "${metadata_only[@]}" "${mount[@]}" "$id-setup:test" 2>&1) || blocked=$?
+test "$blocked" = 1
+grep -q '"phase":"capabilities"' <<<"$no_chown"
 inspect_disposable_volume absent
 refuse_setup() {
   local receipt code=0
@@ -182,6 +190,9 @@ refuse_setup() {
 }
 refuse_setup
 refuse_setup "${mount[@]}" --env RAILWAY_SERVICE_NAME=web
+refuse_setup "${mount[@]}" --env RAILWAY_VOLUME_ID=9aaef523-4981-4a0a-a3d0-c1c07df4615b
+refuse_setup "${mount[@]}" --env RAILWAY_ENVIRONMENT=other
+refuse_setup "${mount[@]}" --env RAILWAY_REPLICA_UNKNOWN=1
 refuse_setup "${mount[@]}" --env FOLIOCASH_BACKUP_KEY_B64=synthetic
 refuse_setup "${mount[@]}" --user bun
 receipt=$(docker run --rm "${setup[@]}" "${mount[@]}" "$id-setup:test")
@@ -189,6 +200,7 @@ printf '%s' "$receipt" | bun --no-env-file -e '
   import assert from "node:assert/strict";
   const r=JSON.parse(await Bun.stdin.text());
   assert.equal(r.status,"prepared_empty");
+  assert.equal(r.replicaIncarnationPresent,true);
   assert.equal(r.installationTargetSha256,process.argv[1]);
   assert.equal(r.owner,"bun");
   assert.equal(r.mode,"0700");

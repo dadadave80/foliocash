@@ -25,15 +25,18 @@ const permitted = new Set([
   "RAILWAY_PROJECT_NAME",
   "RAILWAY_PROJECT_ID",
   "RAILWAY_ENVIRONMENT_NAME",
+  "RAILWAY_ENVIRONMENT",
   "RAILWAY_ENVIRONMENT_ID",
   "RAILWAY_SERVICE_NAME",
   "RAILWAY_SERVICE_ID",
   "RAILWAY_PRIVATE_DOMAIN",
   "RAILWAY_REPLICA_ID",
+  "RAILWAY_REPLICA_INCARNATION",
   "RAILWAY_REPLICA_REGION",
   "RAILWAY_DEPLOYMENT_ID",
   "RAILWAY_SNAPSHOT_ID",
   "RAILWAY_VOLUME_NAME",
+  "RAILWAY_VOLUME_ID",
   "RAILWAY_VOLUME_MOUNT_PATH",
 ]);
 
@@ -52,10 +55,34 @@ export function setupMount(
   if (
     uid !== 0 ||
     !env.RAILWAY_DEPLOYMENT_ID ||
+    (env.RAILWAY_ENVIRONMENT &&
+      env.RAILWAY_ENVIRONMENT !== env.RAILWAY_ENVIRONMENT_NAME) ||
+    (env.RAILWAY_REPLICA_INCARNATION &&
+      (!env.RAILWAY_REPLICA_ID ||
+        !/^[a-zA-Z0-9_-]{1,128}$/.test(env.RAILWAY_REPLICA_INCARNATION))) ||
     unexpectedSetupVariables(env).length !== 0
   )
     throw Error("ISOLATED_SETUP_REQUIRED");
   return verifiedVolume(env, mounts, expected);
+}
+
+export function hasChown(status: string) {
+  const lines = status.split("\n").filter((l) => l.startsWith("CapEff:"));
+  const field =
+    lines.length === 1
+      ? /^CapEff:\s+([0-9a-fA-F]{1,16})$/.exec(lines[0])
+      : null;
+  return field ? !!(BigInt("0x" + field[1]) & 1n) : null;
+}
+
+export function matchMount(info: string, expected: string) {
+  const matches = info.split("\n").filter((line) => line.startsWith("mnt_id:"));
+  if (
+    matches.length !== 1 ||
+    !/^[0-9]+$/.test(expected) ||
+    /^mnt_id:\s*([0-9]+)$/.exec(matches[0])?.[1] !== expected
+  )
+    throw Error("MOUNT_MISMATCH");
 }
 
 export function bunIdentity(passwd: string) {

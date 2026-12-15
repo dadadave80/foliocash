@@ -4,13 +4,14 @@ import { Target } from "./release";
 import { installationTarget } from "./volume-target";
 import {
   consistentPlacement,
+  noCommands,
   noErrors,
   placement,
   providerJson,
 } from "./railway-policy";
 
-// Before the first upload there is no public URL. The release inventory
-// intentionally requires one and must never accept this earlier state.
+// The initial and explicitly pinned post-maintenance previews both precede
+// the public URL. Neither establishes that the application is serving.
 const Pins = Target.pick({
   RAILWAY_PROJECT_ID: true,
   RAILWAY_ENVIRONMENT_ID: true,
@@ -38,19 +39,62 @@ const edges = <T extends z.ZodType>(node: T, count: number) =>
       .optional(),
   });
 
-function inventory(pins: z.infer<typeof Pins>) {
+function inventory(pins: z.infer<typeof Pins>, maintenanceId?: string) {
+  const projectId = z.literal(pins.RAILWAY_PROJECT_ID).optional();
   const environment = z.literal(pins.RAILWAY_ENVIRONMENT_ID);
   const worker = z.literal(pins.RAILWAY_WORKER_SERVICE_ID);
   const volume = z.literal(pins.RAILWAY_VOLUME_ID);
   const source = z.object({ repo: z.null(), image: z.null() }).nullable();
+  const job = {
+    projectId,
+    serviceId: worker.optional(),
+    environmentId: environment.optional(),
+    restartPolicyType: z.literal("NEVER").optional(),
+  };
+  const stopped = placement
+    .extend({
+      id: maintenanceId ? z.literal(maintenanceId) : z.never(),
+      ...job,
+      deploymentStopped: z.literal(true),
+      stopped: z.literal(true).optional(),
+      status: z.enum(["CRASHED", "SUCCESS"]),
+      instances: z.tuple([
+        z.object({
+          ...noErrors,
+          ...job,
+          id: z.string().regex(/^\S+$/).optional(),
+          status: z.enum(["CRASHED", "EXITED"]),
+        }),
+      ]),
+      meta: z
+        .object({
+          ...noCommands,
+          ...job,
+          serviceManifest: z
+            .object({
+              ...noCommands,
+              ...job,
+              deploy: placement.extend(job).nullish(),
+              build: z.object(noCommands).nullish(),
+            })
+            .nullish(),
+        })
+        .nullish(),
+    })
+    .refine(
+      ({ status, instances: [instance] }) =>
+        instance.status === (status === "SUCCESS" ? "EXITED" : "CRASHED"),
+    );
   const service = placement.extend({
     ...noErrors,
+    projectId,
+    restartPolicyType: z.unknown().optional(),
     serviceId: z.uuid(),
     serviceName: z.enum(["web", "worker"]),
     environmentId: environment,
     source,
-    latestDeployment: z.null(),
-    activeDeployments: z.tuple([]),
+    latestDeployment: stopped.nullable(),
+    activeDeployments: z.array(stopped).max(1),
     // The scoped CLI can return explicit null for legacy fields. This is
     // an unknown observation, never proof of the configured replica count.
     numReplicas: z.literal(1).nullable(),
@@ -74,12 +118,18 @@ function inventory(pins: z.infer<typeof Pins>) {
   );
   const attachment = z.object({
     ...noErrors,
+    projectId,
     serviceId: worker,
     environmentId: environment,
     mountPath: z.literal("/data"),
     deletedAt: z.null(),
     isPendingDeletion: z.literal(false),
-    volume: z.object({ id: volume, name: z.string().optional() }),
+    volume: z.object({
+      ...noErrors,
+      projectId,
+      id: volume,
+      name: maintenanceId ? z.string().min(1) : z.string().optional(),
+    }),
   });
   return z
     .object({
@@ -89,6 +139,7 @@ function inventory(pins: z.infer<typeof Pins>) {
       environments: edges(
         z.object({
           ...noErrors,
+          projectId,
           id: environment,
           deletedAt: z.null(),
           canAccess: z.literal(true),
@@ -103,11 +154,13 @@ function inventory(pins: z.infer<typeof Pins>) {
         placement.extend({
           id: z.uuid(),
           name: z.string(),
+          projectId,
+          restartPolicyType: service.shape.restartPolicyType,
           source: source.optional(),
           domains: service.shape.domains.optional(),
           tcpProxies: z.tuple([]).optional(),
-          latestDeployment: z.null().optional(),
-          activeDeployments: z.tuple([]).optional(),
+          latestDeployment: service.shape.latestDeployment.optional(),
+          activeDeployments: service.shape.activeDeployments.optional(),
         }),
         2,
       )
@@ -117,20 +170,71 @@ function inventory(pins: z.infer<typeof Pins>) {
             edges.every(({ node }) => matches(node.id, node.name)),
         )
         .optional(),
-      volumes: edges(z.object({ id: volume }), 1).optional(),
-    })
-    .refine(({ environments, services }) =>
-      environments.edges.every(({ node: env }) =>
-        env.serviceInstances.edges.every(({ node: instance }) => {
-          const summary = services?.edges.find(
-            ({ node }) => node.id === instance.serviceId,
-          )?.node;
-          return summary
-            ? consistentPlacement(instance, summary)
-            : consistentPlacement(instance);
+      volumes: edges(
+        z.object({
+          ...noErrors,
+          projectId,
+          id: volume,
+          name: z.string().optional(),
         }),
-      ),
-    );
+        1,
+      ).optional(),
+    })
+    .refine(({ environments, services, volumes }) => {
+      const env = environments.edges[0].node;
+      const name = volumes?.edges[0].node.name;
+      if (
+        maintenanceId &&
+        name !== undefined &&
+        name !== env.volumeInstances.edges[0].node.volume.name
+      )
+        return false;
+      return env.serviceInstances.edges.every(({ node: instance }) => {
+        const summary = services?.edges.find(
+          ({ node }) => node.id === instance.serviceId,
+        )?.node;
+        const { latestDeployment: latest, activeDeployments: active } =
+          instance;
+        if (!maintenanceId || instance.serviceName === "web")
+          return (
+            !latest &&
+            !active.length &&
+            !summary?.latestDeployment &&
+            !summary?.activeDeployments?.length &&
+            consistentPlacement(instance, summary ?? {})
+          );
+        if (
+          !latest ||
+          !job.restartPolicyType.safeParse(instance.restartPolicyType)
+            .success ||
+          !job.restartPolicyType.safeParse(summary?.restartPolicyType)
+            .success ||
+          summary?.latestDeployment === null ||
+          (summary?.activeDeployments &&
+            summary.activeDeployments.length !== active.length)
+        )
+          return false;
+        // Some CLI views omit the instance ID. All supplied identities,
+        // placements and terminal states must still describe the same job.
+        const views = [
+          latest,
+          ...active,
+          ...(summary?.latestDeployment ? [summary.latestDeployment] : []),
+          ...(summary?.activeDeployments ?? []),
+        ];
+        const ids = views.map((d) => d.instances[0].id).filter(Boolean);
+        return (
+          new Set(ids).size <= 1 &&
+          views.every((d) => d.status === latest.status) &&
+          consistentPlacement(
+            instance,
+            summary ?? {},
+            ...views,
+            ...views.map((d) => d.meta?.serviceManifest?.deploy ?? {}),
+          )
+        );
+      });
+    });
 }
 
 type Read = (
@@ -142,7 +246,7 @@ type Read = (
   error?: Error;
 };
 
-function report(reason: string | null) {
+function report(reason: string | null, stoppedStatus?: "CRASHED" | "SUCCESS") {
   return {
     mode: "read-only",
     status: reason === null ? "preview" : "blocked",
@@ -152,7 +256,13 @@ function report(reason: string | null) {
     observed:
       reason === null
         ? {
-            undeployedServices: 2,
+            undeployedServices: stoppedStatus ? 1 : 2,
+            ...(stoppedStatus
+              ? {
+                  stoppedWorkerDeployments: 1,
+                  stoppedWorkerStatus: stoppedStatus,
+                }
+              : {}),
             connectedSources: 0,
             publicHttpDomains: 0,
             workerTcpProxies: 0,
@@ -179,12 +289,19 @@ export function railwayReadiness(
   env: Record<string, string | undefined>,
   read: Read,
 ) {
-  if (args.length !== 1 || args[0] !== "--read-only")
+  const maintenanceId =
+    args.length === 3 &&
+    args[1] === "--stopped-maintenance" &&
+    z.uuid().safeParse(args[2]).success
+      ? args[2]
+      : undefined;
+  if (args[0] !== "--read-only" || (!maintenanceId && args.length !== 1))
     return report("READ_ONLY_FLAG_REQUIRED");
   let reason = "INVALID_PINS_OR_TOKEN";
   try {
     const { RAILWAY_TOKEN, ...pins } = Settings.parse(env);
     const ids = Object.values(pins).map((id) => id.toLowerCase());
+    if (maintenanceId) ids.push(maintenanceId.toLowerCase());
     if (new Set(ids).size !== ids.length) return report(reason);
     const local: NodeJS.ProcessEnv = {
       PATH: env.PATH,
@@ -214,9 +331,22 @@ export function railwayReadiness(
     }
     reason = "STATUS_UNAVAILABLE";
     const project = query(["status"]);
-    reason = "EMPTY_INVENTORY_MISMATCH";
-    const parsed = inventory(pins).safeParse(project);
+    reason = maintenanceId
+      ? "STOPPED_MAINTENANCE_MISMATCH"
+      : "EMPTY_INVENTORY_MISMATCH";
+    const parsed = inventory(pins, maintenanceId).safeParse(project);
     if (!parsed.success) return report(reason);
+    const environment = parsed.data.environments.edges[0].node;
+    const name = environment.volumeInstances.edges[0].node.volume.name;
+    const installationTargetSha256 = name
+      ? installationTarget(
+          pins.RAILWAY_PROJECT_ID,
+          pins.RAILWAY_ENVIRONMENT_ID,
+          pins.RAILWAY_WORKER_SERVICE_ID,
+          name,
+          pins.RAILWAY_VOLUME_ID,
+        )
+      : null;
     // The pinned status query reports HTTP domains separately from public TCP.
     reason = "WORKER_TCP_UNVERIFIED";
     const tcp = query([
@@ -227,8 +357,30 @@ export function railwayReadiness(
     ]);
     if (!z.strictObject({ proxies: z.tuple([]) }).safeParse(tcp).success)
       return report(reason);
-    const environment = parsed.data.environments.edges[0].node;
-    const name = environment.volumeInstances.edges[0].node.volume.name;
+    const stoppedStatus = environment.serviceInstances.edges.find(
+      ({ node }) => node.serviceId === pins.RAILWAY_WORKER_SERVICE_ID,
+    )?.node.latestDeployment?.status;
+    if (maintenanceId) {
+      reason = "WORKER_STOP_UNVERIFIED";
+      if (!stoppedStatus) return report(reason);
+      const status = query([
+        "service",
+        "status",
+        "--service",
+        pins.RAILWAY_WORKER_SERVICE_ID,
+      ]);
+      z.strictObject({
+        id: z.literal(pins.RAILWAY_WORKER_SERVICE_ID),
+        serviceId: z.literal(pins.RAILWAY_WORKER_SERVICE_ID).optional(),
+        name: z.literal("worker"),
+        projectId: z.literal(pins.RAILWAY_PROJECT_ID).optional(),
+        environmentId: z.literal(pins.RAILWAY_ENVIRONMENT_ID).optional(),
+        deploymentId: z.literal(maintenanceId),
+        status: z.literal(stoppedStatus),
+        stopped: z.literal(true),
+        deploymentStopped: z.literal(true).optional(),
+      }).parse(status);
+    }
     const confirmations = [];
     if (environment.unmergedChangesCount === null)
       confirmations.push("unmergedForkChanges");
@@ -238,7 +390,7 @@ export function railwayReadiness(
       )
     )
       confirmations.push("serviceReplicaCounts");
-    const preview = report(null);
+    const preview = report(null, stoppedStatus);
     return {
       ...preview,
       // The CLI alone cannot distinguish absent counts from an empty
@@ -247,14 +399,7 @@ export function railwayReadiness(
         ? "needs_provider_confirmation"
         : preview.inventory,
       unverified: [...confirmations, ...preview.unverified],
-      installationTargetSha256: name
-        ? installationTarget(
-            pins.RAILWAY_PROJECT_ID,
-            pins.RAILWAY_ENVIRONMENT_ID,
-            pins.RAILWAY_WORKER_SERVICE_ID,
-            name,
-          )
-        : null,
+      installationTargetSha256,
     };
   } catch {
     // Spawn, parse and validation errors may contain private metadata.

@@ -12,12 +12,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inspectDirectory, inspectGuard } from "../operations/inspect-volume";
 import {
-  inspectDirectory,
-  inspectGuard,
+  bunIdentity,
   matchMount,
-} from "../operations/inspect-volume";
-import { bunIdentity, setupMount } from "../operations/volume-environment";
+  setupMount,
+  hasChown,
+} from "../operations/volume-environment";
 import { stageVolume, volumePayload } from "../operations/stage-volume";
 import {
   installationTarget,
@@ -27,8 +28,9 @@ import {
 const project = randomUUID(),
   envId = randomUUID(),
   worker = randomUUID(),
+  volume = randomUUID(),
   name = "worker-data";
-const target = installationTarget(project, envId, worker, name);
+const target = installationTarget(project, envId, worker, name, volume);
 const runtime = {
   NODE_ENV: "production",
   BUN_INSTALL_BIN: "/usr/local/bin",
@@ -37,6 +39,7 @@ const runtime = {
   RAILWAY_SERVICE_ID: worker,
   RAILWAY_ENVIRONMENT_ID: envId,
   RAILWAY_VOLUME_NAME: name,
+  RAILWAY_VOLUME_ID: volume,
   RAILWAY_VOLUME_MOUNT_PATH: "/data",
   RAILWAY_DEPLOYMENT_ID: randomUUID(),
 };
@@ -99,15 +102,52 @@ test("the preparation image is bound to an isolated worker and single writable m
       runtime,
       mount,
       0,
-      installationTarget(project, envId, worker, "other"),
+      installationTarget(project, envId, worker, "other", volume),
     ),
   ).toThrow();
   expect(() =>
-    installationTarget(project, project.toUpperCase(), worker, name),
+    installationTarget(project, project.toUpperCase(), worker, name, volume),
   ).toThrow();
   expect(() =>
-    installationTarget("not-a-project", envId, worker, name),
+    installationTarget("not-a-project", envId, worker, name, volume),
   ).toThrow();
+});
+
+test("exact platform metadata is allowed without admitting unknown settings or a replacement volume", () => {
+  const hosted = {
+    ...runtime,
+    RAILWAY_ENVIRONMENT: "production",
+    RAILWAY_ENVIRONMENT_NAME: "production",
+    RAILWAY_REPLICA_ID: randomUUID(),
+    RAILWAY_REPLICA_INCARNATION: "1",
+  };
+  expect(setupMount(hosted, mount, 0, target)).toBe(mount);
+  expect(
+    setupMount(
+      { ...hosted, RAILWAY_REPLICA_INCARNATION: randomUUID() },
+      mount,
+      0,
+      target,
+    ),
+  ).toBe(mount);
+  for (const override of [
+    { RAILWAY_ENVIRONMENT: "other" },
+    { RAILWAY_ENVIRONMENT_NAME: undefined },
+    { RAILWAY_REPLICA_INCARNATION: "a b" },
+    { RAILWAY_REPLICA_INCARNATION: "1\n" },
+    { RAILWAY_REPLICA_ID: undefined },
+    { RAILWAY_REPLICA_PRIVATE_KEY: "injected" },
+    { RAILWAY_VOLUME_ID: randomUUID() },
+    { RAILWAY_VOLUME_ID: project },
+    { RAILWAY_VOLUME_ID: undefined },
+    { RAILWAY_BUILD_ID: randomUUID() },
+  ])
+    expect(() =>
+      setupMount({ ...hosted, ...override }, mount, 0, target),
+    ).toThrow();
+  expect(
+    installationTarget(project, envId, worker, name, randomUUID()),
+  ).not.toBe(target);
 });
 
 test("only an unambiguous, unprivileged image user can own the directory", () => {
@@ -180,7 +220,7 @@ test("staging includes only the preparation entry and two shared checks and an e
         "--stage",
         next,
         "--target-sha256",
-        installationTarget(project, envId, worker, "second"),
+        installationTarget(project, envId, worker, "second", volume),
       ]).contextSha256,
     ).not.toBe(first.contextSha256);
   } finally {
@@ -227,7 +267,7 @@ test("diagnosis only reports known metadata categories for the private target", 
   const info = inspectGuard(
     {
       ...runtime,
-      RAILWAY_VOLUME_ID: "sensitive",
+      RAILWAY_BUILD_ID: "sensitive",
       RAILWAY_EXTRA_SETTING: "sensitive",
       UNFAMILIAR_CREDENTIAL: "sensitive",
     },
@@ -237,7 +277,7 @@ test("diagnosis only reports known metadata categories for the private target", 
   );
   expect(info).toMatchObject({
     rootProcess: true,
-    additionalMetadata: ["RAILWAY_VOLUME_ID"],
+    additionalMetadata: ["RAILWAY_BUILD_ID"],
     unrecognized: 2,
     otherRailway: 1,
     filesystem: "ext4",
@@ -249,6 +289,7 @@ test("diagnosis only reports known metadata categories for the private target", 
   for (const env of [
     { ...runtime, RAILWAY_SERVICE_ID: randomUUID() },
     { ...runtime, RAILWAY_VOLUME_NAME: "changed" },
+    { ...runtime, RAILWAY_VOLUME_ID: randomUUID() },
     { ...runtime, RAILWAY_VOLUME_MOUNT_PATH: "/other" },
     { ...runtime, RAILWAY_PUBLIC_DOMAIN: "public" },
     { ...runtime, RAILWAY_TCP_PROXY_PORT: "443" },
@@ -265,6 +306,20 @@ test("diagnosis only reports known metadata categories for the private target", 
     mount + "\n" + mount.replace("/data ", "/data/worker "),
   ])
     expect(inspectGuard(runtime, bad, target, 0).mountAccepted).toBeFalse();
+});
+
+test("require exactly one effective CHOWN capability before directory creation", () => {
+  expect(hasChown("Name:\tbun\nCapEff:\t0000000000000001\n")).toBeTrue();
+  expect(hasChown("CapEff:\t00000000a80425fb")).toBeTrue();
+  expect(hasChown("CapEff:\t0000000000000002")).toBeFalse();
+  for (const text of [
+    "",
+    "CapPrm: 1",
+    "CapEff: z",
+    "CapEff: 01\nCapEff: 01",
+    "CapEff: 00000000000000001",
+  ])
+    expect(hasChown(text)).toBeNull();
 });
 
 test("the opened directory must belong to the reviewed mount", () => {

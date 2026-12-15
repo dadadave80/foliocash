@@ -23,6 +23,7 @@ test("only the reviewed non-root worker and persistent mount may install a held 
     RAILWAY_SERVICE_ID: randomUUID(),
     RAILWAY_ENVIRONMENT_ID: randomUUID(),
     RAILWAY_VOLUME_NAME: "worker-data",
+    RAILWAY_VOLUME_ID: randomUUID(),
     RAILWAY_VOLUME_MOUNT_PATH: "/data",
   };
   const expected = installationTarget(
@@ -30,6 +31,7 @@ test("only the reviewed non-root worker and persistent mount may install a held 
     env.RAILWAY_ENVIRONMENT_ID,
     env.RAILWAY_SERVICE_ID,
     env.RAILWAY_VOLUME_NAME,
+    env.RAILWAY_VOLUME_ID,
   );
   const mount = "122 91 8:1 / /data rw,nosuid shared:20 - ext4 /dev/sda1 rw";
   expect(installationSettings(env, mount, 1000, expected)).toBe(mount);
@@ -52,6 +54,8 @@ test("only the reviewed non-root worker and persistent mount may install a held 
     { RAILWAY_SERVICE_ID: randomUUID() },
     { RAILWAY_PROJECT_ID: randomUUID() },
     { RAILWAY_VOLUME_NAME: "different" },
+    { RAILWAY_VOLUME_ID: randomUUID() },
+    { RAILWAY_VOLUME_ID: undefined },
     { RAILWAY_VOLUME_MOUNT_PATH: "/other" },
     { FOLIOCASH_BACKUP_DIR: "/tmp" },
     { FOLIOCASH_GRANT_TREASURY_KEY_B64: "present" },

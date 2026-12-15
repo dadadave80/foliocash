@@ -1,15 +1,16 @@
 // Only built-in modules here. The one-off image has no package manager step.
 import { createHash } from "node:crypto";
 
-// Railway exposes a volume name and mount path inside a service. The
-// operator independently checks its immutable ID in the project inventory.
+// The scoped inventory and the maintenance container independently bind
+// the immutable volume ID. A replacement can reuse the same display name.
 export function installationTarget(
   project: string,
   environment: string,
   worker: string,
   volumeName: string,
+  volumeId: string,
 ) {
-  const ids = [project, environment, worker];
+  const ids = [project, environment, worker, volumeId];
   if (
     ids.some(
       (id) =>
@@ -20,13 +21,13 @@ export function installationTarget(
   )
     throw Error("INVALID_HOST_TARGET");
   if (
-    new Set(ids.map((id) => id.toLowerCase())).size !== 3 ||
+    new Set(ids.map((id) => id.toLowerCase())).size !== ids.length ||
     !/^[a-zA-Z0-9_-]{1,100}$/.test(volumeName)
   )
     throw Error("INVALID_HOST_TARGET");
   return createHash("sha256")
     .update(
-      JSON.stringify(["FolioCash:install:v1", ...ids, volumeName, "/data"]),
+      JSON.stringify(["FolioCash:install:v2", ...ids, volumeName, "/data"]),
     )
     .digest("hex");
 }
@@ -48,6 +49,7 @@ export function verifiedVolume(
     env.RAILWAY_ENVIRONMENT_ID ?? "",
     env.RAILWAY_SERVICE_ID ?? "",
     env.RAILWAY_VOLUME_NAME ?? "",
+    env.RAILWAY_VOLUME_ID ?? "",
   );
   if (
     env.NODE_ENV !== "production" ||

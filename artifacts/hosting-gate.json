@@ -34,22 +34,22 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T12:14:18.000Z",
+    "observedAt": "2026-12-15T12:23:04.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "e6dc8ee9b11526e1d5285380fdb26e768cd889d1693d303142acec336997f828",
+    "smokeScriptSha256": "722025a0ce45df651f472059385d65ee8d3a9fdc9391ab2c99efb9a0d6c0d062",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:510e53f1bbf4ddbb6b18fd66a7cd7450f791ba82cb49dcd395150f6b247117ab",
-      "imageBytes": "1584573492",
-      "peakRamBytes": "99815424",
-      "cpuTimeMicros": "454852",
+      "localImageId": "sha256:c728076ac6055c72639eebdf7877bad9746ee2915941fa74e1cd7a7963429f80",
+      "imageBytes": "1584585780",
+      "peakRamBytes": "101400576",
+      "cpuTimeMicros": "405730",
       "internalTxBytes": "9702",
       "healthHttp": 200,
       "statusHttp": 200,
@@ -59,10 +59,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:759f48e4807a18b37b3e53402fe87524915a812afafbf841cfa5a50bb32a35bc",
-      "imageBytes": "728259268",
-      "peakRamBytes": "73912320",
-      "cpuTimeMicros": "422974",
+      "localImageId": "sha256:1d95e376a0d0db66764951a456212a88034f49c4ea71a7cf49a641d85f72332e",
+      "imageBytes": "728255185",
+      "peakRamBytes": "71385088",
+      "cpuTimeMicros": "384116",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -82,14 +82,14 @@
     "limitations": "Peak RAM and cumulative CPU time cover startup and health probes. Network bytes are internal. The packaged journal, launch digest, schema and marker survived a container replacement on the test volume. Off-volume retention remains unverified.",
     "volumePreparation": {
       "scope": "Isolated Docker volume, synthetic platform metadata, network disabled",
-      "syntheticContextSha256": "a50a6288e1bda6ecd48e794017a41d9d72c1f22f64aa59d3d1848cfbfe2bf2fc",
+      "syntheticContextSha256": "76998611ee16f2e69e329207d510565b921e7169e0a0b57dfa6e034bb2ff8823",
       "files": [
         "Dockerfile",
         "prepare-volume.ts",
         "volume-environment.ts",
         "volume-target.ts"
       ],
-      "bytes": 8263,
+      "bytes": 10637,
       "filesystem": "ext4",
       "freshDirectoryMode": "0700",
       "workerOwnershipChecked": true,
@@ -98,19 +98,23 @@
         "wrong service",
         "unexpected credential",
         "non-root setup",
-        "second preparation"
+        "second preparation",
+        "missing CHOWN capability",
+        "same-name replacement volume",
+        "conflicting environment names",
+        "unrecognized replica field"
       ]
     },
     "volumeInspection": {
       "scope": "Same disposable Linux volume before and after isolated setup, with no network and a read-only root filesystem",
-      "syntheticContextSha256": "56bd81345e1b8fc41603954e2a5fa811378a74ed159c8746fe47a43f46aa2916",
+      "syntheticContextSha256": "3b0d1385c7cc43d3b86861d080db174877091a13fcb765fc1bd0cdbed8da0f57",
       "files": [
         "Dockerfile",
         "inspect-volume.ts",
         "volume-environment.ts",
         "volume-target.ts"
       ],
-      "bytes": 12504,
+      "bytes": 13226,
       "observed": [
         "absent",
         "empty"
@@ -121,10 +125,10 @@
     }
   },
   "verification": {
-    "observedAt": "2026-12-15T11:42:15.000Z",
+    "observedAt": "2026-12-15T12:24:19.000Z",
     "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,railway-readiness,storage-probe,volume-setup}.test.ts",
-    "passed": 53,
-    "assertions": 1278,
+    "passed": 64,
+    "assertions": 1818,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -134,7 +138,8 @@
       "Rejection of Privy app IDs with the wrong length before upload",
       "One-way source retirement, conflicting and lost writes, original handoff hold, scope, digest, mount, file replacement and sidecar checks",
       "Empty service inventory, single-region checks, partial provider replies and private synthetic marker readback",
-      "Exclusive volume setup, targeted staging, exact service trees and rejection of extra environment variables"
+      "Exclusive volume setup, targeted staging, exact service trees and rejection of extra environment variables",
+      "Installed volume digest includes the volume ID, path, name and service scope. Stopped maintenance preview requires an independent status check."
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",
@@ -253,5 +258,33 @@
       }
     },
     "limitations": "Only volume and directory metadata. The additional runtime variable name was not captured. The mounted volume was writable. No directory was created, no journal accessed and no application uploaded."
+  },
+  "correctedSetup": {
+    "observedAt": "2026-12-15T12:24:35.000Z",
+    "targetSha256": "c16b6a15c2136a3efc9c00a7dd133fb06fa0367b3c5ee2132fafad0b710e9852",
+    "contextSha256": "1c44098cce1026614a7ee4ce4f497bd86bbb91012e0f4ca5a28d44d1b640a288",
+    "files": [
+      "Dockerfile",
+      "prepare-volume.ts",
+      "volume-environment.ts",
+      "volume-target.ts"
+    ],
+    "bytes": 10637,
+    "uploads": 1,
+    "service": "worker",
+    "providerIdMatched": true,
+    "providerStatus": "CRASHED",
+    "providerStopped": true,
+    "receipt": {
+      "status": "Volume preparation unconfirmed",
+      "phase": "metadata",
+      "unexpectedCount": 1,
+      "unexpectedRailway": 1,
+      "replicaIncarnationPresent": false
+    },
+    "directoryCreated": false,
+    "applicationUploaded": false,
+    "journalAccessed": false,
+    "limitation": "The configuration and rendered deployment interfaces expose eleven metadata keys. The one additional runtime-only field has not been identified."
   }
 }

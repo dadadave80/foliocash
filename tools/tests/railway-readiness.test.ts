@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { railwayReadiness } from "../operations/railway-readiness";
+import { installationTarget } from "../operations/volume-target";
 
 const settings = {
   RAILWAY_TOKEN: "synthetic-project-token",
@@ -17,6 +18,10 @@ const local = {
   NODE_ENV: "production",
 } as const;
 const privateMetadata = "private-provider-details";
+const deploymentId = randomUUID();
+const instanceId = randomUUID();
+const maintenanceArgs = ["--read-only", "--stopped-maintenance", deploymentId];
+const volumeName = "worker-data";
 
 function fixture() {
   const service = (serviceId: string, serviceName: string) => ({
@@ -67,6 +72,7 @@ const valid = {
   "--version": "railway 5.81.1\n",
   status: JSON.stringify(fixture().project),
   "tcp-proxy": '{"proxies":[]}',
+  service: "{}",
 };
 function preview(
   overrides: Partial<Record<keyof typeof valid, string>> = {},
@@ -95,6 +101,9 @@ function preview(
     local.HOME,
     local.PATH,
     privateMetadata,
+    deploymentId,
+    instanceId,
+    volumeName,
   ];
   expect(sensitive.some((value) => output.includes(value))).toBeFalse();
   expect(result.deploymentAuthorized).toBeFalse();
@@ -174,11 +183,28 @@ test("missing or aliased pins and arbitrary commands never reach the CLI", () =>
   ]) {
     expect(preview({}, { ...settings, ...change }).calls).toEqual([]);
   }
-  for (const args of [[], ["--deploy"], ["--read-only", "up"], ["link"]]) {
+  for (const args of [
+    [],
+    ["--deploy"],
+    ["--read-only", "up"],
+    ["link"],
+    maintenanceArgs.slice(0, 2),
+    maintenanceArgs.slice(1),
+    [...maintenanceArgs, "up"],
+    ["--read-only", "--stopped-maintenance", "--help"],
+    ["--read-only", "--other", deploymentId],
+  ]) {
     const { result, calls } = preview({}, settings, args);
     expect(result.reason).toBe("READ_ONLY_FLAG_REQUIRED");
     expect(calls).toEqual([]);
   }
+  expect(
+    preview({}, settings, [
+      "--read-only",
+      "--stopped-maintenance",
+      settings.RAILWAY_WORKER_SERVICE_ID,
+    ]).calls,
+  ).toEqual([]);
   for (const text of [
     "railway 5.81.10",
     "railway 5.81.1-beta",
@@ -442,4 +468,278 @@ test("explicit null CLI counters require independent environment checks without 
       "EMPTY_INVENTORY_MISMATCH",
     );
   }
+});
+
+function maintenance(status = "SUCCESS") {
+  const f = fixture();
+  const { project, worker, web, volume } = f;
+  const latest = {
+    id: deploymentId,
+    deploymentStopped: true,
+    status,
+    instances: [
+      {
+        id: instanceId as string | undefined,
+        status: status === "SUCCESS" ? "EXITED" : "CRASHED",
+      },
+    ],
+    meta: {
+      message: privateMetadata,
+      serviceManifest: { deploy: { numReplicas: 1 } },
+    },
+    createdAt: "2026-12-15T12:00:00Z",
+  };
+  const active = structuredClone(latest);
+  Object.assign(worker, {
+    latestDeployment: latest,
+    activeDeployments: [active],
+  });
+  Object.assign(volume.volume, { name: volumeName });
+  const summary = { id: worker.serviceId, name: "worker" };
+  const webSummary = { id: web.serviceId, name: "web" };
+  const projectVolume = { ...volume.volume, name: volumeName };
+  Object.assign(project, {
+    services: { edges: [{ node: summary }, { node: webSummary }] },
+    volumes: { edges: [{ node: projectVolume }] },
+  });
+  const service = {
+    id: worker.serviceId,
+    name: "worker",
+    deploymentId,
+    status,
+    stopped: true,
+  };
+  function inspect(overrides: Partial<typeof valid> = {}) {
+    return preview(
+      {
+        status: JSON.stringify(project),
+        service: JSON.stringify(service),
+        ...overrides,
+      },
+      settings,
+      maintenanceArgs,
+    );
+  }
+  return {
+    ...f,
+    latest,
+    active,
+    summary,
+    webSummary,
+    projectVolume,
+    service,
+    inspect,
+  };
+}
+
+test("only the explicit post-job mode accepts the pinned stopped worker and checks the scoped service independently", () => {
+  for (const status of ["SUCCESS", "CRASHED"]) {
+    const f = maintenance(status);
+    expect(preview({ status: JSON.stringify(f.project) }).result.reason).toBe(
+      "EMPTY_INVENTORY_MISMATCH",
+    );
+    const { result, calls } = f.inspect();
+    expect(result).toMatchObject({
+      status: "preview",
+      inventory: "matched",
+      reason: null,
+      observed: {
+        undeployedServices: 1,
+        stoppedWorkerDeployments: 1,
+        stoppedWorkerStatus: status,
+      },
+      installationTargetSha256: installationTarget(
+        settings.RAILWAY_PROJECT_ID,
+        settings.RAILWAY_ENVIRONMENT_ID,
+        settings.RAILWAY_WORKER_SERVICE_ID,
+        volumeName,
+        settings.RAILWAY_VOLUME_ID,
+      ),
+    });
+    expect(calls.slice(0, 3)).toEqual(preview().calls);
+    expect(calls.slice(3)).toEqual([
+      [
+        [
+          "service",
+          "status",
+          "--service",
+          settings.RAILWAY_WORKER_SERVICE_ID,
+          "--project",
+          settings.RAILWAY_PROJECT_ID,
+          "--environment",
+          settings.RAILWAY_ENVIRONMENT_ID,
+          "--json",
+        ],
+        { ...local, RAILWAY_TOKEN: settings.RAILWAY_TOKEN },
+      ],
+    ]);
+    f.latest.instances[0].id = undefined;
+    expect(f.inspect().result.status).toBe("preview");
+    f.active.instances[0].id = undefined;
+    Object.assign(f.summary, {
+      latestDeployment: f.latest,
+      activeDeployments: [f.active],
+    });
+    expect(f.inspect().result.status).toBe("preview");
+    f.worker.activeDeployments.length = 0;
+    Object.assign(f.summary, { activeDeployments: [] });
+    Object.assign(f.worker, { numReplicas: null });
+    expect(f.inspect().result.inventory).toBe("needs_provider_confirmation");
+    expect(f.inspect({ "tcp-proxy": '{"proxies":[{}]}' }).result.reason).toBe(
+      "WORKER_TCP_UNVERIFIED",
+    );
+  }
+  expect(preview({}, settings, maintenanceArgs).result.reason).toBe(
+    "STOPPED_MAINTENANCE_MISMATCH",
+  );
+});
+
+test("the stopped maintenance inventory rejects conflicting or partial evidence before checking service status", () => {
+  const invalid: ((f: ReturnType<typeof maintenance>) => unknown)[] = [
+    ({ latest }) => (latest.id = randomUUID()),
+    ({ latest }) => Object.assign(latest, { projectId: randomUUID() }),
+    ({ active }) => Object.assign(active, { projectId: randomUUID() }),
+    ({ summary }) => Object.assign(summary, { projectId: randomUUID() }),
+    ({ worker }) => Object.assign(worker, { projectId: randomUUID() }),
+    ({ latest }) => (latest.deploymentStopped = false),
+    ({ latest }) => Object.assign(latest, { stopped: false }),
+    ({ latest }) => (latest.status = "STOPPED"),
+    ({ latest }) => (latest.instances[0].status = "RUNNING"),
+    ({ latest }) => latest.instances.pop(),
+    ({ latest }) => latest.instances.push(latest.instances[0]),
+    ({ latest }) => (latest.meta.serviceManifest.deploy.numReplicas = 2),
+    ({ latest }) =>
+      Object.assign(latest, { serviceId: settings.RAILWAY_WEB_SERVICE_ID }),
+    ({ active }) => (active.id = randomUUID()),
+    ({ active }) => (active.deploymentStopped = false),
+    ({ active }) => (active.instances[0].id = randomUUID()),
+    ({ active }) => (active.instances[0].status = "CRASHED"),
+    ({ active }) => Object.assign(active, maintenance("CRASHED").active),
+    ({ worker, active }) => worker.activeDeployments.push(active),
+    ({ worker }) => Object.assign(worker, { latestDeployment: null }),
+    ({ worker }) =>
+      Object.assign(worker, { source: { repo: null, image: privateMetadata } }),
+    ({ worker }) => worker.domains.serviceDomains.push({}),
+    ({ web, latest }) => Object.assign(web, { latestDeployment: latest }),
+    ({ web, active }) => web.activeDeployments.push(active),
+    ({ webSummary, latest }) =>
+      Object.assign(webSummary, { latestDeployment: latest }),
+    ({ summary }) => Object.assign(summary, { latestDeployment: null }),
+    ({ summary }) => Object.assign(summary, { activeDeployments: [] }),
+    ({ summary, active }) =>
+      Object.assign(summary, {
+        activeDeployments: [
+          { ...active, instances: [{ id: randomUUID(), status: "EXITED" }] },
+        ],
+      }),
+    ({ summary }) =>
+      Object.assign(summary, {
+        latestDeployment: maintenance("CRASHED").latest,
+      }),
+    ({ projectVolume }) => (projectVolume.name = "other"),
+    ({ volume }) => (volume.volume.id = randomUUID()),
+    ({ volume }) => Object.assign(volume.volume, { name: undefined }),
+    ({ volume, projectVolume }) => {
+      projectVolume.name = "";
+      Object.assign(volume.volume, { name: projectVolume.name });
+    },
+    ({ volume, projectVolume }) => {
+      projectVolume.name = "../private";
+      Object.assign(volume.volume, { name: projectVolume.name });
+    },
+  ];
+  for (const mutate of invalid) {
+    const f = maintenance();
+    mutate(f);
+    const { result, calls } = f.inspect();
+    expect(result.reason).toBe("STOPPED_MAINTENANCE_MISMATCH");
+    expect(result.observed).toBeNull();
+    expect(calls).toHaveLength(2);
+  }
+});
+
+test("only maintenance workers must have restarts disabled in every reported service and deployment view", () => {
+  const initial = fixture();
+  Object.assign(initial.worker, { restartPolicyType: "ON_FAILURE" });
+  expect(
+    preview({ status: JSON.stringify(initial.project) }).result.status,
+  ).toBe("preview");
+  const f = maintenance();
+  Object.assign(f.web, { restartPolicyType: "ON_FAILURE" });
+  Object.assign(f.webSummary, { restartPolicyType: "ALWAYS" });
+  const views = [
+    f.worker,
+    f.summary,
+    f.latest,
+    f.active,
+    f.latest.meta,
+    f.active.meta.serviceManifest,
+    f.latest.meta.serviceManifest.deploy,
+  ];
+  for (const view of views)
+    Object.assign(view, {
+      restartPolicyType: "NEVER",
+      projectId: settings.RAILWAY_PROJECT_ID,
+    });
+  expect(f.inspect().result.status).toBe("preview");
+  for (const view of views) {
+    for (const restartPolicyType of ["ALWAYS", "ON_FAILURE", null]) {
+      Object.assign(view, { restartPolicyType });
+      expect(f.inspect().result.reason).toBe("STOPPED_MAINTENANCE_MISMATCH");
+    }
+    Object.assign(view, { restartPolicyType: "NEVER" });
+  }
+});
+
+test("independent status must confirm the same worker, deployment, terminal state and stop", () => {
+  const { inspect, service, project } = maintenance();
+  expect(
+    inspect({
+      service: JSON.stringify({
+        ...service,
+        serviceId: service.id,
+        projectId: settings.RAILWAY_PROJECT_ID,
+      }),
+    }).result.status,
+  ).toBe("preview");
+  for (const response of [
+    "",
+    privateMetadata,
+    "null",
+    "[]",
+    "{}",
+    JSON.stringify(service).replace("{", '{"stopped":false,'),
+    ...[
+      { id: settings.RAILWAY_WEB_SERVICE_ID },
+      { serviceId: settings.RAILWAY_WEB_SERVICE_ID },
+      { instances: [{ status: "RUNNING" }] },
+      { name: "web" },
+      { projectId: randomUUID() },
+      { environmentId: randomUUID() },
+      { deploymentId: randomUUID() },
+      { deploymentId: undefined },
+      { deploymentStopped: false },
+      { status: "CRASHED" },
+      { stopped: false },
+      { stopped: undefined },
+      { stopped: "true" },
+      { errors: [privateMetadata] },
+    ].map((fields) => JSON.stringify({ ...service, ...fields })),
+  ]) {
+    const { result, calls } = inspect({ service: response });
+    expect(result.reason).toBe("WORKER_STOP_UNVERIFIED");
+    expect(result.observed).toBeNull();
+    expect(calls).toHaveLength(4);
+  }
+  const replies = {
+    ...valid,
+    status: JSON.stringify(project),
+    service: JSON.stringify(service),
+  };
+  const failed = railwayReadiness(maintenanceArgs, settings, ([command]) => ({
+    status: command === "service" ? 1 : 0,
+    stdout: replies[command as keyof typeof replies],
+  }));
+  expect(failed.reason).toBe("WORKER_STOP_UNVERIFIED");
+  expect(failed.observed).toBeNull();
 });

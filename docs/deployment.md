@@ -4,7 +4,7 @@
 
 The [hosting gate](../artifacts/hosting-gate.json) remains blocked. On 15 December 2026 Railway reported a Free workspace with US$0 billed. Its private FolioCash project has one environment, an empty web service and a stopped worker maintenance job without public domains or TCP proxies, a 500 MB worker volume at `/data` and a private bucket. This confirms the provider configuration. The deployed service, actual monthly allowance and costs, off-volume recovery, GitHub jobs and browser journeys still require evidence.
 
-**The synthetic storage test passed. The one-off volume preparation stopped without a receipt.** A separately authorized metadata inspection confirmed the worker directory was absent. All three approvals have been used. Do not replay these jobs. The bucket retained one 64-byte synthetic marker and rejected the conflicting write. The exact worker maintenance deployment was reported stopped after a crash. The inspection ran once and exited successfully. Keep automatic restarts disabled for maintenance. No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
+**The synthetic storage test passed. The one-off volume preparation stopped without a receipt.** A separately authorized metadata inspection confirmed the worker directory was absent. A subsequent setup rejected one further runtime-only field before opening the volume. These approvals have been used. Do not replay the jobs. The bucket retained one 64-byte synthetic marker and rejected the conflicting write. The exact worker maintenance deployment was reported stopped after a crash. The inspection ran once and exited successfully. Keep automatic restarts disabled for maintenance. No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
 
 ## Verify locally
 
@@ -84,7 +84,7 @@ Keep provider output private. [A detached upload](https://docs.railway.com/cli/u
 
 [Railway mounts a volume as root](https://docs.railway.com/volumes). Keep the normal app image unprivileged. For the first mount only, the [standalone setup](../tools/operations/prepare-volume.ts) needs no packages, application sources, signing material, database, storage keys or external requests. Use a fresh empty volume attached solely to the intended worker. Complete the empty-service, target and conditional storage checks in the [handoff procedure](#transfer-the-unused-journal) first.
 
-Use the full `installationTargetSha256` from the scoped empty-service inventory. Confirm its immutable volume ID separately. The runtime exposes its name and path. The [stager](../tools/operations/stage-volume.ts) includes only a generated Dockerfile, the selected entrypoint and two shared checks. It reuses the pinned Bun runtime of `Dockerfile.worker`. Run this stage locally with no service secrets.
+Use the full `installationTargetSha256` from the scoped inventory. Version 2 binds the project, environment, worker, volume ID, name and mount path. The runtime independently recomputes it. Original name-only digests are unusable. The [stager](../tools/operations/stage-volume.ts) includes only a generated Dockerfile, the selected entrypoint and two shared checks. It reuses the pinned Bun runtime of `Dockerfile.worker`. Run this stage locally with no service secrets.
 
 ```sh
 volume_stage=$(mktemp -d)
@@ -95,6 +95,15 @@ bun --no-env-file tools/operations/stage-volume.ts --stage "$volume_stage" \
 Before any upload, verify all four file hashes and the combined context digest against the specific approval. Recheck the Free bill, project privacy, pending changes, sources, domains, TCP proxies, environment, both service IDs, worker volume ID and mount. Require an empty service variable list with no inherited credentials. Disable automatic restarts for the authorized one-time run. Use no health, cron, start, build, UID or repository override. Check the resulting service settings. Keep the full worker application away from this root job.
 
 With an explicit approval, run the scoped `railway up` command above with **only** `"$volume_stage"` in place of `"$stage/worker"`. Confirm the Dockerfile was used. Match the resulting deployment ID to its private logs and require the exact `prepared_empty` receipt, target digest, nonzero available bytes, mode 0700, Bun ownership and successful exit. Check that no process remains, the same volume is still attached and neither service is public. Record the stopped deployment ID. The earlier empty-service check no longer applies once a deployment exists. A one-off job cannot satisfy the running-service release check.
+
+Use the exact latest ID from the private upload record in this read-only check after a maintenance run. It accepts a stopped success with one exited instance or a stopped failure with one crashed instance. A crashed job gives no evidence of successful preparation. Check the job receipt separately.
+
+```sh
+bun --env-file=.env.railway.local tools/operations/railway-readiness.ts \
+  --read-only --stopped-maintenance "$LAST_JOB_ID"
+```
+
+The check requires a separate service status read, web still undeployed, a matching volume and no contradictory deployment identity, state or reported restart policy. Verify all other service settings, private endpoints, project changes and costs independently before a subsequent operation.
 
 Stop on an ambiguous outcome. An interrupted mkdir or ownership change may leave an empty root-owned or worker-owned directory. The tool refuses repeat setup, pre-existing data, unsafe permissions, nested mounts, a mismatched target or unexpected environment variables. Inspect the existing mount before any remediation. Never delete, truncate or reinitialize an existing journal. Recheck the exact volume, privacy, absence of a running writer, lack of UID overrides and the non-root runtime before an independently approved installation. A successful setup only establishes the empty directory.
 

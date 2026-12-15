@@ -10,17 +10,20 @@ import {
   readdirSync,
   statfsSync,
 } from "node:fs";
-import { bunIdentity, unexpectedSetupVariables } from "./volume-environment";
+import {
+  bunIdentity,
+  hasChown,
+  matchMount,
+  unexpectedSetupVariables,
+} from "./volume-environment";
 import { installationTarget, verifiedVolume } from "./volume-target";
 
 type Environment = Record<string, string | undefined>;
 
 const knownMetadata = [
-  "RAILWAY_ENVIRONMENT",
   "RAILWAY_PROJECT",
   "RAILWAY_SERVICE",
   "RAILWAY_ENVIRONMENT_SLUG",
-  "RAILWAY_VOLUME_ID",
   "RAILWAY_DEPLOYMENT_CREATOR",
   "RAILWAY_DEPLOYMENT_REGION",
   "RAILWAY_SERVICE_WORKER_URL",
@@ -83,6 +86,7 @@ export function inspectGuard(
     env.RAILWAY_ENVIRONMENT_ID ?? "",
     env.RAILWAY_SERVICE_ID ?? "",
     env.RAILWAY_VOLUME_NAME ?? "",
+    env.RAILWAY_VOLUME_ID ?? "",
   );
   step("target_match");
   if (target !== expected || env.RAILWAY_SERVICE_NAME !== "worker")
@@ -135,16 +139,6 @@ export function inspectGuard(
   };
 }
 
-export function matchMount(info: string, expected: string) {
-  const matches = info.split("\n").filter((line) => line.startsWith("mnt_id:"));
-  if (
-    matches.length !== 1 ||
-    !/^[0-9]+$/.test(expected) ||
-    /^mnt_id:\s*([0-9]+)$/.exec(matches[0])?.[1] !== expected
-  )
-    throw Error("MOUNT_MISMATCH");
-}
-
 const flags = constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW;
 export function inspectDirectory(
   base: string,
@@ -191,7 +185,9 @@ export function inspectDirectory(
         } finally {
           closeSync(fd);
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof Error && err.message === "MOUNT_MISMATCH")
+          return { state: "changed" };
         /* No access to another owner's directory is a valid observation. */
       }
       return {
@@ -231,10 +227,7 @@ if (import.meta.main) {
     phase = "runtime";
     const identity = bunIdentity(readFileSync("/etc/passwd", "utf8"));
     phase = "capabilities";
-    const caps = /^CapEff:\s*([0-9a-fA-F]+)$/m.exec(
-      readFileSync("/proc/self/status", "utf8"),
-    );
-    chown = caps ? !!(BigInt("0x" + caps[1]) & 1n) : null;
+    chown = hasChown(readFileSync("/proc/self/status", "utf8"));
     phase = "directory";
     // Unexpected settings never grant access to a different target. Report
     // metadata only on the single, authenticated private mount.
