@@ -504,7 +504,9 @@ test("WS subscribes only to this planner and relevant pools, reopens with backof
   ]);
   const reply = (n: number, value: unknown) =>
     sockets[n].onmessage!(
-      new MessageEvent("message", { data: JSON.stringify(value) }),
+      new MessageEvent("message", {
+        data: JSON.stringify({ jsonrpc: "2.0", ...(value as object) }),
+      }),
     );
   reply(0, { id: "1", result: 11 });
   expect(subs.connected).toBe(true);
@@ -539,6 +541,92 @@ test("WS subscribes only to this planner and relevant pools, reopens with backof
   expect(() => new Subscriptions("ws://insecure", config, () => {})).toThrow(
     "WSS",
   );
+});
+
+test("the worker requires distinct WebSocket acknowledgments for every active market before trusting notifications", () => {
+  for (const fixture of [
+    "valid",
+    "duplicate",
+    "unknown",
+    "duplicate request",
+    "overflow",
+    "malformed",
+    "send interrupted",
+  ] as const) {
+    const sent: string[] = [];
+    let retries = 0,
+      wakes = 0,
+      closed = false;
+    const socket = {
+      send(raw: string) {
+        if (fixture === "send interrupted" && sent.length === 1)
+          throw Error("socket closed");
+        sent.push(JSON.parse(raw).id);
+      },
+      close() {
+        closed = true;
+      },
+    } as unknown as WebSocket;
+    const sub = new Subscriptions(
+      "wss://invalid.example",
+      config,
+      () => wakes++,
+      () => socket,
+      (_, delay) => {
+        if (delay !== 12000) retries++;
+        return () => {};
+      },
+    );
+    const receive = (msg: object) =>
+      socket.onmessage!(
+        new MessageEvent("message", {
+          data: JSON.stringify({ jsonrpc: "2.0", ...msg }),
+        }),
+      );
+    sub.setMarkets(true);
+    sub.start();
+    socket.onopen!(new Event("open"));
+    if (fixture !== "send interrupted") {
+      expect(sent.length).toBe(11);
+      // Reverse-order replies and a valid subscription ID of zero are legal.
+      const [first, second, ...rest] = sent.reverse();
+      receive({ id: first, result: 0 });
+      receive({ method: "accountNotification", params: { subscription: 0 } });
+      expect(sub.connected).toBeFalse();
+      expect(wakes).toBe(0);
+      receive({
+        id:
+          fixture === "unknown"
+            ? "99"
+            : fixture === "duplicate request"
+              ? first
+              : second,
+        result:
+          fixture === "duplicate"
+            ? 0
+            : fixture === "overflow"
+              ? "18446744073709551616"
+              : fixture === "malformed"
+                ? { id: 1 }
+                : 1,
+      });
+      for (const [index, id] of rest.entries())
+        receive({ id, result: index + 2 });
+    }
+    if (fixture === "valid") {
+      expect(sub.connected).toBeTrue();
+      expect(wakes).toBe(1);
+      receive({ method: "accountNotification", params: { subscription: 0 } });
+      expect(wakes).toBe(2);
+      expect(retries).toBe(0);
+    } else {
+      expect(sub.connected).toBeFalse();
+      expect(closed).toBeTrue();
+      expect(wakes).toBe(0);
+      expect(retries).toBe(1);
+    }
+    sub.stop();
+  }
 });
 
 test("program data, deployment slot, padding, key and executable hash are checked as one identity", async () => {

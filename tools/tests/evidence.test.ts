@@ -85,6 +85,40 @@ test("recorded browser sessions require the actual mode, closed browser, payout 
   }
 });
 
+test("the retained browser report requires over ten minutes of stale inputs and a sustained pause before execution", () => {
+  const report = browserEvidence(browser);
+  const quick = structuredClone(report);
+  delete quick.flows[0].outage;
+  expect(() => browserEvidence(quick)).toThrow("outage rehearsal");
+  // The shorter CI path still verifies finality, recipient and worker-independent recovery.
+  expect(browserEvidence(quick, false).flows).toHaveLength(2);
+  const initial = report.flows[0].outage!;
+  for (const change of [
+    { startedAt: report.flows[0].closedAt - 1 },
+    { restoredAt: initial.startedAt + 600000 },
+    { pausedAt: initial.restoredAt },
+    { pausedAt: initial.restoredAt - 1 },
+    { staleReads: [1, 2, 3].map((n) => initial.startedAt + n) },
+    {
+      pausedAt: initial.restoredAt - 1,
+      staleReads: [3, 2, 1].map((n) => initial.restoredAt - n),
+    },
+    { staleReads: initial.staleReads.slice(0, 2) },
+    { staleReads: [...initial.staleReads].reverse() },
+    { observedHeartbeats: 0 },
+    { maxHeartbeatAgeMs: 45001 },
+    { signedOrReserved: "1" },
+    { raised: "1" },
+    { firstSlot: initial.lastSlot },
+    { lastSlot: report.flows[0].receipt.slot },
+    { restoredAt: report.flows[0].attemptCreatedAt + 1 },
+  ]) {
+    const bad = structuredClone(report);
+    Object.assign(bad.flows[0].outage!, change);
+    expect(() => browserEvidence(bad)).toThrow();
+  }
+});
+
 test("operator evidence binds one transfer, the interrupted prefix, activation and the buffer refund", () => {
   const { upload } = deploymentEvidence(deployment);
   expect(upload.rows.length).toBe(72);

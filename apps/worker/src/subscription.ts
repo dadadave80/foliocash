@@ -1,5 +1,5 @@
 import { parseRpcJson } from "@foliocash/sdk";
-import type { DevnetConfig } from "@foliocash/contracts";
+import { U64Schema, type DevnetConfig } from "@foliocash/contracts";
 type Socket = Pick<
   WebSocket,
   "close" | "onopen" | "onmessage" | "onerror" | "onclose" | "send"
@@ -86,7 +86,7 @@ export class Subscriptions {
       pending.set(id, method);
       socket.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
     };
-    socket.onopen = () => {
+    const subscribe = () => {
       if (!current()) return;
       const { registry: r, planner } = this.config;
       const options = { commitment: "confirmed", encoding: "base64" };
@@ -112,21 +112,35 @@ export class Subscriptions {
           send("accountSubscribe", [key, options]);
       }
     };
+    socket.onopen = () => {
+      try {
+        subscribe();
+      } catch {
+        reset();
+      }
+    };
     socket.onmessage = (event) => {
       if (!current()) return;
       try {
         if (typeof event.data !== "string" || event.data.length > 65536)
           throw Error();
         const msg = parseRpcJson(event.data) as {
+          jsonrpc?: string;
           id?: string;
           result?: string;
           method?: string;
           params?: { subscription?: string };
           error?: unknown;
         };
-        if (msg.error) throw Error();
-        if (msg.id && pending.has(msg.id)) {
-          if (!msg.result || !/^\d+$/.test(msg.result)) throw Error();
+        if (msg.jsonrpc !== "2.0" || msg.error !== undefined) throw Error();
+        if (msg.id !== undefined) {
+          if (
+            !pending.has(msg.id) ||
+            !msg.result ||
+            !U64Schema.safeParse(msg.result).success ||
+            active.has(msg.result)
+          )
+            throw Error();
           active.set(
             msg.result,
             pending.get(msg.id)!.replace("Subscribe", "Notification"),
@@ -140,6 +154,7 @@ export class Subscriptions {
             this.wake();
           }
         } else if (
+          this.connected &&
           msg.params?.subscription &&
           msg.method &&
           active.get(msg.params.subscription) === msg.method

@@ -235,7 +235,98 @@ async function finalized(h: LocalValidator, signature: string) {
   throw Error("Owner signature has not finalized");
 }
 
-async function scenario(mode: PolicyMode, source: string, html: string) {
+// Keep the browser and all API clients disconnected. The real scheduler has to
+// discover the stale prices, back off and eventually notice fresh data unaided.
+async function staleWindow(
+  h: LocalValidator,
+  lab: ServiceLab,
+  mandate: string,
+  fundingSignature: string,
+) {
+  const { db, markets } = lab;
+  const start = performance.now();
+  const startedAt = Date.now();
+  const prices = markets.data.references;
+  const staleReads: number[] = [];
+  lab.stale = true;
+  markets.data.references = async () => {
+    const refs = await prices();
+    const now = Date.now();
+    assert(refs.every((ref) => now - ref.providerUpdatedAt * 1000 > 120000));
+    staleReads.push(now);
+    return refs;
+  };
+  // Navigation only attests submission. Observe setup on the ledger before
+  // comparing its state across the outage, with stale prices already in place.
+  const setupSlot = await finalized(h, fundingSignature);
+  const firstSlot = await h.slot();
+  assert(firstSlot >= BigInt(setupSlot));
+  const before = await h.state(mandate);
+  assert.equal(before.accounting.lifecycle, "active");
+  assert.equal(before.accounting.raised, "0");
+  const beats = new Set<number>();
+  let pausedAt: number | undefined;
+  let maxHeartbeatAgeMs = 0;
+  let reported = 0;
+  while (performance.now() - start < 605000) {
+    await Bun.sleep(5000);
+    const now = Date.now();
+    const health = markets.health.read(now);
+    const age = now - health.heartbeatAt;
+    assert(age >= 0 && age <= 45000);
+    maxHeartbeatAgeMs = Math.max(maxHeartbeatAgeMs, age);
+    beats.add(health.heartbeatAt);
+    if (staleReads.length) {
+      assert(!health.ready);
+      pausedAt ??= now;
+    }
+    assert.equal(db.usage("attempt").signedOrReserved, 0n);
+    assert.equal(db.usage("attempt").count, 0n);
+    const minute = Math.floor((performance.now() - start) / 60000);
+    if (minute > reported) {
+      reported = minute;
+      console.log(
+        "LOCAL closed minutes",
+        minute,
+        "stale reads",
+        staleReads.length,
+        "heartbeats observed",
+        beats.size,
+        "no signing positions used",
+      );
+    }
+  }
+  assert(pausedAt && staleReads.length >= 3 && beats.size >= 40);
+  const lastSlot = await h.slot();
+  assert(lastSlot > firstSlot);
+  assert.deepEqual(await h.state(mandate), before);
+  assert.equal(db.usage("attempt").count, 0n);
+  const restoredAt = Date.now();
+  markets.data.references = prices;
+  lab.stale = false;
+  console.log(
+    "LOCAL references restored, awaiting scheduled discovery with no client requests",
+  );
+  return {
+    startedAt,
+    pausedAt,
+    restoredAt,
+    staleReads,
+    observedHeartbeats: beats.size,
+    maxHeartbeatAgeMs,
+    firstSlot: String(firstSlot),
+    lastSlot: String(lastSlot),
+    signedOrReserved: "0",
+    raised: before.accounting.raised,
+  };
+}
+
+async function scenario(
+  mode: PolicyMode,
+  source: string,
+  html: string,
+  soak = false,
+) {
   return withServiceLab(async (h, lab) => {
     const patient = mode === "patient";
     const { db, config, budget, api } = lab;
@@ -277,15 +368,23 @@ async function scenario(mode: PolicyMode, source: string, html: string) {
         "Chromium closed before the first attempt. Setup bytes",
         ui.sizes[0],
       );
+      const outage = soak
+        ? await staleWindow(h, lab, mandate, ui.signed[0])
+        : undefined;
+      if (!soak) await finalized(h, ui.signed[0]);
       await waitFor(
         () => db.attempts(mandate)[0]?.progress.stage === "finalized",
-        120000,
+        soak ? 420000 : 120000,
         "unattended fill",
       );
       assert.equal(db.attempts(mandate).length, 1);
       const { receipt, progress } = db.attempts(mandate)[0];
       assert(receipt && progress.stage === "finalized");
       assert(progress.createdAt > closedAt);
+      if (outage) {
+        assert(progress.createdAt >= outage.restoredAt);
+        assert(BigInt(receipt.slot) > BigInt(outage.lastSlot));
+      }
       assert.equal(receipt.signature, progress.signature);
       assert.equal(receipt.slot, progress.slot);
       assert.equal(receipt.mandate, mandate);
@@ -432,6 +531,7 @@ async function scenario(mode: PolicyMode, source: string, html: string) {
         settlementBefore: String(opening),
         settlementAfter: String(payout),
         closedAt,
+        ...(outage ? { outage } : {}),
         attemptCreatedAt: progress.createdAt,
         finalizedBy: progress.updatedAt,
         restartAt,
@@ -454,7 +554,13 @@ async function scenario(mode: PolicyMode, source: string, html: string) {
 if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args[0] === "--") args.shift();
-  assert(args.length === 0 || (args.length === 1 && args[0] === "--record"));
+  const soak = args[0] === "--soak";
+  assert(
+    args.length === 0 ||
+      (soak &&
+        (args.length === 1 || (args.length === 2 && args[1] === "--record"))),
+    "Expected no flags or --soak [--record]",
+  );
   const source = await walletBundle("validator");
   const css = (
     await Promise.all(
@@ -468,7 +574,7 @@ if (import.meta.main) {
     css +
     ' #root{display:contents}</style></head><body><div id="root"></div><script type="module" src="/owner.js"></script></body></html>';
   const flows = [
-    await scenario("patient", source, html),
+    await scenario("patient", source, html, soak),
     await scenario("complete_only", source, html),
   ];
   const record = {
@@ -477,8 +583,8 @@ if (import.meta.main) {
     checkedAt: new Date().toISOString(),
     flows,
   };
-  browserEvidence(record);
-  if (args[0] === "--record") {
+  browserEvidence(record, soak);
+  if (args[1] === "--record") {
     await writeFile(
       "artifacts/browser-local.json",
       JSON.stringify(record, null, 2) + "\n",

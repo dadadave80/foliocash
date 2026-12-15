@@ -11,7 +11,7 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius devnet transaction history and filtered reads, public WebSocket subscriptions, CPMM fees, rent and sponsor-confirmed CoinGecko coverage passed. Privy settings were accessible. Unsigned program and setup quotes were measured. A separate local ledger verified one transfer and all 72 interrupted and resumed upload transactions. The devnet reserve lacked funding.",
+      "observed": "Helius devnet history, filtered reads and WebSocket subscriptions passed. The owner client also read public devnet. CPMM fees, rent and sponsor-confirmed CoinGecko coverage passed. Privy settings were accessible. Unsigned program and setup quotes were measured. A separate local ledger verified one transfer and all 72 interrupted and resumed upload transactions. The devnet reserve lacked funding.",
       "remaining": [
         "Required Privy methods and origins, provider allowance review and signed-in journeys",
         "Approved devnet funding, signed launch and opening reserve coverage",
@@ -91,7 +91,7 @@
         "artifacts/restore-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Two local validators finalized sales with Chromium closed. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed.",
+      "observed": "Two local validators finalized sales with Chromium closed. The Patient worker used zero execution positions during 605.168 seconds of synthetic stale prices. Scheduled polling recovered without a client wake-up. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed.",
       "remaining": [
         "Measure the recurring Free deployment, browser closure, reconnect and interrupted sends",
         "Rehearse an off-volume restore and check actual usage, quota and budget limits"

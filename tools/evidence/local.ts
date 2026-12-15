@@ -891,8 +891,20 @@ function browserRegistry() {
 
 /** Recheck the two isolated browser histories. Each starts from a different
  * ledger. Block times from different ledgers must never be combined. */
-export function browserEvidence(input: unknown) {
+export function browserEvidence(input: unknown, requireSoak = true) {
   const time = z.int().positive();
+  const outage = z.strictObject({
+    startedAt: time,
+    pausedAt: time,
+    restoredAt: time,
+    staleReads: z.array(time).min(3),
+    observedHeartbeats: z.int().min(40),
+    maxHeartbeatAgeMs: z.int().nonnegative().max(45000),
+    firstSlot: slot,
+    lastSlot: slot,
+    signedOrReserved: z.literal("0"),
+    raised: z.literal("0"),
+  });
   const flow = localFlow
     .extend({
       genesis: local.shape.genesis,
@@ -904,6 +916,7 @@ export function browserEvidence(input: unknown) {
       ownerCashBefore: u64,
       ownerCashAfter: u64,
       closedAt: time,
+      outage: outage.optional(),
       attemptCreatedAt: time,
       finalizedBy: time,
       restartAt: time,
@@ -925,6 +938,27 @@ export function browserEvidence(input: unknown) {
     .parse(input);
   const [patient, complete] = d.flows;
   const registry = browserRegistry();
+  if (requireSoak)
+    assert(patient.outage, "Missing closed-browser outage rehearsal");
+  assert.equal(complete.outage, undefined);
+  if (patient.outage) {
+    const o = patient.outage;
+    assert(patient.closedAt <= o.startedAt);
+    assert(o.restoredAt - o.startedAt > 600000);
+    assert(o.staleReads[0] <= o.pausedAt && o.pausedAt < o.restoredAt);
+    assert(o.pausedAt - o.startedAt <= 60000);
+    assert(o.restoredAt - o.pausedAt > 540000);
+    assert(o.staleReads.at(-1)! - o.staleReads[0] >= 300000);
+    let previous = o.startedAt;
+    for (const read of o.staleReads) {
+      assert(previous < read && read < o.restoredAt);
+      previous = read;
+    }
+    assert(o.restoredAt <= patient.attemptCreatedAt);
+    assert(BigInt(patient.ownerTransactions[0].slot) <= BigInt(o.firstSlot));
+    assert(BigInt(o.firstSlot) < BigInt(o.lastSlot));
+    assert(BigInt(o.lastSlot) < BigInt(patient.receipt.slot));
+  }
   assert.notEqual(patient.genesis, complete.genesis);
   assert.equal(patient.programHash, complete.programHash);
   verifyReceipts(d.flows);
