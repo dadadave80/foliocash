@@ -274,19 +274,95 @@ test("configuration refusals disclose only a fixed stage and never use the netwo
   }
 });
 
-test("provider requests require all sensitive settings removed, even if deletion fails silently", async () => {
-  const { params, calls } = setup();
-  const settings = new Proxy(params.env, {
-    deleteProperty(target, name) {
-      if (name === "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY") return true;
-      return Reflect.deleteProperty(target, name);
-    },
-  });
-  expect(await probeHost({ ...params, env: settings })).toEqual({
-    status: "providers_unconfirmed",
-    stage: "worker_cleanup",
-  });
-  expect(calls).toEqual([]);
+const endpointNames = [
+  "RAILWAY_PUBLIC_DOMAIN",
+  "RAILWAY_STATIC_URL",
+  "RAILWAY_TCP_PROXY_DOMAIN",
+  "RAILWAY_TCP_PROXY_PORT",
+  "RAILWAY_TCP_APPLICATION_PORT",
+  "RAILWAY_SERVICE_WEB_URL",
+  "RAILWAY_SERVICE_WORKER_URL",
+];
+
+test("one empty private endpoint field is cleared before transport", async () => {
+  for (const name of endpointNames) {
+    const { params, calls } = setup();
+    params.env[name] = "";
+    const rpc = params.rpc!;
+    params.rpc = async (...args) => {
+      expect(Object.hasOwn(params.env, name)).toBeFalse();
+      return rpc(...args);
+    };
+    const result = await probeHost(params);
+    expect(result).toMatchObject({
+      status: "providers_checked",
+      rpcReads: 4,
+      subscriptions: 12,
+      priceServiceReads: 2,
+    });
+    expect(calls).toHaveLength(3);
+  }
+});
+
+test("an empty endpoint cannot hide settings, change the target or replace a required value", async () => {
+  const placeholder = { RAILWAY_PUBLIC_DOMAIN: "" };
+  const extra = [
+    "RAILWAY_TOKEN",
+    "RAILWAY_BETA_ENABLE_RUNTIME_V2",
+    "RAILWAY_RUN_UID",
+    "RAILWAY_PUBLIC_DOMAIN_SUFFIX",
+    "RAILWAY_SERVICE_OTHER_URL",
+    "RAILWAY_SERVICE_WEB_url",
+    "FOLIOCASH_PLANNER_KEY_B64",
+    "PLANNER_KEYPAIR_PATH",
+    "DATABASE_PATH",
+    "OTHER",
+  ];
+  const settings: Record<string, string | undefined>[] = [
+    ...endpointNames.flatMap((name) =>
+      [" ", "443", "https://invalid.example"].map((v) => ({ [name]: v })),
+    ),
+    ...endpointNames.slice(1).map((name) => ({ ...placeholder, [name]: "" })),
+    ...extra.flatMap((name) => [
+      { [name]: "" },
+      { ...placeholder, [name]: "" },
+      { ...placeholder, [name]: "forbidden" },
+    ]),
+    ...Object.keys(env)
+      .filter((name) => !name.startsWith("RAILWAY_") && name !== "NODE_ENV")
+      .flatMap((name) =>
+        ["", undefined].map((value) => ({ ...placeholder, [name]: value })),
+      ),
+  ];
+  for (const changes of settings) {
+    const { params, calls } = setup();
+    Object.assign(params.env, changes);
+    const result = await probeHost(params);
+    expect(result.status).toBe("providers_unconfirmed");
+    expect(JSON.stringify(result)).not.toMatch(/RAILWAY_|PLANNER_|forbidden/);
+    expect(calls).toEqual([]);
+  }
+});
+
+test("provider requests require all sensitive settings and the empty endpoint removed", async () => {
+  for (const sticky of [
+    "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY",
+    ...endpointNames,
+  ]) {
+    const { params, calls } = setup();
+    if (endpointNames.includes(sticky)) params.env[sticky] = "";
+    const settings = new Proxy(params.env, {
+      deleteProperty(target, name) {
+        if (name === sticky) return true;
+        return Reflect.deleteProperty(target, name);
+      },
+    });
+    expect(await probeHost({ ...params, env: settings })).toEqual({
+      status: "providers_unconfirmed",
+      stage: "worker_cleanup",
+    });
+    expect(calls).toEqual([]);
+  }
 });
 
 test("errors and untrusted provider data are reduced to a stage, with no retry or fallback", async () => {

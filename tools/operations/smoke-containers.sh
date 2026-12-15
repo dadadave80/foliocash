@@ -407,11 +407,14 @@ provider_args=("${metadata_only[@]}" "${mount[@]}" --env RAILWAY_BETA_ENABLE_RUN
   --env "SOLANA_WS_URL=wss://devnet.helius-rpc.com/?api-key=synthetic" --env COINGECKO_PRO_API_KEY=fake-price-key)
 check_provider_refusal() {
   local rejected=0 denied
-  denied=$(docker run --rm "${provider_args[@]}" --env "$1" "$id-providers:test") || rejected=$?
+  denied=$(docker run --rm "${provider_args[@]}" --env "$1" "${@:3}" "$id-providers:test") || rejected=$?
   test "$rejected" = 1
   test "$denied" = "{\"status\":\"providers_unconfirmed\",\"stage\":\"$2\"}"
 }
 check_provider_refusal RELAYER_KEYPAIR_PATH=forbidden worker_extra_setting
+check_provider_refusal RAILWAY_TOKEN= worker_extra_empty_setting
+check_provider_refusal RAILWAY_PUBLIC_DOMAIN= worker_extra_empty_setting --env RAILWAY_STATIC_URL=
+check_provider_refusal RAILWAY_PUBLIC_DOMAIN=example.invalid worker_volume
 check_provider_refusal FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY= backup_secret
 check_provider_refusal "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=\${{synthetic.SECRET_ACCESS_KEY}}" backup_reference
 check_provider_refusal 'SOLANA_WS_URL=wss://devnet.helius-rpc.com/?api-key=different' helius_pair
@@ -422,7 +425,7 @@ done < <(docker image inspect --format '{{range .Config.Entrypoint}}{{println .}
 test "${provider_entry[0]}" = bun
 test "${provider_entry[1]}" = --no-env-file
 test "${provider_entry[2]}" = /app/probe.mjs
-attempt=$(docker run --rm "${provider_args[@]}" \
+attempt=$(docker run --rm "${provider_args[@]}" --env RAILWAY_PUBLIC_DOMAIN= \
   --mount "type=bind,source=$stage/providers-preload.mjs,target=/test.mjs,readonly" \
   --mount "type=bind,source=$stage/fixture.json,target=/fixture.json,readonly" \
   --entrypoint bun "$id-providers:test" --no-env-file --preload /test.mjs "${provider_entry[@]:2}")
