@@ -9,8 +9,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 11400,
-      "sha256": "4ef9a7ed11f9642a797d784547f15c78486bdeb92167d534accb530f080367ba"
+      "bytes": 13721,
+      "sha256": "aa02c910dad2b91358a8802d0cdd59510b3c7749233b09e5dab6be2633ac3ec0"
     },
     {
       "path": "artifacts/acceptance.json",
@@ -125,7 +125,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "5842f0378de6bdd9d6387f4cd2370c5576aa67f12e162619248892afedd8c8c6"
+      "sha256": "552e6fe38009f333a6b55aebeb70c23fba0f17dc5365efebaa026904d0a7be27"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -194,8 +194,8 @@
     },
     {
       "path": "docs/integrator-guide.md",
-      "bytes": 8602,
-      "sha256": "38eac30e2f3f03d9ca59848de449ff39564eb378a58aece639cd67face526677"
+      "bytes": 9572,
+      "sha256": "99e53e1e21ffd9919ec03d3cac94c1b6b219e7cc1af212bf65bae308a0eb1395"
     },
     {
       "path": "docs/market-capacity.md",
@@ -204,8 +204,8 @@
     },
     {
       "path": "docs/preflight.md",
-      "bytes": 9704,
-      "sha256": "bacae01f08c1b0a960591fa1ca2761e391ea6e463d2dd48c914241dda5d1344a"
+      "bytes": 10132,
+      "sha256": "6ad678d3d80630cd80ae6578aaa4a7ecb833de4fcb7b9c105631de91ed916b5a"
     },
     {
       "path": "docs/program-tests.md",
@@ -244,7 +244,7 @@
     }
   ],
   "source": {
-    "sha256": "e9bceaccb94c7a98931ec47b19dc709b0ff49665b3682a6b6e8d580c724651a1",
-    "files": 431
+    "sha256": "ad4d916328b483f5c07665750c9c0a92346667aba09b7a4a3825208e99b55ae1",
+    "files": 440
   }
 }
