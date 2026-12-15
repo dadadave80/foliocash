@@ -2,9 +2,9 @@
 
 ## Current status
 
-Local production containers and encrypted SQLite recovery have been exercised. [The hosting gate](../artifacts/hosting-gate.json) remains blocked. GitHub-hosted jobs, account eligibility, actual Railway resource charges, the private bucket and live provider behavior need separate evidence. A healthy process alone cannot approve a launch.
+The [hosting gate](../artifacts/hosting-gate.json) remains blocked. On 15 December 2026 Railway reported a Free workspace with US$0 billed. Its private FolioCash project has one environment, two empty services without public domains or TCP proxies, a 500 MB worker volume at `/data` and a private bucket. This confirms the provider configuration. The deployed service, actual monthly allowance and costs, off-volume recovery, GitHub jobs and browser journeys still require evidence.
 
-**Authority ends at local verification.** No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
+**Hosting authorization currently covers empty resources only.** No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
 
 ## Verify locally
 
@@ -51,7 +51,7 @@ Use [.env.example](../.env.example) as a list of names. Supply each value throug
 
 [Railway sealed variables](https://docs.railway.com/variables) can be supplied to builds. Review [Dockerfile arguments](https://docs.railway.com/builds/dockerfiles) before every release. Only public identifiers and origin are build arguments. Keep private settings out of the web bundle and all private key material out of the build context. A changed origin or app ID requires rebuilding web.
 
-### Stage and initialize once
+### Stage the approved revision
 
 Export only the public target variables listed under release controls below. On a clean reviewed revision, these commands prepare the two upload directories and print their combined fingerprint without contacting Railway.
 
@@ -82,7 +82,49 @@ Keep provider output private. [A detached upload](https://docs.railway.com/cli/u
 
 [Railway volumes](https://docs.railway.com/volumes) mount as root at runtime. Check the actual mount and space. For a new empty volume only, a one-off maintenance command can create `/data/worker` with mode 0700 owned by the image's `bun` user. If root is required for this setup, temporarily use `RAILWAY_RUN_UID=0` **without any signing or provider secrets** and an explicit [start override](https://docs.railway.com/deployments/start-command) of `sh -ec 'mkdir -m 700 /data/worker && chown bun:bun /data/worker'`. Stop on existing files. Remove the override and UID setting, then verify the normal process is non-root. Never run the signing worker as root.
 
-Before initialization configure the signed inputs, RPC, pinned identities, database path, backup key and the four private bucket settings below. Leave the trading signers out of this step. With `NODE_ENV=production`, initialize the empty mounted volume exactly once as the service user. Use `worker:init` with the image entrypoint, or the full command below if overriding it. The launcher accepts the sealed backup key as well as a file mount.
+### Transfer the unused journal
+
+**The live launch already has a journal.** Its launch identity is blocked from `worker:init`. Keep the old worker stopped. Do not put a journal, a marker or any secrets in the upload directory. The receipts and fingerprints below belong in private operator records. A successful check never grants permission to make a change.
+
+For initial inventory, use a mode 0600 ignored `.env.railway.local` with the five Railway IDs and a production environment project token from [Project Settings](https://docs.railway.com/integrations/api). Use the four bucket settings described [below](#encrypted-backup-and-recovery). Keep the existing local backup key, source directory and database path in the separate owner-only `.env.local`. Keep this profile out of the normal worker runtime. Use Railway CLI 5.81.1 on `PATH`. The inventory requires two undeployed services, no public domains, no worker TCP proxy, one matching worker volume and no staged or contradictory provider state.
+
+```sh
+bun --env-file=.env.railway.local tools/operations/railway-readiness.ts --read-only
+bun --env-file=.env.railway.local tools/operations/probe-storage.ts --review
+bun --env-file=.env.local tools/handoff-journal.ts --check-source
+```
+
+Review the exact bucket target digest. A separately approved `--probe-private-store --target-sha256 "$BUCKET_DIGEST"` in place of `--review` uses a new synthetic prefix. It attempts two conditional writes, expects one collision, verifies the original value and leaves one 64-byte test object. It never addresses the real signing history. If conditional writes or complete reads cannot be established, stop before transferring.
+
+Choose a new absolute `HANDOFF_FILE` ending in `.fcb` inside an owner-only directory outside the checkout. Check all old signers are stopped and retain the original backup, key and marker directory independently. The combined profiles below are only for the local transfer commands. Review checks the opening payer balances and history, SQLite identity, original signing position and whether the target marker prefix is unused. It writes no marker or archive.
+
+```sh
+bun --env-file=.env.local --env-file=.env.railway.local tools/handoff-journal.ts \
+  --review --output "$HANDOFF_FILE"
+```
+
+**Irreversible retirement requires separate approval of the exact review digest.** The first command below disables the source, binds a new signing marker and creates a held encrypted copy. It does not upload the database. The second requires approval to stage that specific ciphertext in the private bucket under its launch and archive digests. It verifies the original hold, approval, key, opening marker, authenticated scope and content. A failed acknowledgement never authorizes an overwrite. Resolve uncertainty by inspecting the original operation and checking exact readback.
+
+```sh
+bun --env-file=.env.local --env-file=.env.railway.local tools/handoff-journal.ts \
+  --apply --output "$HANDOFF_FILE" --approval-sha256 "$APPROVAL_SHA256"
+bun --env-file=.env.local --env-file=.env.railway.local tools/stage-handoff.ts \
+  --archive "$HANDOFF_FILE" --approval-sha256 "$APPROVAL_SHA256" --archive-sha256 "$ARCHIVE_SHA256"
+```
+
+On the authorized private maintenance image, disable restarts and keep every worker signer unset. Use the signed launch, both public pins, sealed backup key, bucket credentials and `DATABASE_PATH=/data/worker/journal.sqlite`. Confirm the volume ID first. Check `installationTargetSha256` against the verified inventory before using it below. The [provider metadata](https://docs.railway.com/variables/reference) must match the exact project, environment, service and volume name. The installer requires a non-root process, a dedicated writable persistent mount and no nested mount. It rejects an existing file or SQLite sidecar. Override the command for this one-off operation only after approval.
+
+```sh
+bun --no-env-file tools/operations/start-worker.ts handoff:install \
+  --target-sha256 "$INSTALLATION_TARGET" --approval-sha256 "$APPROVAL_SHA256" \
+  --archive-sha256 "$ARCHIVE_SHA256"
+```
+
+Require `installed_held` and the original digests. Preserve the archive, both marker histories and source retirement record. Follow the [interruption and reconciliation instructions](worker-runbook.md#retired-source-and-held-destination) before enabling the signing service. Supply the devnet RPC for the audit with signers still absent. Wait past the finalized block height barrier. Application startup, live grants and execution require their own approval.
+
+### Initializing a different launch
+
+Only for a previously unprovisioned launch, configure the signed inputs, RPC, pinned identities, database path, backup key and private bucket. Use an empty mounted volume, a non-root service user and no trading signers. Never run the following command for the current launch.
 
 ```sh
 bun --no-env-file tools/operations/start-worker.ts worker:init

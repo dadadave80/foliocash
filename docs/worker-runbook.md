@@ -4,23 +4,32 @@ The worker is a single persistent Bun process. It can propose three-source sales
 
 ## Before starting
 
-**This launch already has a private journal. Skip `worker:init`.** On 15 December the opening check matched both payers, the launch digest and the unused marker. The encrypted local backup restored into a separate file with zero jobs, zero reserved attempts, a clean SQLite integrity check and the restore hold active. Keep the original volume and marker together. This rehearsal did not exercise off-volume storage or authorize service startup.
+**This launch already has a private journal. Skip `worker:init`.** On 15 December the opening check matched both payers, the launch digest and the unused marker. The encrypted local backup restored into a separate file with zero jobs, zero reserved attempts, a clean SQLite integrity check and the restore hold active. Preserve the original journal and marker directory together. This launch refuses reinitialization. Only its [reviewed handoff](deployment.md#transfer-the-unused-journal) can supply the off-volume marker and authenticated origin required to enable a signer. This rehearsal did not exercise off-volume storage or authorize service startup.
 
 1. Check the [funding record](funding.md) and verify the deployed program, bootstrap signature, registry, original allocation, frozen lookup table and pool identities. Use only a reviewed devnet launch. Keep the four public files together. Set the two independent public pins as described in [the environment template](../.env.example). Never derive the trust pins from a replacement bundle.
 2. Set `SOLANA_RPC_URL` and `SOLANA_WS_URL` for that devnet, `SOLANA_RPC_REQUESTS_PER_MINUTE` within actual allowances, `COINGECKO_PRO_API_KEY`, `NEXT_PUBLIC_PRIVY_APP_ID` and `PRIVY_APP_SECRET`. For a confirmed sponsor key, configure the server-only [Analyst access source](data-semantics.md#analyst-access). Set the same random `WORKER_SHARED_SECRET` on both servers. The worker independently verifies the user token and the selected linked Solana wallet.
 3. Set `PLANNER_KEYPAIR_PATH`, `RELAYER_KEYPAIR_PATH` and `GRANT_TREASURY_KEYPAIR_PATH` to three separate private JSON key files outside the checkout. Each must belong to the process user, have mode 0600, and match its specific public key in the signed budget. Use a long-lived private directory and a dedicated `.sqlite` file at `DATABASE_PATH`. Default local addresses are `WORKER_HOST=127.0.0.1`, `WORKER_PORT=4100` and web-side `WORKER_INTERNAL_URL=http://127.0.0.1:4100`. An explicit `PORT` takes priority. Keep worker HTTP private.
 4. Backups require `FOLIOCASH_BACKUP_KEY_PATH`, an externally held file with exactly 32 random bytes. Store a separate private recovery copy. On a local rehearsal, set `FOLIOCASH_BACKUP_DIR` to an existing private directory outside the project. Production requires the four dedicated off-volume settings and verification in the [deployment guide](deployment.md). Never combine destinations. Missing or unhealthy backups pause new signing.
 
-Run the following from the repository root after operator approval for the selected devnet resources. Starting a configured worker enables signing and sending with the supplied budgets.
+Run the following from the repository root only on the reviewed destination after handoff, reconciliation and permission to start the worker. Starting a configured worker enables signing and sending within the supplied budgets.
 
 ```sh
 bun run devnet:verify-registry
-bun run worker:init
 bun run preflight
 bun run worker
 ```
 
 **Initialize once.** Use `worker:init` only on an empty volume for a new launch. Configure the backup key and destination first. Initialization checks both payers' signature history against the signed setup record, creates the database exclusively and verifies the first signing marker. Preserve any partially initialized files on failure. Use `preflight` with the worker stopped before first use. It checks the unused journal, authenticated marker and full opening treasury coverage. Restart directly with `bun run worker` on the existing volume. Investigate a missing file or marker, inconsistent schema digest, different budget or restore hold. Never reset usage by initializing another journal.
+
+### Retired source and held destination
+
+The one-time transfer requires an entirely unused journal. A previously broadcast, failed, expired or reserved attempt rules it out. Verify the source against both payer histories back to the signed launch before applying the exact reviewed transfer. No process should hold a signer or write to the journal during this operation. Keep the old image stopped permanently.
+
+The transfer locks SQLite, persists retirement and a restore hold, and occupies the local first signing position with a retirement marker. It then conditionally creates and authenticates the off-volume marker at position zero. Only the encrypted destination copy carries the matching new origin and empty position. An interruption leaves the old writer disabled after retirement. Keep every checkpoint, marker and both backup directories, including after timeouts. Only an identical approved operation can resume an interrupted transfer. Never reset the source, initialize the destination, copy a raw SQLite file or roll a retired writer back to an older image.
+
+Installation on the sole production volume requires an unused file and matching service identity. A successful install remains held. Follow the audit commands below starting at `restore:audit -- --begin` for this already installed database. An authenticated marker protects the execution attempt counter. It does not provide a distributed lock for grant issuance. Never run two signing workers or use two copies of a restored journal.
+
+A crash immediately after publishing a file can leave two hard links. Keep the worker stopped. Check the private destination and `.folio-handoff-*/sealed.fcb` for an export or `.folio-install-*/held.sqlite` for an install. Require exactly two links with the same device and inode, matching ownership, protected permissions and no unexpected sidecars. Check the encrypted file digest, authenticated approval, launch, hold, original transfer and marker against independent records. For a database, compare against the authenticated archive and the recorded restore hold. Only after separate review remove the redundant temporary link, sync its directory and recheck the surviving file. Preserve the source database, destination, archives and all markers. If any fact is uncertain, keep signing paused.
 
 ## What to monitor
 

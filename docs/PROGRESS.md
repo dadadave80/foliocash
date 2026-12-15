@@ -1,12 +1,12 @@
 # FolioCash implementation ledger
 
-**Four devnet mandates reached a terminal state and all eleven funded vaults closed.** Both modes produced receipts, four enforcement probes reverted as expected, and an independent client paid a separate beneficiary. The worker remains stopped and its budget unused. No grants, hosting, paid infrastructure, publication or submission. All nine [package gates](acceptance.md) remain open for release verification. All times are UTC.
+**Four devnet mandates reached a terminal state and all eleven funded vaults closed.** Both modes produced receipts, four enforcement probes reverted as expected, and an independent client paid a separate beneficiary. The worker remains stopped and its budget unused. The Railway Free project has empty services and storage. No grants, app upload, paid infrastructure, publication or submission. All nine [package gates](acceptance.md) remain open for release verification. All times are UTC.
 
 ## What unblocks the next check
 
 1. Preserve the completed [funding, deployment and market journals](funding.md). Do not repeat these operations.
 2. Preserve the [independent payer history](funding.md#independent-cli-fee-payer). The full 100,000-lamport fee allocation is spent. Recheck [the signed transactions](program-tests.md#finalized-devnet-execution) with read-only commands.
-3. Preserve the unused [worker journal and encrypted backup](worker-runbook.md). Check real wallet prompts, the final origin, service limits, off-volume recovery and [recurring free hosting](deployment.md). The additional spending limit is US$0.
+3. Preserve the unused [worker journal and encrypted backup](worker-runbook.md). Verify the [empty Railway target](deployment.md) with the scoped CLI and check bucket access read-only. A live handoff, uploads, grants and worker startup need separate approval. Additional spending remains US$0.
 
 ## Task status
 
@@ -21,15 +21,21 @@
 | T06 execution | Program + SDK review | verified | [Eight finalized probes](../artifacts/devnet/execution.json), [34 measured layouts](../artifacts/transaction-capacity.json), 634-byte atomic Complete, rollback after one and two swaps and a distinct payout owner | Capacity scoped to the tested compositions | Reread at release without resending |
 | T07 SDK | SDK + independent review | verified | 42 tests with 945 assertions, [example builds](../examples/sdk/README.md), five live receipts matched signed messages and token effects | No SDK blocker | Recheck both clients on interface changes |
 | T08 references | Data + independent review | verified | 14 tests, 214 assertions, [sponsor coverage](preflight.md), [fixed production mappings](../config/benchmarks.json) and a subsequent live read | Freshness required at each use | Retain the launch factors and recheck quota |
-| T09 planner | Data + SDK review | in review | 39 tests, 3,112 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
+| T09 planner | Data + SDK review | verified | 39 planner tests, [four devnet cases](../artifacts/devnet/planner.json), all seven historical net credits matched, four rejected attempts credited zero, [33 comparison tests](../tools/tests/observed-fills.test.ts) | Wallet-time freshness remains part of G5 | Repeat quote versus receipt checks on both app journeys |
 | T10 worker | Lead + independent review | in review | 68 tests including [discovery and outage checks](worker-runbook.md#discovery-and-provider-usage) and 19 restore audit cases, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Remote retention and live restart | Preserve the verified unused journal and test off-volume recovery |
 | T11 app | Web + workflow review | in review | [Three unsigned devnet setups](../artifacts/devnet/setup.json), 31 client tests, 23 Chromium journeys, three production outage and chooser checks, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
 | T12 CLI | SDK + CLI review | verified | [Six finalized actions](program-tests.md#separate-beneficiary-on-devnet), independent planner and payout, fresh stale-sequence rejection, both vaults closed, [interruption tests](../artifacts/cli-local.json) | No remaining execution fee allowance | Use the read-only verifier |
 | T13 proofs | Proof + program review | verified | [64 Lean statements](../artifacts/proof-status.json) on translated Rust at 6f216a3, 52 input hashes checked | Scoped to core, hosted CI pending | Recheck on proof input changes |
-| T14 operations | Operations + independent review | in review | [Production images](../artifacts/hosting-gate.json), worker replacement, [loopback object storage](../tools/operations/storage-loopback.test.ts) and eight local validator suites | Recurring Free usage, remote restore and hosted CI | Measure approved deployment before opening |
-| T15 acceptance | Lead + evidence review | in review | [47 indexed files and 375 source inputs](../artifacts/evidence-index.json) at 0e6bbb9, 529 Bun tests with 14,785 assertions plus three isolated storage tests | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify real wallet journeys and release records |
+| T14 operations | Operations + independent review | in review | [Local containers and provider inventory](../artifacts/hosting-gate.json), three fresh restart and restore rehearsals, [loopback storage](../tools/operations/storage-loopback.test.ts) and private Free resources | No provider runtime measurement, remote recovery or hosted CI | Verify empty bucket and review the unused journal handoff |
+| T15 acceptance | Lead + evidence review | in review | [48 indexed files and 392 source inputs](../artifacts/evidence-index.json) at c2c2e18, 599 Bun tests with 15,978 assertions plus five isolated storage tests | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify real wallet journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 11:23 the package check validated 48 files and 392 source inputs at c2c2e18. Release verification remained blocked at G0–G8. The first attempt caught a stripped executable hash at the historical comparison boundary. The fix passes the full original record into the comparison. TypeScript and 60 focused tests with 995 assertions passed on the fix. Before it, 599 main tests passed in 67 files with 15,978 assertions. The five independent loopback tests used 288 assertions. No Git remote is configured. No hosted CI ran.
+
+At 11:20 the [container test](../artifacts/hosting-gate.json) passed against both newly built production images. A worker without a mount refused installation. The package omitted local staging and retirement tools. Web and worker health, denied private access, paused readiness, the public draft and persistence through replacement all passed. Peak startup RAM was 98,897,920 bytes for web and 76,140,544 for worker. All temporary services and test volumes were removed. Docker Desktop was stopped again. The budget checker returned `MISSING_OR_INVALID_MEASUREMENT`. Actionlint 1.7.12 and ShellCheck 0.12.0 passed. No representative provider sample exists.
+
+At 11:11 a second readback using the revised custody verifier confirmed the same 21 finalized transactions. The independent demo reread all six actions and 2,992,488 minor units at the separate beneficiary. Storage review identified ephemeral and shadow mounts, database replacement during network reads and a crash between creating and removing a hard link. The installer now checks the host, mount, inode, content, hold and sidecars. The [runbook](worker-runbook.md#retired-source-and-held-destination) covers interrupted publication. Independent review rechecked the changes. There has been no transfer of the actual journal.
 
 At 10:45 source 0e6bbb9 passed TypeScript, scoped formatting, 529 local tests in 61 files and the separate encrypted storage suite (3 tests, 94 assertions). The [standalone verifier](../tools/verify-cli-journey.ts) reread the six actual devnet transactions with the launch fee and rent schedule. Independent review prompted checks for token rows lacking lamports, missing donations, fee and rent shifts and ambiguous storage errors. The local index validated 47 records and 375 inputs. The release command returned blocked for all nine gates. The candidate scan found zero matches to restricted settings and zero broken links.
 
@@ -120,6 +126,18 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
 ## Devnet and provider evidence
+
+### 15 December 2026 at 11:09 UTC
+
+`bun --env-file=.env.local tools/verify-owner-exits.ts` reread all 21 finalized devnet transactions for the three [execution probes and owner exits](program-tests.md#finalized-devnet-execution). Thirteen owner messages cost 11,595,850 lamports gross and recovered 6,790,275 in rent. The independent payer spent 80,000 on eight executions. Offline replay matched the signed launch to all seven realized leg outputs. Projected, received and final cash were each 16,032,922 minor units. No new authorizations, signatures or submissions.
+
+The Railway CLI 5.81.1 archive matched its published SHA-256. The empty-service preview and production replacement checks share region, command and duplicate key validation. Review found that an in-flight old deployment, duplicate JSON fields and conflicting project endpoint summaries could be accepted. The revised release requires consistent running deployments before either replacement. All 50 checks across the two Railway suites and the historical comparison passed with 610 assertions. TypeScript passed.
+
+### 15 December 2026 at 11:05 UTC
+
+Railway reported a single Free workspace, no existing projects, no paid plan and US$0 billed. Following explicit resource-only approval, the private FolioCash project was created with PR deploys off. The first response showed that changes were still applying. A second inventory confirmed two empty services with one replica configured each, one live 500 MB worker volume at `/data`, and a live private bucket. No code or variables were uploaded. A separate read found no pending changes, active deployments, HTTP domains or TCP proxies for either service. The US$0 bill is for idle infrastructure. Recurring allowance, ongoing activity, storage operations, outbound access, measured costs and recovery still need checks. The owner-only local profile is ignored by Git.
+
+At 10:58–11:01 the isolated S3 suite passed 4 tests and 109 assertions. The conditional marker creation recovered from a simulated lost acknowledgement. The three validator rehearsals for worker restart, held archive recovery and service finality all exited successfully. Stale grant and relayer backups stayed held. One simulated sign-in led to an actual local validator grant and both modes reached finality. The real devnet journal remained unused.
 
 ### 15 December 2026 from 10:35 UTC
 

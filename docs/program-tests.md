@@ -136,6 +136,10 @@ The owner [cancelled the still-active Patient mandate](https://explorer.solana.c
 
 The owner spent 11,595,850 lamports gross including 65,000 in fees for three setups and ten owner exits. Vault closures returned 6,790,275 lamports. The net owner cost was 4,805,575. This excludes the independent payer's 80,000 in fees. Public devnet matched the exits at slot 533312721. A second audit at 533314197 replayed the original transactions after the [independent client run](#separate-beneficiary-on-devnet).
 
+Recheck [the owner record](../artifacts/devnet/owner-exits.json) with `bun run devnet:verify-custody` and the three read-only settings below. The [verifier](../tools/verify-owner-exits.ts) reconstructed all 21 transactions against the approved campaign and signed launch. It checked the frozen lookup table, exact signed messages, rollback logs, per-account lamport and token effects, three terminal records and nine absent vaults. Two devnet endpoints agreed on the terminal records through slot 533319820.
+
+The [quote comparison](../tools/evidence/observed-fills.ts) replays the fixed probes from the [copied market](../artifacts/launch-rehearsal-local.json). It reproduced all seven per-leg net credits, four receipts, four reverted attempts, the skipped leg and the inventory returned at closure. The projected, credited and terminal totals each equal 16,032,922 minor units. This tests the adapter on historical pool states. It supplies no evidence of quote freshness at web approval or of an optimal allocation.
+
 ### Separate beneficiary on devnet
 
 The [six-action record](../artifacts/devnet/cli.json) links one 931-byte, one-signature owner setup to a different beneficiary. The owner funded 3 A, 3 B and zero C. The fixed target was 4 Test USD, surplus 0.04 and active floors 0.95. Both web and worker were offline. The CLI used an independent planner and fee payer.

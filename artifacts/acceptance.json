@@ -11,11 +11,11 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget. The private journal matched its unused marker. A local encrypted restore passed with the signing hold active.",
+      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget. The private journal matched its unused marker. A local encrypted restore passed with the signing hold active. The Railway account reported Free and zero billed. Empty web and worker services, a 500 MB worker volume and one bucket were provisioned.",
       "remaining": [
         "Final Privy origin, provider allowance review and signed-in journeys",
         "Off-volume write, readback and recovery with the original signing history",
-        "Recurring free hosting eligibility and storage"
+        "Confirm the recurring allowance, runtime access and storage behavior under representative load"
       ]
     },
     {
@@ -67,7 +67,8 @@
         "artifacts/service-local.json",
         "artifacts/cli-local.json",
         "artifacts/devnet/execution.json",
-        "artifacts/devnet/cli.json"
+        "artifacts/devnet/cli.json",
+        "artifacts/devnet/owner-exits.json"
       ],
       "observed": "Four devnet sales and four expected rejections finalized. The rejected transactions preserved trading state. The first three mandates returned 1.175 A, 2.7 B and 2.15 C in nine vault closures. The separate CLI run recovered 3 B after a paid stale rejection. Local tests cover floor, cap and surplus boundaries and donations.",
       "remaining": [
@@ -80,11 +81,14 @@
       "evidence": [
         "artifacts/preflight.json",
         "artifacts/bootstrap-local.json",
-        "artifacts/program-local.json"
+        "artifacts/program-local.json",
+        "artifacts/launch-rehearsal-local.json",
+        "artifacts/devnet/execution.json",
+        "artifacts/devnet/owner-exits.json"
       ],
-      "observed": "The launch pins production JUP, JTO and BONK references. A read-only devnet snapshot at 533269051 reproduced four planner cases and changed the winning set on both mixed and protected goals when compared with launch references. Seven isolated validator swap legs matched the quote adapter.",
+      "observed": "The signed launch pins JUP, JTO and BONK references. At devnet slot 533269051 a read-only comparison reproduced four planner cases. Fresh references changed the selected sources on mixed and protected goals. A separate replay of the pre-sale snapshot matched seven realized net leg outputs, four receipts with 16.032922 Test USD total and all three terminal balances. Four rejected executions credited zero.",
       "remaining": [
-        "Check freshness at approval and compare actual devnet receipts to quoted effects during the reviewed journeys"
+        "Verify reference and pool freshness at wallet approval and compare each hosted app quote to finalized effects. The historical replay checks arithmetic on the fixed probes only."
       ]
     },
     {
@@ -97,7 +101,7 @@
         "artifacts/restore-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Two local validators finalized sales with Chromium closed. The Patient worker used zero execution positions during 605.576 seconds of synthetic stale prices. Scheduled polling recovered without a client wake-up. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed.",
+      "observed": "Two local validators finalized sales with Chromium closed. The Patient worker used zero execution positions during 605.576 seconds of synthetic stale prices. Scheduled polling recovered without a client wake-up. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed. Five isolated storage tests covered encrypted transfer, conditional markers, lost replies, integrity and held installation.",
       "remaining": [
         "Measure the recurring Free deployment, browser closure, reconnect and interrupted sends",
         "Rehearse an off-volume restore and check actual usage, quota and budget limits"
@@ -120,7 +124,9 @@
     {
       "id": "G8",
       "status": "blocked",
-      "evidence": ["artifacts/release-manifest.json"],
+      "evidence": [
+        "artifacts/release-manifest.json"
+      ],
       "observed": "The local package includes setup instructions, separate evidence records, four labelled previews and a recording script.",
       "remaining": [
         "Separately authorized public repository, working app, hosted CI, actual devnet recording, public access checks and final human review"
