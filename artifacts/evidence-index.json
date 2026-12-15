@@ -94,8 +94,8 @@
     },
     {
       "path": "artifacts/hosting-gate.json",
-      "bytes": 25450,
-      "sha256": "5dfc375f89f7b5036a834b99f7937d5c738d0535eab55aac1daed349a536738b"
+      "bytes": 27600,
+      "sha256": "5dfe05c173bbe7ba37789ff6a1e269e50e60666036e818839c05b0a7cd35f403"
     },
     {
       "path": "artifacts/launch-rehearsal-local.json",
@@ -125,7 +125,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "360898581c726eb577e4c859f34862790103df33cd6a1c9262acc109c91646ac"
+      "sha256": "6cd597ec1a9f0fa0e7486efcec6373427be30c283a2487adeae1eb353ede5ece"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -184,8 +184,8 @@
     },
     {
       "path": "docs/deployment.md",
-      "bytes": 59182,
-      "sha256": "000462b15c6bbb5e9e3a8cebeca2793d944f8140ddceb570e9f99cdb99100cfc"
+      "bytes": 60214,
+      "sha256": "5dfa53596cedf2f64e928c68b7ac63abccc4428eaa424c0a7525b8d3ff8f065d"
     },
     {
       "path": "docs/funding.md",
@@ -204,8 +204,8 @@
     },
     {
       "path": "docs/preflight.md",
-      "bytes": 8991,
-      "sha256": "1028fb4ab696705d13d0dc08500c7e03a6984a50976c842c7653f39b8680b0b1"
+      "bytes": 9178,
+      "sha256": "f52bbb583416772fe68a77461b057ee3dc4a602927d18887043265643878321e"
     },
     {
       "path": "docs/program-tests.md",
@@ -244,7 +244,7 @@
     }
   ],
   "source": {
-    "sha256": "29e952109c1b07d01df42021166da35c85b87c74e4a46e00272dd30f2718304e",
+    "sha256": "2fd4327789011bb5c22ff89a0d32b0a0d5dfbac48f62bfbd2451214f6261025b",
     "files": 427
   }
 }

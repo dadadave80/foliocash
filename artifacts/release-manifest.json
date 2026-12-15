@@ -3,7 +3,7 @@
   "status": "blocked",
   "network": "devnet",
   "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-  "sourceCommit": "0a7096abe2e503d6e37880b4147ba920b2196f61",
+  "sourceCommit": "dcf5dcb42327a3f7fec71e70d3330caae50b2bb6",
   "additionalInfrastructureSpendUsd": "0",
   "localProgram": {
     "sha256": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",

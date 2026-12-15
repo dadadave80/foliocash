@@ -6,14 +6,12 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T16:43:22.000Z",
+    "observedAt": "2026-12-15T17:06:58.000Z",
     "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
     "plan": "free",
     "currentBillUsd": "0",
     "deployedServices": 0,
-    "emptyServices": [
-      "web"
-    ],
+    "emptyServices": ["web"],
     "volume": {
       "attachedTo": "worker",
       "path": "/data",
@@ -41,23 +39,23 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T16:47:58.000Z",
+    "observedAt": "2026-12-15T17:03:47.842Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "7ae8595b33d767c6bf08430647fdcac17ede647058b9f8692a4705e1f9e36548",
+    "smokeScriptSha256": "a44d4c16038ecbd6642464ba8993ec750f1f260a49d2fdc820854ff90f122c0b",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:50f2ae6b43abae33e911ed10c769506dcf69775da23e26562a7312e61205358a",
-      "imageBytes": "1584589876",
-      "peakRamBytes": "103002112",
-      "cpuTimeMicros": "439690",
-      "internalTxBytes": "9703",
+      "localImageId": "sha256:b50b81d40823f1db305717c43abf66e41d952031879ff7c00c6a6c53881202bd",
+      "imageBytes": "1584593972",
+      "peakRamBytes": "101023744",
+      "cpuTimeMicros": "466409",
+      "internalTxBytes": "9704",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -66,10 +64,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:4ea5c840566336f532f8b57baedd2809e0cf20be6e39ef2e1c561bbbb08534b1",
-      "imageBytes": "728328039",
-      "peakRamBytes": "79486976",
-      "cpuTimeMicros": "451023",
+      "localImageId": "sha256:50f1640e9ad937da0ee671053c244a56a44767d83c05d63637c46048699b7973",
+      "imageBytes": "728319847",
+      "peakRamBytes": "68661248",
+      "cpuTimeMicros": "500149",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -131,10 +129,7 @@
         "volume-target.ts"
       ],
       "bytes": 13279,
-      "observed": [
-        "absent",
-        "empty"
-      ],
+      "observed": ["absent", "empty"],
       "owner": "bun",
       "mode": "0700",
       "valuesRedacted": true
@@ -159,49 +154,46 @@
     },
     "recoveryRehearsal": {
       "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
-      "saveContextSha256": "c2c59f198371286f60e42a980608bf14ef559ad158cc377538768b92271e5bd8",
-      "verifyContextSha256": "9e670bf9ed19922c6975738cd9bc2d46495942cc39d28ecde3fe0887d92cf1df",
-      "files": [
-        "001_initial.sql",
-        "Dockerfile",
-        "rehearsal.mjs"
-      ],
+      "saveContextSha256": "6f63d22e55b6b4f1e19efb44f4a6b06fc77270e17aeec30861ead2a98fa606a1",
+      "verifyContextSha256": "a0ec69ed7d204e2b00c8176b58869090c864b26344631383bed5cc8087c606e9",
+      "files": ["001_initial.sql", "Dockerfile", "rehearsal.mjs"],
       "saveBytes": 241757,
       "verifyBytes": 241826,
       "archiveBytes": 127020,
-      "saveReceiptSha256": "c8c225893ac37569598cb0a128682ef44beb0bf5e2f8cba70809dd47a96cdc22",
-      "archiveSha256": "cf27a27cdf0bc697e76b6b02982d219ae5e1ea2e8eac919c9a02324c9a128b6c",
+      "saveReceiptSha256": "62d77a785d674eba0f2212c3fa713d35152b1ccedcea79931f70f9119c6519f0",
+      "archiveSha256": "ad0c57ef31674792595db59f01d0a17eeffb49e586be1da8c01828b0c6bfa0b4",
       "restoreHeld": true,
       "workerDirectoryEmpty": true
     },
     "providerCheck": {
       "scope": "Non-root image with no network, synthetic HTTP and WebSocket replies and an isolated disposable mount",
-      "codeSha256": "548807d8573cf0f95bba64fee752ca5a529f3b598e8fd33f9b7ff4c507db4d8d",
+      "codeSha256": "045917e8f197c9905c9a56f86181972b0a39e0de4e2b92d4076e44ab81baaf76",
       "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
-      "syntheticContextSha256": "300c689a732fe2622bfbed48ad5f3fbdc5641dd36c68f94c8f434846273ddd26",
-      "files": [
-        "Dockerfile",
-        "probe.json",
-        "probe.mjs"
-      ],
-      "bytes": 296222,
+      "syntheticContextSha256": "7548b81b07110dd48fd0164822789e4c7a178fa6fb964d842edea8a33c0c8fd8",
+      "files": ["Dockerfile", "probe.json", "probe.mjs"],
+      "bytes": 296537,
       "rejectedSignerSetting": true,
       "workerDirectoryEmpty": true,
       "acknowledgedSubscriptions": 12,
       "liveAccessVerified": false,
       "refusals": [
         "worker_extra_setting",
+        "worker_extra_empty_setting",
+        "worker_volume",
         "backup_secret",
         "backup_reference",
         "helius_pair"
-      ]
+      ],
+      "refusalCases": 7,
+      "emptyEndpointRemovedBeforeFetch": true,
+      "preloadSha256": "96a798e4d9abdfd140b67ea6d56294207c47385ea6f5ccc07669c5b7bb9577e7"
     }
   },
   "verification": {
-    "observedAt": "2026-12-15T16:50:08.240Z",
+    "observedAt": "2026-12-15T17:03:52.784Z",
     "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,production-restore,probe-host-rpc,provider-check,railway-readiness,storage-probe,replacement-probe,volume-setup,storage-rehearsal,download-archive}.test.ts",
-    "passed": 163,
-    "assertions": 7596,
+    "passed": 165,
+    "assertions": 7949,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -221,7 +213,8 @@
       "Consecutive monitoring windows, persistent volume and encrypted retention allowance, same-receipt and release digest enforcement",
       "Isolated provider request ceilings, devnet identities and scans, price freshness, stale history and socket failures",
       "ETag replacement using one synthetic key, wrong preconditions, unexpected XML in success responses and verified readback after a stale write",
-      "Independent deployment reviewers and exact approval history, storage reference rendering checks, fixed provider refusal stages and cleanup before transport"
+      "Independent deployment reviewers and exact approval history, storage reference rendering checks, fixed provider refusal stages and cleanup before transport",
+      "A single blank optional endpoint is removed before transport. Extra credentials, nonempty endpoints, multiple empty settings and failed cleanup block the job."
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",
@@ -267,11 +260,7 @@
     "observedAt": "2026-12-15T12:05:56.000Z",
     "targetSha256": "a9646075e2007bf56185834c3c376f9c19746d28611e2644a2d4133200066a95",
     "contextSha256": "89b1df7eda9e09490999e6ad778eb77284db36f6ca2720968f143d834b5ba34f",
-    "files": [
-      "Dockerfile",
-      "prepare-volume.ts",
-      "volume-target.ts"
-    ],
+    "files": ["Dockerfile", "prepare-volume.ts", "volume-target.ts"],
     "bytes": 8030,
     "service": "worker",
     "restartPolicy": "NEVER",
@@ -310,10 +299,7 @@
       "installationTargetSha256": "a9646075e2007bf56185834c3c376f9c19746d28611e2644a2d4133200066a95",
       "guard": {
         "rootProcess": true,
-        "additionalMetadata": [
-          "RAILWAY_ENVIRONMENT",
-          "RAILWAY_VOLUME_ID"
-        ],
+        "additionalMetadata": ["RAILWAY_ENVIRONMENT", "RAILWAY_VOLUME_ID"],
         "unrecognized": 1,
         "otherRailway": 1,
         "otherBun": 0,
@@ -412,9 +398,7 @@
       "empty": 1,
       "unrelated": 0,
       "unreported": 0,
-      "platformNames": [
-        "RAILWAY_BETA_ENABLE_RUNTIME_V2"
-      ]
+      "platformNames": ["RAILWAY_BETA_ENABLE_RUNTIME_V2"]
     },
     "volumeContentsRead": false,
     "volumeWrite": false,
@@ -616,8 +600,41 @@
         "rpcReads": 0,
         "subscriptions": 0,
         "priceServiceReads": 0
+      },
+      {
+        "createdAt": "2026-12-15T16:57:36.642Z",
+        "receiptAt": "2026-12-15T16:57:55.458Z",
+        "reportedAt": "2026-12-15T16:58:05.510Z",
+        "status": "providers_unconfirmed",
+        "stage": "worker_extra_empty_setting",
+        "providerStatus": "CRASHED",
+        "stopped": true,
+        "contextSha256": "98d3442220567a9aef82524b95df7d70640eeec6fe39da58f6c3a40be078afd5",
+        "codeSha256": "548807d8573cf0f95bba64fee752ca5a529f3b598e8fd33f9b7ff4c507db4d8d",
+        "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
+        "bytes": 296222,
+        "observedOutboundFlows": 0,
+        "observedDnsLookups": 0,
+        "rpcReads": 0,
+        "subscriptions": 0,
+        "priceServiceReads": 0
       }
     ],
-    "limitations": "The initial configuration check failed before transport or storage access. The original stage does not identify which prerequisite failed. No automatic retry."
+    "limitations": "Both approved checks stopped before provider requests or storage access. The revised receipt identified one or more unexpected empty settings before validation of the seven required values. A prior metadata job on this target counted one empty setting before any custom settings were configured. Neither observation identifies the name or establishes a cause for the first refusal. No retries or configuration changes.",
+    "stagedOnly": {
+      "status": "blocked_before_upload",
+      "sourceCommit": "dcf5dcb42327a3f7fec71e70d3330caae50b2bb6",
+      "observedAt": "2026-12-15T17:08:36.000Z",
+      "bytes": 296537,
+      "files": ["Dockerfile", "probe.json", "probe.mjs"],
+      "contextSha256": "7b34f8c2b8716b77ee6b1cc65a505551445d5d755d2fc35293d98348f748c96e",
+      "codeSha256": "045917e8f197c9905c9a56f86181972b0a39e0de4e2b92d4076e44ab81baaf76",
+      "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
+      "changedFilesFromPreviousCheck": ["probe.mjs"],
+      "unchangedLatestDeployments": 5,
+      "previousJobCreatedAt": "2026-12-15T16:57:36.642Z",
+      "backupSecretSealed": true,
+      "reason": "Automatic approval review flagged a possible repeat of the earlier job. The upload command did not start. No new Railway deployment or runtime receipt was observed."
+    }
   }
 }
