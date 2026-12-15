@@ -59,8 +59,8 @@
     },
     {
       "path": "artifacts/deployment-local.json",
-      "bytes": 21112,
-      "sha256": "bd173ad053670b4727c2c15c342820ab9824c576c882ba335d21873c9de65a05"
+      "bytes": 23040,
+      "sha256": "d5b4b02673f07190a4ac70294ab28749cb74790560edf7d88af4fbdd0f54bfe3"
     },
     {
       "path": "artifacts/devnet/cli.json",
@@ -109,8 +109,8 @@
     },
     {
       "path": "artifacts/program-local.json",
-      "bytes": 41386,
-      "sha256": "67a8def4542c9bcc4099f142f114c374b390751b1fb78d4d22fef4179e743a90"
+      "bytes": 41672,
+      "sha256": "f157f40692f1e316f120a65c531110149854a75435ce91d17514b0b8e5d77b4d"
     },
     {
       "path": "artifacts/proof-status.json",
@@ -125,7 +125,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "c437f2af58d680525e0582a41d31bd49d86bf44a98c6806f0e58a03b215a378e"
+      "sha256": "d2bb1e2d5fc45b20658661cfeb347f3ff8aa81aafe7b11aa185306da38cde464"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -209,8 +209,8 @@
     },
     {
       "path": "docs/program-tests.md",
-      "bytes": 45028,
-      "sha256": "5302a73d4b72340ba3357bda6a4c51e46cfa5484e2757d373c6c72006eb56f6c"
+      "bytes": 46575,
+      "sha256": "15ce5e167dbb2425b143fa420fb21f2dce2c91d058fddd6ac8e1a428f9864478"
     },
     {
       "path": "docs/protocol-v1.md",
@@ -244,7 +244,7 @@
     }
   ],
   "source": {
-    "sha256": "9b5ff9f7a89edacece1e5011933b1a6833f3264d7e89e1946c51fa50e6c24e7e",
-    "files": 423
+    "sha256": "de2d2ef5788da31dab28ff4c8fbc63a833aec4d9d2961bcc9c5b9752430dccea",
+    "files": 424
   }
 }
