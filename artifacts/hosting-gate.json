@@ -39,23 +39,23 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T17:19:21.729Z",
+    "observedAt": "2026-12-15T17:26:17.865Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "8e8e211896ac0e1d8938492e59b91639b8629fbee11f2bfa3c0aa529d1d703c4",
+    "smokeScriptSha256": "1106cbe770e48b27d28da97d31e806d30223066e5b04613bd19e388c767b96ee",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:d25cb8f1c7e782b68a33f7e1fd919d77e087d491fa74bf311d07ec53e5a49632",
+      "localImageId": "sha256:80efedf91b0b8f5892c8992d0e777a204b4adcf51458518252a71aeef17e44cd",
       "imageBytes": "1584593972",
-      "peakRamBytes": "101036032",
-      "cpuTimeMicros": "443752",
-      "internalTxBytes": "9704",
+      "peakRamBytes": "108236800",
+      "cpuTimeMicros": "467367",
+      "internalTxBytes": "9703",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -64,10 +64,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:a124b5bf7d553d055e3a79805bd8d87b5e4b25c56968e2b94e6c517b09917315",
-      "imageBytes": "728323943",
-      "peakRamBytes": "70467584",
-      "cpuTimeMicros": "472098",
+      "localImageId": "sha256:d6373966a6cc05c07a2259821d2d52ba2546134110ce60bda49410db71b7897c",
+      "imageBytes": "728319847",
+      "peakRamBytes": "72146944",
+      "cpuTimeMicros": "493067",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -154,24 +154,24 @@
     },
     "recoveryRehearsal": {
       "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
-      "saveContextSha256": "c017fe78d21381d23137d4d9867d1eca896d0ba821b74978d235081dbdcfce8b",
-      "verifyContextSha256": "6d81c02e4d7b8c9c19bf6c5af7c93449e6075883b94bfdd3e4661267105456ea",
+      "saveContextSha256": "5c3968a7a32b5f595cb6d7ce9a77064c6ab0f2d5515f6923cf34d79d64ed4a19",
+      "verifyContextSha256": "481ad8b9aaad5f5fa033f60f65c4df6bd20c6170b89a9df12eaed7acfa3c612e",
       "files": ["001_initial.sql", "Dockerfile", "rehearsal.mjs"],
       "saveBytes": 241757,
       "verifyBytes": 241826,
       "archiveBytes": 127020,
-      "saveReceiptSha256": "83804921804e7d5ca37302ce06e3cdf3b8a723393705b92da3f873750a494ab2",
-      "archiveSha256": "99c46bcc4bd94a45c5f5187afdbd1bf83314315efd64171c762833207022623e",
+      "saveReceiptSha256": "d35d6af3f2f0de81c2d606480ca4de059604a6e740b5d1028218ae814f5d7b2c",
+      "archiveSha256": "1e923f8c8ac24c436a7e216ee8419b6d9145e822743bdeacedc450c9ef63590b",
       "restoreHeld": true,
       "workerDirectoryEmpty": true
     },
     "providerCheck": {
       "scope": "Non-root image with no network, synthetic HTTP and WebSocket replies and an isolated disposable mount",
-      "codeSha256": "045917e8f197c9905c9a56f86181972b0a39e0de4e2b92d4076e44ab81baaf76",
+      "codeSha256": "31faab35e49171a752f3bea5859962e7520ebe442e7edf081c438c2f98e985bf",
       "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
-      "syntheticContextSha256": "7548b81b07110dd48fd0164822789e4c7a178fa6fb964d842edea8a33c0c8fd8",
+      "syntheticContextSha256": "34135b157d89ee90c11d4adbd69d255ed6f24d44899755f6f00b558d754ebde9",
       "files": ["Dockerfile", "probe.json", "probe.mjs"],
-      "bytes": 296537,
+      "bytes": 296270,
       "rejectedSignerSetting": true,
       "workerDirectoryEmpty": true,
       "acknowledgedSubscriptions": 12,
@@ -184,9 +184,9 @@
         "backup_reference",
         "helius_pair"
       ],
-      "refusalCases": 7,
-      "emptyEndpointRemovedBeforeFetch": true,
-      "preloadSha256": "96a798e4d9abdfd140b67ea6d56294207c47385ea6f5ccc07669c5b7bb9577e7"
+      "refusalCases": 10,
+      "preloadSha256": "228710e90a2eeaa414a712fcd1f9ed225dce353e8e1a660f68447f1a323dea49",
+      "emptyRepositoryOwnerRemovedBeforeFetch": true
     },
     "emptySettings": {
       "scope": "Synthetic settings only, non-root read-only container with no mount and no network",
@@ -212,10 +212,10 @@
     }
   },
   "verification": {
-    "observedAt": "2026-12-15T17:19:07.096Z",
+    "observedAt": "2026-12-15T17:25:55.849Z",
     "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,production-restore,probe-host-rpc,provider-check,railway-readiness,storage-probe,replacement-probe,volume-setup,storage-rehearsal,download-archive}.test.ts",
     "passed": 169,
-    "assertions": 8030,
+    "assertions": 8004,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -236,8 +236,8 @@
       "Isolated provider request ceilings, devnet identities and scans, price freshness, stale history and socket failures",
       "ETag replacement using one synthetic key, wrong preconditions, unexpected XML in success responses and verified readback after a stale write",
       "Independent deployment reviewers and exact approval history, storage reference rendering checks, fixed provider refusal stages and cleanup before transport",
-      "A single blank optional endpoint is removed before transport. Extra credentials, nonempty endpoints, multiple empty settings and failed cleanup block the job.",
-      "The standalone empty-field diagnostic drops seven service settings before any value inspection. Synthetic getters and refusal cases verified no service-value reads or disclosure."
+      "The standalone empty-field diagnostic drops seven service settings before any value inspection. Synthetic getters and refusal cases verified no service-value reads or disclosure.",
+      "Only an exactly blank RAILWAY_GIT_REPO_OWNER is removable before requests. A nonempty owner, near matches, extra fields, any unexpected endpoint and incomplete cleanup block the check."
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",

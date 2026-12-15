@@ -170,17 +170,17 @@ Upload just the stage once to the reviewed worker. No retry follows an uncertain
 
 The original `worker` refusal did not identify the failing check. The revised image reports a fixed category and omits names, values and exceptions. All of the following failures precede network access.
 
-The standalone provider check can remove at most one optional endpoint field whose value is the exact empty string. Its allowlist contains `RAILWAY_PUBLIC_DOMAIN`, `RAILWAY_STATIC_URL`, `RAILWAY_TCP_PROXY_DOMAIN`, `RAILWAY_TCP_PROXY_PORT`, `RAILWAY_TCP_APPLICATION_PORT`, `RAILWAY_SERVICE_WEB_URL` and `RAILWAY_SERVICE_WORKER_URL`. A space, any nonempty endpoint, two blank endpoints or any other unknown setting stops the check. The seven required worker settings must still pass validation. The process verifies removal of those settings and any permitted blank endpoint before connecting. This exception does not apply to application, recovery or setup jobs. The diagnostic found a different field. Do not replay this bundle.
+The standalone provider check permits the exact empty `RAILWAY_GIT_REPO_OWNER` field observed by the [private diagnostic](#identify-an-empty-runtime-setting). The field can also be absent. A space, a nonempty owner, a similar Git variable, an endpoint field (even blank), or any other unrecognized setting stops the check. All seven required worker settings must still pass validation. The process removes those settings and the blank owner from its own environment and verifies their absence before connecting. This rule is specific to the diagnostic provider client and leaves the application, recovery and setup jobs unchanged.
 
 | Failure stage | What to check privately |
 | --- | --- |
 | `worker_volume`, `worker_identity` | Mount, volume identity, service placement, production environment and non-root user |
-| `worker_extra_setting`, `worker_extra_empty_setting` | Unexpected runtime variables, including unrecognized or multiple empty fields. Leave unknown settings blocked until reviewed. |
+| `worker_extra_setting`, `worker_extra_empty_setting` | An unrecognized runtime field or a nonempty repository owner. Keep unknown settings blocked until reviewed. |
 | `backup_target`, `backup_access_id`, `backup_secret` | The pinned endpoint and bucket, or the presence and format of the indicated credential |
 | `backup_reference` | Whether the runtime received a literal bucket reference expression instead of a resolved value |
 | `helius_http`, `helius_ws`, `helius_pair` | Helius devnet HTTPS and WSS URLs with identical paths and API keys |
 | `coingecko_key` | Sponsor key format, with no surrounding quotes or whitespace |
-| `worker_cleanup` | The process could not remove all required settings and any permitted blank endpoint from its own environment before the first read |
+| `worker_cleanup` | The process could not remove all required settings and the optional blank repository owner from its own environment before the first read |
 
 The process checks mount metadata without reading volume files and discards the storage settings without using the bucket. It allows four HTTP reads for genesis, the exact finalized registry, confirmed mandate discovery for the signed planner and the original finalized transaction. Discovery must be empty. One socket requires a recent slot and 12 distinct acknowledgments covering the slot, planner filter and ten unique market accounts. Only then does it check the CoinGecko allowance and all three reference prices in two requests. It stops within 65 seconds. A single observation cannot verify a later empty scan, live mandate execution, continuous availability, reconnects or the monthly quota.
 
