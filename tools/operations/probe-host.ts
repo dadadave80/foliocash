@@ -46,17 +46,6 @@ const required = [
   "SOLANA_WS_URL",
   "COINGECKO_PRO_API_KEY",
 ];
-// Permit an unset endpoint represented by an empty string in this job only.
-// Neither historical empty-field counts nor the RAILWAY_ prefix identify it.
-const optionalEndpoints = new Set([
-  "RAILWAY_PUBLIC_DOMAIN",
-  "RAILWAY_STATIC_URL",
-  "RAILWAY_TCP_PROXY_DOMAIN",
-  "RAILWAY_TCP_PROXY_PORT",
-  "RAILWAY_TCP_APPLICATION_PORT",
-  "RAILWAY_SERVICE_WEB_URL",
-  "RAILWAY_SERVICE_WORKER_URL",
-]);
 type Env = Record<string, string | undefined>;
 
 // Only a fixed check name can leave this process. Do not return variable names,
@@ -99,11 +88,14 @@ function providers(
 
   checking("worker_extra_setting");
   const extras = unexpectedSetupVariables(env, true);
-  const unknown = extras.filter((n) => !required.includes(n));
-  if (
-    unknown.length > 1 ||
-    unknown.some((name) => !optionalEndpoints.has(name) || env[name] !== "")
-  ) {
+  // The private CLI job supplied this exact blank GitHub metadata field.
+  // Keep it in extras for deletion before the first provider request.
+  const unknown = extras.filter(
+    (n) =>
+      !required.includes(n) &&
+      !(n === "RAILWAY_GIT_REPO_OWNER" && env[n] === ""),
+  );
+  if (unknown.length) {
     if (unknown.every((n) => env[n] === ""))
       checking("worker_extra_empty_setting");
     throw Error();

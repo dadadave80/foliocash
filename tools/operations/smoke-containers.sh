@@ -436,7 +436,7 @@ cp tools/tests/provider-preload.mjs "$stage/providers-preload.mjs"
 chmod 644 "$stage/providers-preload.mjs" "$stage/fixture.json"
 docker build --network none --tag "$id-providers:test" "$stage/providers"
 created+=(providers-image)
-provider_args=("${metadata_only[@]}" "${mount[@]}" --env RAILWAY_BETA_ENABLE_RUNTIME_V2=1
+provider_args=("${metadata_only[@]}" "${mount[@]}" --env RAILWAY_BETA_ENABLE_RUNTIME_V2=1 --env RAILWAY_GIT_REPO_OWNER=
   --env FOLIOCASH_BACKUP_S3_ENDPOINT=https://t3.storageapi.dev --env FOLIOCASH_BACKUP_S3_BUCKET=synthetic-private
   --env FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID=synthetic --env FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=testing-only
   --env "SOLANA_RPC_URL=https://devnet.helius-rpc.com/?api-key=synthetic"
@@ -449,6 +449,9 @@ check_provider_refusal() {
 }
 check_provider_refusal RELAYER_KEYPAIR_PATH=forbidden worker_extra_setting
 check_provider_refusal RAILWAY_TOKEN= worker_extra_empty_setting
+check_provider_refusal RAILWAY_GIT_REPO_OWNER=nonempty worker_extra_setting
+check_provider_refusal RAILWAY_GIT_BRANCH= worker_extra_empty_setting
+check_provider_refusal RAILWAY_PUBLIC_DOMAIN= worker_extra_empty_setting
 check_provider_refusal RAILWAY_PUBLIC_DOMAIN= worker_extra_empty_setting --env RAILWAY_STATIC_URL=
 check_provider_refusal RAILWAY_PUBLIC_DOMAIN=example.invalid worker_volume
 check_provider_refusal FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY= backup_secret
@@ -461,7 +464,7 @@ done < <(docker image inspect --format '{{range .Config.Entrypoint}}{{println .}
 test "${provider_entry[0]}" = bun
 test "${provider_entry[1]}" = --no-env-file
 test "${provider_entry[2]}" = /app/probe.mjs
-attempt=$(docker run --rm "${provider_args[@]}" --env RAILWAY_PUBLIC_DOMAIN= \
+attempt=$(docker run --rm "${provider_args[@]}" \
   --mount "type=bind,source=$stage/providers-preload.mjs,target=/test.mjs,readonly" \
   --mount "type=bind,source=$stage/fixture.json,target=/fixture.json,readonly" \
   --entrypoint bun "$id-providers:test" --no-env-file --preload /test.mjs "${provider_entry[@]:2}")

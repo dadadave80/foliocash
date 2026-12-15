@@ -284,29 +284,33 @@ const endpointNames = [
   "RAILWAY_SERVICE_WORKER_URL",
 ];
 
-test("one empty private endpoint field is cleared before transport", async () => {
-  for (const name of endpointNames) {
-    const { params, calls } = setup();
-    params.env[name] = "";
-    const rpc = params.rpc!;
-    params.rpc = async (...args) => {
-      expect(Object.hasOwn(params.env, name)).toBeFalse();
-      return rpc(...args);
-    };
-    const result = await probeHost(params);
-    expect(result).toMatchObject({
-      status: "providers_checked",
-      rpcReads: 4,
-      subscriptions: 12,
-      priceServiceReads: 2,
-    });
-    expect(calls).toHaveLength(3);
-  }
+test("the exact blank repository owner seen on a private CLI upload is gone before transport", async () => {
+  const { params, calls } = setup();
+  params.env.RAILWAY_GIT_REPO_OWNER = "";
+  const rpc = params.rpc!;
+  params.rpc = async (...args) => {
+    expect(Object.hasOwn(params.env, "RAILWAY_GIT_REPO_OWNER")).toBeFalse();
+    return rpc(...args);
+  };
+  const result = await probeHost(params);
+  expect(result).toMatchObject({
+    status: "providers_checked",
+    rpcReads: 4,
+    subscriptions: 12,
+    priceServiceReads: 2,
+  });
+  expect(calls).toHaveLength(3);
+  expect(JSON.stringify(result)).not.toContain("RAILWAY_GIT_REPO_OWNER");
 });
 
-test("an empty endpoint cannot hide settings, change the target or replace a required value", async () => {
-  const placeholder = { RAILWAY_PUBLIC_DOMAIN: "" };
+test("the blank repository owner cannot hide other settings or replace a required value", async () => {
+  const placeholder = { RAILWAY_GIT_REPO_OWNER: "" };
   const extra = [
+    "RAILWAY_GIT_REPO_OWNER_SUFFIX",
+    "RAILWAY_GIT_REPO_OWNER ",
+    "RAILWAY_GIT_REPO_owner",
+    "RAILWAY_GIT_BRANCH",
+    "RAILWAY_GIT_REPO_NAME",
     "RAILWAY_TOKEN",
     "RAILWAY_BETA_ENABLE_RUNTIME_V2",
     "RAILWAY_RUN_UID",
@@ -319,10 +323,13 @@ test("an empty endpoint cannot hide settings, change the target or replace a req
     "OTHER",
   ];
   const settings: Record<string, string | undefined>[] = [
+    ...[" ", "\n", "0", "nonempty"].map((value) => ({
+      RAILWAY_GIT_REPO_OWNER: value,
+    })),
     ...endpointNames.flatMap((name) =>
-      [" ", "443", "https://invalid.example"].map((v) => ({ [name]: v })),
+      ["", " ", "443", "https://invalid.example"].map((v) => ({ [name]: v })),
     ),
-    ...endpointNames.slice(1).map((name) => ({ ...placeholder, [name]: "" })),
+    ...endpointNames.map((name) => ({ ...placeholder, [name]: "" })),
     ...extra.flatMap((name) => [
       { [name]: "" },
       { ...placeholder, [name]: "" },
@@ -344,13 +351,15 @@ test("an empty endpoint cannot hide settings, change the target or replace a req
   }
 });
 
-test("provider requests require all sensitive settings and the empty endpoint removed", async () => {
+test("failed cleanup of any service field or the empty owner blocks all provider requests", async () => {
   for (const sticky of [
-    "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY",
-    ...endpointNames,
+    ...Object.keys(env).filter(
+      (name) => !name.startsWith("RAILWAY_") && name !== "NODE_ENV",
+    ),
+    "RAILWAY_GIT_REPO_OWNER",
   ]) {
     const { params, calls } = setup();
-    if (endpointNames.includes(sticky)) params.env[sticky] = "";
+    params.env.RAILWAY_GIT_REPO_OWNER = "";
     const settings = new Proxy(params.env, {
       deleteProperty(target, name) {
         if (name === sticky) return true;

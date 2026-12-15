@@ -2,14 +2,14 @@
 // Only the isolated test launcher mounts this file.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-assert.equal(process.env.RAILWAY_PUBLIC_DOMAIN, "");
+assert.equal(process.env.RAILWAY_GIT_REPO_OWNER, "");
 const f = JSON.parse(readFileSync("/fixture.json", "utf8"));
 Date.now = () => f.at;
 let i = 0,
   subscriptions = 0,
   closed = false;
 globalThis.fetch = async (url, init) => {
-  assert.equal(Object.hasOwn(process.env, "RAILWAY_PUBLIC_DOMAIN"), false);
+  assert.equal(Object.hasOwn(process.env, "RAILWAY_GIT_REPO_OWNER"), false);
   assert.equal(
     Object.hasOwn(process.env, "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY"),
     false,
