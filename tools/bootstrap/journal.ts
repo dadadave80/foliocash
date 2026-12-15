@@ -233,8 +233,9 @@ export class Operator {
       row: Readonly<OperatorRow>,
       landed: unknown,
     ) => Promise<void>,
+    private readonly retryIdenticalBytes = false,
   ) {}
-  private async simulateDebit(
+  async simulateDebit(
     bytes: Uint8Array,
     signers: Keypair[],
     sigVerify: boolean,
@@ -309,9 +310,20 @@ export class Operator {
     const ok = landed.meta.err === null;
     if (row.state === "finalized" && !ok)
       throw Error("Conflicting finalized history");
-    this.journal.db
-      .query("UPDATE steps SET state=?,slot=? WHERE name=? AND signature=?")
-      .run(ok ? "finalized" : "failed", landed.slot, row.name, row.signature);
+    const changed = this.journal.db
+      .query(
+        "UPDATE steps SET state=?,slot=? WHERE name=? AND signature=? AND state=? AND slot IS ?",
+      )
+      .run(
+        ok ? "finalized" : "failed",
+        landed.slot,
+        row.name,
+        row.signature,
+        row.state,
+        row.slot,
+      );
+    if (changed.changes !== 1)
+      throw Error("Operator signature or state changed");
     if (!ok) throw Error("Finalized bootstrap failure");
     return { signature: row.signature, slot: landed.slot };
   }
@@ -398,11 +410,12 @@ export class Operator {
         throw Error("Current signed simulation exceeds reservation");
       const changed = this.journal.db
         .query(
-          "UPDATE steps SET state='submitted' WHERE name=? AND signature=? AND state IN ('prepared','submitted')",
+          "UPDATE steps SET state='submitted' WHERE name=? AND signature=? AND state=? AND slot IS NULL",
         )
-        .run(name, signature);
+        .run(name, signature, row.state);
       if (changed.changes !== 1)
         throw Error("Another operator changed this step");
+      row.state = "submitted";
       try {
         await this.rpc.send(bytes);
       } catch {
@@ -410,10 +423,42 @@ export class Operator {
       }
     }
     const until = Date.now() + 90000;
+    // An upload RPC may drop a packet even after returning its signature.
+    // The durable identity never changes. Stop retries on any observation.
+    let retries = this.retryIdenticalBytes && !observed ? 3 : 0;
+    let retryAfter = Date.now() + 4000;
     do {
       const status = await this.rpc.getSignatureStatus(signature);
       const result = await this.finalized(row, status);
       if (result) return result;
+      if (status) retries = 0;
+      if (retries && Date.now() >= retryAfter && beforeSigningOrBroadcast) {
+        const height = U64Schema.parse(
+          await this.rpc.request("getBlockHeight", [
+            { commitment: "confirmed" },
+          ]),
+        );
+        if (BigInt(height) > BigInt(row.last_height)) retries = 0;
+        else {
+          const current = this.journal.get(name);
+          if (
+            current?.state !== "submitted" ||
+            current.signature !== signature ||
+            current.cost !== row.cost ||
+            current.last_height !== row.last_height ||
+            !Buffer.from(current.bytes).equals(bytes)
+          )
+            throw Error("Operator identity changed during confirmation");
+          await beforeSigningOrBroadcast(BigInt(row.cost), expected);
+          try {
+            await this.rpc.send(bytes);
+          } catch {
+            // Keep reconciling the same signature until the deadline.
+          }
+          retries--;
+          retryAfter = Date.now() + 4000;
+        }
+      }
       await Bun.sleep(1300);
     } while (Date.now() < until);
     throw Error(

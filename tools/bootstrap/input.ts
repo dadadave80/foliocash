@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PublicKey } from "@solana/web3.js";
+import { manifestHash } from "@foliocash/service-auth";
 import {
   AddressSchema,
   HashSchema,
@@ -64,6 +65,19 @@ export const InputSchema = z
     }
   }, "Invalid or overlapping launch roles");
 export type LaunchInput = z.infer<typeof InputSchema>;
+
+// Funding hashes the strict schema output. Parsing here also canonicalizes the
+// key order when the public input was saved by another JSON writer.
+export const launchInputSha256 = (input: LaunchInput) =>
+  manifestHash(InputSchema.parse(input));
+
+export function reviewedLaunchInput(input: LaunchInput, sha256: string) {
+  const parsed = InputSchema.parse(input);
+  if (manifestHash(parsed) !== HashSchema.parse(sha256))
+    throw Error("Bootstrap input differs from the reviewed funding intent");
+  return parsed;
+}
+
 function authorities(x: {
   upgradeAuthority: string;
   bootstrapAuthority: string;

@@ -32,6 +32,7 @@ import {
 } from "./bootstrap/funding";
 import { budgetFor, identities } from "./bootstrap/input";
 import { BootstrapJournal, Operator, signerCost } from "./bootstrap/journal";
+import { BootstrapOperator } from "./bootstrap/bootstrap-guards";
 import {
   createMint,
   allocateSupply,
@@ -136,11 +137,13 @@ async function launch(lab: Lab) {
   }> = [];
   const file = join(lab.tmp, "bootstrap.sqlite");
   let journal = new BootstrapJournal(file, x, maximum);
-  let op = new Operator(rpc, journal, payer);
+  let op = new BootstrapOperator(rpc, journal, payer, x);
   const submit = rpc.send.bind(rpc);
   const readStatus = rpc.getSignatureStatus.bind(rpc);
   let broadcasts = 0;
   let dropped: string | null = null;
+  let discardedSupply: Uint8Array | undefined;
+  let repeatedSupply = false;
   let missingStatuses = 0;
   rpc.getSignatureStatus = async (signature) => {
     if (signature === dropped) {
@@ -158,6 +161,14 @@ async function launch(lab: Lab) {
       .all();
     assert.equal(waiting.length, 1);
     assert.deepEqual(waiting[0].bytes, bytes);
+    if (broadcasts === 1) {
+      if (!discardedSupply) {
+        discardedSupply = Uint8Array.from(bytes);
+        throw Error("Injected lost packet before the first local allocation");
+      }
+      assert.deepEqual(bytes, discardedSupply);
+      repeatedSupply = true;
+    }
     broadcasts++;
     if (broadcasts === 1) {
       dropped = await submit(bytes);
@@ -179,7 +190,7 @@ async function launch(lab: Lab) {
       if (i === 0) {
         journal.close();
         journal = new BootstrapJournal(file, x, maximum);
-        op = new Operator(rpc, journal, payer);
+        op = new BootstrapOperator(rpc, journal, payer, x);
         assert.deepEqual(await op.perform("mint-0", mint, [issuer]), original);
         assert.equal(broadcasts, 1);
         assert.equal(dropped, original.signature);
@@ -198,6 +209,7 @@ async function launch(lab: Lab) {
         },
         [issuer],
       );
+      if (i === 0) assert(repeatedSupply && broadcasts === 2);
       const mintKey = asset.mint.toBase58();
       const destinations = split.map((a) =>
         deriveAta(a.owner.toBase58(), mintKey),

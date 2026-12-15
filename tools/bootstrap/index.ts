@@ -6,6 +6,7 @@ import { existsSync, writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { PublicKey } from "@solana/web3.js";
 import {
+  HashSchema,
   PositiveU64Schema,
   MAX_EXECUTION_ATTEMPTS,
   STARTER_AMOUNTS,
@@ -30,6 +31,8 @@ import {
   budgetFor,
   identities,
   InputSchema,
+  launchInputSha256,
+  reviewedLaunchInput,
   type LaunchInput,
 } from "./input";
 import {
@@ -47,7 +50,8 @@ import {
   verifyMetadata,
 } from "./mints";
 import { poolInstruction } from "./pools";
-import { BootstrapJournal, Operator, operatorKey } from "./journal";
+import { BootstrapJournal, operatorKey } from "./journal";
+import { BootstrapOperator, requireLaunchEvidence } from "./bootstrap-guards";
 import {
   installRegistry,
   lookupSlot,
@@ -79,20 +83,24 @@ function writeOnce(path: string, object: unknown) {
   writeFileSync(path, data, { flag: "wx", mode: 0o600 });
 }
 
+const usage =
+  "Expected --dry-run or --apply --input-sha256 HEX --max-lamports N";
 export function parseArgs(args: string[]) {
-  const argv = args.filter((v) => v !== "--");
+  const argv = args[0] === "--" ? args.slice(1) : args;
   if (argv.length === 1 && argv[0] === "--dry-run")
     return { apply: false as const };
   if (
-    argv.length === 3 &&
+    argv.length === 5 &&
     argv[0] === "--apply" &&
-    argv[1] === "--max-lamports"
+    argv[1] === "--input-sha256" &&
+    argv[3] === "--max-lamports"
   )
     return {
       apply: true as const,
-      max: BigInt(PositiveU64Schema.parse(argv[2])),
+      inputSha256: HashSchema.parse(argv[2]),
+      max: BigInt(PositiveU64Schema.parse(argv[4])),
     };
-  throw Error("Expected --dry-run or --apply --max-lamports N");
+  throw Error(usage);
 }
 export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
   const proposed = x ?? {
@@ -140,6 +148,7 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
     network: "devnet",
     signed: false,
     submitted: false,
+    launchInputSha256: x ? launchInputSha256(x) : null,
     measurement: rpc
       ? "Current read-only RPC estimate"
       : "Recorded public probe " +
@@ -209,7 +218,13 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
     readyForDeployment: false,
   };
 }
-export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
+export async function launch(
+  input: LaunchInput,
+  max: bigint,
+  rpc: DevnetRpc,
+  inputSha256: string,
+) {
+  const x = reviewedLaunchInput(input, inputSha256);
   checkOperatorPins(x, env);
   await rpc.assertDevnet();
   const executable = await verifyExecutable(
@@ -259,7 +274,8 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
   );
   const journal = new BootstrapJournal(dbPath, x, max);
   try {
-    const op = new Operator(rpc, journal, payer);
+    const op = new BootstrapOperator(rpc, journal, payer, x);
+    requireLaunchEvidence(journal);
     const liveCosts = await resources(rpc),
       costs = journal.freeze("costs", liveCosts);
     const fee = await readFeeConfig(rpc, x.ammConfigIndex);
@@ -438,7 +454,7 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
     const verified = await verifyLaunch(rpc, x, deployed, "initial");
     const report = attest(
       {
-        inputHash: manifestHash(x),
+        inputHash: launchInputSha256(x),
         benchmarkHash: manifestHash(benchmarks),
         configHash: manifestHash(deployed),
         budgetHash: manifestHash(budget),
@@ -484,7 +500,7 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
   }
 }
 if (import.meta.main) {
-  let stage = "Check --dry-run or --apply --max-lamports N";
+  let stage = usage;
   try {
     const args = parseArgs(process.argv.slice(2));
     stage = "Check the strict public launch input and devnet RPC configuration";
@@ -499,8 +515,10 @@ if (import.meta.main) {
     else {
       if (!x || !rpc) throw Error();
       stage =
-        "Launch stopped. Check authority, funding, deployment and pending journal entries before resuming with the same identities";
-      console.log(JSON.stringify(await launch(x, args.max, rpc)));
+        "Launch stopped. Check the reviewed funding input hash, authorities, deployment and pending journal entries before resuming with the same identities";
+      console.log(
+        JSON.stringify(await launch(x, args.max, rpc, args.inputSha256)),
+      );
     }
   } catch (e) {
     console.error(stage + ".");

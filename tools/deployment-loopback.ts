@@ -148,7 +148,10 @@ async function checkUpload(h: Lab) {
     opening &&
       BigInt(opening.lamports) >= BigInt(quote.summary.requiredWorkingLamports),
   );
-  const upload = async (mode: "initial" | "resume") => {
+  const upload = async (
+    mode: "initial" | "resume",
+    expiredSignature?: string,
+  ) => {
     const current =
       mode === "initial" ? quote : await quoteUpload(rpc, roles, bytes);
     const journal = new BootstrapJournal(path, identity, max, mode);
@@ -164,6 +167,12 @@ async function checkUpload(h: Lab) {
         buffer,
         program,
         mode,
+        recovery: expiredSignature
+          ? {
+              expectedSignature: expiredSignature,
+              witness: await h.anotherReader(),
+            }
+          : undefined,
       });
     } finally {
       journal.close();
@@ -217,12 +226,59 @@ async function checkUpload(h: Lab) {
     console.log(
       "LOCAL recovered the first two finalized upload signatures with a read-only audit.",
     );
-    const last = await upload("resume");
+    // Discard the third packet before it reaches the validator. Simulate
+    // process loss immediately after this failed handoff. A second reader
+    // here is a separate client to the same isolated ledger.
+    const broadcast = rpc.send;
+    let discarded: string | undefined;
+    rpc.send = async (raw) => {
+      discarded = await verifySignedTransaction(raw);
+      throw interruption;
+    };
+    rpc.getSignatureStatus = async (sig) => {
+      if (discarded && sig === discarded) throw interruption;
+      return status.call(rpc, sig);
+    };
+    try {
+      await assert.rejects(upload("resume"), (e) => e === interruption);
+    } finally {
+      rpc.getSignatureStatus = status;
+      rpc.send = broadcast;
+    }
+    const lost = await audit();
+    assert(
+      discarded &&
+        lost.status === "unknown" &&
+        lost.step === "write-960" &&
+        lost.unresolved === discarded &&
+        lost.verified.length === 2,
+    );
+    const deadline = Date.now() + 150000;
+    while (
+      BigInt(
+        String(
+          await rpc.request("getBlockHeight", [{ commitment: "finalized" }]),
+        ),
+      ) <= BigInt(lost.lastValidBlockHeight)
+    ) {
+      assert(Date.now() < deadline, "Did not reach finalized expiry");
+      await Bun.sleep(500);
+    }
+    await assert.rejects(upload("resume"), /Expired, unresolved/);
+    assert.equal(sent.length, 2);
+    const last = await upload("resume", discarded);
     const final = await audit();
     assert(last && final.status === "finalized");
     assert.equal(final.activation.signature, last.signature);
     assert.equal(final.activation.slot, last.slot);
     assert.equal(final.verified.length, quote.summary.transactions);
+    assert(!sent.includes(discarded));
+    assert.deepEqual(final.expiredWrites, [
+      { name: "write-960", signature: discarded, replacement: sent[2] },
+    ]);
+    console.log(
+      "LOCAL verified one expired write and its archived replacement. The original never reached the validator.",
+    );
     assert.deepEqual(
       final.verified.map((r) => r.signature),
       sent,

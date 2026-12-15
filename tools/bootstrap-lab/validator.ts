@@ -218,6 +218,7 @@ async function connect(
   return {
     ...lab,
     rpc,
+    anotherReader: () => connectLocalValidator(url, genesis, alive),
     genesis,
     executable,
     cpmmRead,

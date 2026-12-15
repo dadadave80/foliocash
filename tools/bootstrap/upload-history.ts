@@ -12,6 +12,11 @@ import {
 } from "@foliocash/sdk";
 import { BootstrapJournal, type OperatorRow } from "./journal";
 import {
+  barrier,
+  readWriteArchives,
+  verifyWriteArchives,
+} from "./upload-recovery";
+import {
   programDataAddress,
   uploadMessage,
   uploadSteps,
@@ -136,6 +141,7 @@ export function uploadVerifier(
     i: number,
     row: Readonly<OperatorRow>,
     previousSlot: bigint,
+    previousBalance?: string,
   ) => {
     if (steps[i]?.name !== row.name)
       throw Error("Unexpected deployment instruction");
@@ -166,6 +172,8 @@ export function uploadVerifier(
         transaction[0] !== Buffer.from(row.bytes).toString("base64") ||
         (row.slot !== null && row.slot !== slot) ||
         BigInt(slot) <= previousSlot ||
+        (previousBalance !== undefined &&
+          meta.preBalances[0] !== previousBalance) ||
         meta.fee !== terms.fees[i] ||
         (row.slot !== null &&
           (meta.err === null) !== (row.state === "finalized"))
@@ -175,7 +183,12 @@ export function uploadVerifier(
       const keys = tx.message.staticAccountKeys.map((k) => k.toBase58());
       if (meta.err !== null) {
         checkEffects(keys, meta, new Map(), fee);
-        return { slot, failed: true, debit: fee };
+        return {
+          slot,
+          failed: true,
+          debit: fee,
+          payerAfter: meta.postBalances[0],
+        };
       }
       if (step.name === "deploy") {
         const result = await verifyDeploymentReceipt(
@@ -207,7 +220,7 @@ export function uploadVerifier(
           debit,
         );
       }
-      return { slot, failed: false, debit };
+      return { slot, failed: false, debit, payerAfter: meta.postBalances[0] };
     };
   };
 }
@@ -238,9 +251,9 @@ export async function auditUpload(
     );
     const rows = journal.summary().map((r) => journal.get(r.name)!);
     if (!rows.length) throw Error("No signed deployment steps");
-    return { rows, terms, steps };
+    return { rows, terms, steps, archives: readWriteArchives(journal) };
   });
-  const { rows, terms, steps } = (() => {
+  const { rows, terms, steps, archives } = (() => {
     try {
       return read.deferred();
     } finally {
@@ -248,6 +261,8 @@ export async function auditUpload(
     }
   })();
   await rpc.assertDevnet();
+  await verifyWriteArchives(rpc, archives, rows, roles, steps);
+  let previousBalance: string | undefined;
   let total = 0n,
     previousSlot = 0n;
   const verified: {
@@ -258,12 +273,27 @@ export async function auditUpload(
   }[] = [];
   const summary = () => ({
     verified,
+    expiredWrites: archives.map(({ name, signature, replacement }) => ({
+      name,
+      signature,
+      replacement,
+    })),
     expectedSteps: steps.length,
     observedDebitLamports: String(total),
   });
   const verify = uploadVerifier(roles, elf, steps, terms);
   for (const [i, row] of rows.entries()) {
-    const check = await verify(i, row, previousSlot);
+    if (
+      archives.some(
+        (a) =>
+          a.name === row.name && a.configured.payerLamports !== previousBalance,
+      )
+    )
+      throw Error("Unexpected archived payer balance");
+    for (const a of archives)
+      if (a.name === row.name && BigInt(barrier(a)) > previousSlot)
+        previousSlot = BigInt(barrier(a));
+    const check = await verify(i, row, previousSlot, previousBalance);
     const raw = await rpc.request("getTransaction", [
       row.signature,
       {
@@ -280,7 +310,8 @@ export async function auditUpload(
         lastValidBlockHeight: row.last_height,
         step: row.name,
       };
-    const { slot, failed, debit } = await check(raw);
+    const { slot, failed, debit, payerAfter } = await check(raw);
+    previousBalance = payerAfter;
     previousSlot = BigInt(slot);
     if (failed) {
       total += debit;

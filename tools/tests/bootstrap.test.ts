@@ -33,9 +33,11 @@ import {
   budgetFor,
   checkOperatorPins,
   InputSchema,
+  launchInputSha256,
+  reviewedLaunchInput,
   type LaunchInput,
 } from "../bootstrap/input";
-import { preview, parseArgs } from "../bootstrap";
+import { launch, preview, parseArgs } from "../bootstrap";
 import { RESERVES, programRent } from "../bootstrap/funding";
 import { createMint, allocateSupply, revokeMint } from "../bootstrap/mints";
 import {
@@ -78,20 +80,31 @@ afterEach(() => {
 });
 
 test("bootstrap is explicit, finite, named and read-only by default", async () => {
+  const hash = launchInputSha256(input);
+  const approval = ["--apply", "--input-sha256", hash, "--max-lamports"];
   for (const args of [
     [],
     ["--apply"],
-    ["--apply", "--max-lamports", "1e9"],
+    ["--apply", "--max-lamports", "2500000000"],
     ["--dry-run", "--apply"],
-    ["--apply", "--max-lamports", "0"],
+    [...approval, "0"],
+    [...approval, "1e9"],
+    [...approval, "18446744073709551616"],
+    [...approval, "1", "--"],
+    [...approval, "1", "--input-sha256", hash],
+    ["--apply", "--input-sha256", "A".repeat(64), "--max-lamports", "1"],
+    ["--apply", "--input-sha256", hash.slice(1), "--max-lamports", "1"],
   ])
     expect(() => parseArgs(args)).toThrow();
   expect(parseArgs(["--", "--dry-run"])).toEqual({ apply: false });
-  expect(parseArgs(["--apply", "--max-lamports", "2500000000"])).toEqual({
+  expect(parseArgs(["--", ...approval, "2500000000"])).toEqual({
     apply: true,
+    inputSha256: hash,
     max: 2500000000n,
   });
   const a = await preview(input);
+  expect(a.launchInputSha256).toBe(hash);
+  expect((await preview()).launchInputSha256).toBeNull();
   expect(a.signed || a.submitted || a.readyForDeployment).toBe(false);
   expect(a.estimates.spendableGrantLimit).toBe("648771900");
   expect(a.estimates.grantTreasury).toBe(
@@ -128,6 +141,35 @@ test("bootstrap is explicit, finite, named and read-only by default", async () =
     },
   });
   await expect(preview(undefined, wrong)).rejects.toThrow();
+});
+
+test("bootstrap guard binds the canonical funding input before operator or RPC access", async () => {
+  const fundingDigest = createHash("sha256")
+    .update(JSON.stringify(InputSchema.parse(input)))
+    .digest("hex");
+  const reordered = Object.fromEntries(
+    Object.entries(input).reverse(),
+  ) as LaunchInput;
+  expect((await preview(reordered)).launchInputSha256).toBe(fundingDigest);
+  expect(reviewedLaunchInput(reordered, fundingDigest)).toEqual(input);
+  for (const change of [
+    { grantTreasury: offline() },
+    { relayer: offline() },
+    { planner: offline() },
+    { mintAuthority: offline() },
+    { liquidityAuthority: offline() },
+    { programSha256: "a".repeat(64) },
+    { claimLimit: "49" },
+    { testReservePerSource: "5000000001" },
+    { ammConfigIndex: 1 },
+    { relayerBudgetLamports: "4999999" },
+    { maxAttemptFeeLamports: "9999" },
+  ]) {
+    const changed = InputSchema.parse({ ...input, ...change });
+    await expect(
+      launch(changed, 2500000000n, {} as DevnetRpc, fundingDigest),
+    ).rejects.toThrow("reviewed funding intent");
+  }
 });
 
 test("operator identity, allocation overflow and budget inconsistencies fail closed", async () => {

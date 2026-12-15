@@ -1,11 +1,13 @@
 /** Initial Loader V3 deployment only. A preview never opens a signer or journal.
  * A live run uses the exact same instructions, one finalized step at a time. */
 import { existsSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import type { Keypair } from "@solana/web3.js";
 import {
   AddressSchema,
   HashSchema,
   PositiveU64Schema,
+  SignatureSchema,
   distinct,
   type AccountRead,
 } from "@foliocash/contracts";
@@ -20,6 +22,14 @@ import {
 import { feeFor, programRent, rent } from "./bootstrap/funding";
 import { BootstrapJournal, Operator, operatorKey } from "./bootstrap/journal";
 import { checkBuild, verifyExecutable } from "./bootstrap/registry";
+import {
+  barrier,
+  readWriteArchives,
+  recoverExpiredWrite,
+  recoverySnapshot,
+  recoveryWitness,
+  verifyWriteArchives,
+} from "./bootstrap/upload-recovery";
 import {
   auditUpload,
   checkSchedule,
@@ -40,6 +50,19 @@ export function deploymentArgs(args: string[]) {
   const argv = args[0] === "--" ? args.slice(1) : args;
   if (argv.length === 1 && argv[0] === "--dry-run")
     return { mode: "preview" as const };
+  if (
+    argv[0] === "--recover-write" &&
+    argv.length === 6 &&
+    argv[2] === "--sha256" &&
+    argv[4] === "--max-lamports"
+  ) {
+    return {
+      mode: "resume" as const,
+      expiredSignature: SignatureSchema.parse(argv[1]),
+      hash: HashSchema.parse(argv[3]),
+      max: BigInt(PositiveU64Schema.parse(argv[5])),
+    };
+  }
   if (
     argv.length !== 5 ||
     !["--apply", "--resume", "--audit"].includes(argv[0]) ||
@@ -184,6 +207,7 @@ export async function performUpload({
   buffer,
   program,
   mode,
+  recovery,
 }: {
   rpc: DevnetRpc;
   roles: UploadRoles;
@@ -195,6 +219,7 @@ export async function performUpload({
   buffer: Keypair;
   program: Keypair;
   mode: "initial" | "resume";
+  recovery?: { expectedSignature: string; witness: DevnetRpc };
 }) {
   const { amounts, quotedFees, summary } = quote;
   const steps = uploadSteps(roles, bytes, amounts);
@@ -216,19 +241,55 @@ export async function performUpload({
   journal.checkSequence(steps.map((s) => s.name));
   if (mode === "resume" && !journal.get(steps[0].name))
     throw Error("No deployment signature to resume");
+  const snapshot = recoverySnapshot(journal);
+  const checkedArchives = snapshot.archives.slice();
+  const pending = snapshot.rows.at(-1);
+  if (
+    recovery &&
+    (mode !== "resume" ||
+      !pending ||
+      pending.signature !== recovery.expectedSignature ||
+      pending.state !== "submitted" ||
+      !pending.name.startsWith("write-"))
+  )
+    throw Error("Recovery requires the exact submitted write");
+  await verifyWriteArchives(
+    rpc,
+    snapshot.archives,
+    snapshot.rows,
+    roles,
+    steps,
+  );
+  let previousBalance: string | undefined;
   let last: { signature: string; slot: string } | undefined;
   for (const [i, step] of steps.entries()) {
     // A restart reconciles each existing signed message byte for byte.
-    // Never use fresh identities, adopt an old buffer or upgrade a program.
-    const guard = async (debit: bigint, message: Uint8Array) => {
-      const current = await openingBank(
-        rpc,
-        roles,
-        registryAddress,
-        last?.slot,
-      );
+    // Only explicit recovery can retire an expired write. It must prove
+    // absence on both readers and retain the first signature and its bytes.
+    let floor = last?.slot;
+    let existingSignature = snapshot.rows[i]?.signature;
+    const checkIdentity = () => {
+      if (
+        !isDeepStrictEqual(readWriteArchives(journal), checkedArchives) ||
+        (existingSignature !== undefined &&
+          journal.get(step.name)?.signature !== existingSignature)
+      )
+        throw Error("Deployment identity changed during reconciliation");
+    };
+    for (const a of snapshot.archives.filter((a) => a.name === step.name)) {
+      if (previousBalance !== a.configured.payerLamports)
+        throw Error("Conflicting write archive");
+      if (BigInt(barrier(a)) > BigInt(floor ?? "0")) floor = barrier(a);
+    }
+    const guard = async (
+      debit: bigint,
+      message: Uint8Array,
+      minSlot = floor,
+    ) => {
+      const current = await openingBank(rpc, roles, registryAddress, minSlot);
       checkUploadStep(current, step, roles, amounts, bytes);
       const fee = await feeFor(rpc, message);
+      checkIdentity();
       const rentDelta =
         step.name === "initialize"
           ? BigInt(amounts.buffer)
@@ -238,6 +299,8 @@ export async function performUpload({
       if (
         fee !== quotedFees[i] ||
         debit !== fee + rentDelta ||
+        (previousBalance !== undefined &&
+          current.payerLamports !== previousBalance) ||
         BigInt(current.payerLamports) <
           debit + BigInt(summary.retainedLamports) ||
         (i === 0 &&
@@ -246,10 +309,44 @@ export async function performUpload({
       )
         throw Error("Deployment debit or working balance changed");
     };
-    const op = new Operator(rpc, journal, payer, async (row, raw) => {
-      const check = await verify(i, row, BigInt(last?.slot ?? "0"));
-      await check(raw);
-    });
+    const op = new Operator(
+      rpc,
+      journal,
+      payer,
+      async (row, raw) => {
+        checkIdentity();
+        const check = await verify(
+          i,
+          row,
+          BigInt(floor ?? "0"),
+          previousBalance,
+        );
+        previousBalance = (await check(raw)).payerAfter;
+      },
+      true,
+    );
+    if (recovery && step.name === pending?.name) {
+      if (!previousBalance || !last) throw Error("Missing prior receipt");
+      await verify(i, pending, BigInt(last.slot), previousBalance);
+      const archived = await recoverExpiredWrite(
+        {
+          ...recovery,
+          operator: op,
+          roles,
+          steps,
+          rent: amounts,
+          elf: bytes,
+          previousBalance,
+          registryAddress,
+          guard,
+        },
+        snapshot,
+      );
+      floor = barrier(archived);
+      checkedArchives.push(archived);
+      existingSignature = archived.replacement;
+    }
+    checkIdentity();
     last = await op.perform(
       step.name,
       { ...uploadBudget, instructions: step.instructions },
@@ -363,6 +460,12 @@ export async function deployProgram(
       buffer,
       program,
       mode: args.mode,
+      recovery: args.expiredSignature
+        ? {
+            expectedSignature: args.expiredSignature,
+            witness: recoveryWitness(env.SOLANA_RPC_URL ?? ""),
+          }
+        : undefined,
     });
     const result = await audit(args.max);
     if (
@@ -376,6 +479,7 @@ export async function deployProgram(
       ...original,
       executable: result.executable,
       verifiedDebitLamports: result.observedDebitLamports,
+      expiredWrites: result.expiredWrites,
       deploySignature: last.signature,
       verifiedAt: new Date().toISOString(),
       limitLamports: String(args.max),

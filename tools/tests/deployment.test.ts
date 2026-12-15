@@ -1,4 +1,5 @@
 import { expect, test, afterEach } from "bun:test";
+import { base58 } from "@scure/base";
 import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import {
 } from "@foliocash/sdk";
 import {
   deploymentArgs,
+  performUpload,
   deploymentRoles,
   quoteUpload,
   checkUploadStep,
@@ -29,6 +31,12 @@ import {
   verifyDeploymentReceipt,
 } from "../bootstrap/upload-history";
 import { InputSchema } from "../bootstrap/input";
+import {
+  readWriteArchives,
+  recoverExpiredWrite,
+  recoverySnapshot,
+  recoveryWitness,
+} from "../bootstrap/upload-recovery";
 
 const id = () => Keypair.generate().publicKey.toBase58();
 const payer = Keypair.generate(),
@@ -654,3 +662,441 @@ test("operator reconciliation checks the complete prior effect before accepting 
     journal.close();
   }
 });
+
+// Offline receipt and account views for a lost write on an otherwise real
+// signed fixture. Only the test RPC can claim that a test packet landed.
+async function droppedWrite() {
+  const f = await recordedUpload(2, "submitted");
+  const journal = new BootstrapJournal(f.path, roles, max, "resume");
+  const steps = uploadSteps(roles, small, smallRent);
+  const pending = journal.get("write-0")!;
+  const prior = f.rows[0];
+  const remaining = prior.meta.postBalances[0];
+  const data = Buffer.from(stored(0).data.slice(0, 37 + small.length));
+  const b = { ...stored(0), data, lamports: smallRent.buffer };
+  const wallet = {
+    address: roles.authority,
+    executable: false,
+    data: Buffer.alloc(0),
+    owner: SystemProgram.programId.toBase58(),
+    lamports: remaining,
+  };
+  const history = [
+    {
+      signature: f.signatures[0],
+      slot: prior.slot,
+      err: null,
+      confirmationStatus: "finalized",
+    },
+  ];
+  const bad = new Set<string>();
+  const sent: string[] = [];
+  let rounds = 0;
+  let fee = "5000";
+  const fresh = id();
+  const reader = (name: string) => {
+    const rpc = {
+      assertDevnet: async () => {},
+      request: async (method: string, args: unknown[]) => {
+        const fail = bad.has(name + ":" + method);
+        const height = 171 + rounds * 300,
+          slot = 220 + rounds * 300;
+        switch (method) {
+          case "getFeeForMessage":
+            return { value: fee };
+          case "getBlockHeight":
+            return String(height);
+          case "getEpochInfo":
+            return {
+              blockHeight: String(fail ? height - 1 : height),
+              absoluteSlot: String(slot),
+            };
+          case "isBlockhashValid": {
+            const opts = args[1] as {
+              commitment: string;
+              minContextSlot: bigint;
+            };
+            expect(opts.minContextSlot).toBe(BigInt(slot));
+            return {
+              context: {
+                slot: String(bad.has(name + ":staleBlock") ? slot - 1 : slot),
+              },
+              value: fail || bad.has(name + ":" + opts.commitment),
+            };
+          }
+          case "getSignatureStatuses":
+            expect(args[1]).toEqual({ searchTransactionHistory: true });
+            return {
+              context: {
+                slot: String(
+                  bad.has(name + ":staleStatus") ? slot - 1 : slot + 4,
+                ),
+              },
+              value: fail ? [{ err: null }] : [null],
+            };
+          case "getTransaction": {
+            if (args[0] === f.signatures[0]) return prior;
+            if (args[0] === sent.at(-1)) return f.rows[1];
+            return fail ? f.rows[1] : null;
+          }
+          case "getSignaturesForAddress":
+            if (fail || bad.has(name + ":" + String(args[0]))) return [];
+            return history;
+          default:
+            throw Error("Unexpected method " + method);
+        }
+      },
+      getSignatureStatus: async (sig: string) =>
+        sent.includes(sig)
+          ? { slot: f.rows[1].slot, confirmationStatus: "finalized", err: null }
+          : null,
+      getMultipleAccounts: async (addresses: string[]) => {
+        const bank = {
+          ...wallet,
+          lamports: bad.has(name + ":fee") ? "4400324" : remaining,
+        };
+        const bankBuffer = { ...b, data: Buffer.from(b.data) };
+        if (bad.has(name + ":buffer")) bankBuffer.data[37] = 1;
+        const accounts = addresses.map((a) =>
+          a === roles.buffer
+            ? bankBuffer
+            : a === roles.authority
+              ? bank
+              : bad.has(name + ":used")
+                ? bank
+                : null,
+        );
+        return {
+          contextSlot: bad.has(name + ":staleBank")
+            ? "1"
+            : String(222 + rounds * 300),
+          accounts,
+        };
+      },
+      getLatestBlockhash: async () => {
+        if (sent.length) throw Error("fixture ends before activation");
+        return {
+          contextSlot: String(225 + rounds * 300),
+          blockhash: rounds ? id() : fresh,
+          lastValidBlockHeight: String(
+            (bad.has("staleExpiry") ? 171 : 470) + rounds * 300,
+          ),
+        };
+      },
+      simulate: async () => ({
+        err: null,
+        accounts: [
+          { ...wallet, lamports: String(BigInt(remaining) - BigInt(fee)) },
+        ],
+        contextSlot: String(226 + rounds * 300),
+      }),
+      send: async (bytes: Uint8Array) => {
+        const sig = await verifySignedTransaction(
+          bytes,
+          uploadMessage(steps[1], roles, fresh).message.serialize(),
+        );
+        const saved = journal.get("write-0")!;
+        expect(saved.state).toBe("submitted");
+        expect(saved.signature).toBe(sig);
+        expect(readWriteArchives(journal)[0].signature).toBe(pending.signature);
+        sent.push(sig);
+        f.rows[1].slot = "230";
+        f.rows[1].transaction[0] = Buffer.from(bytes).toString("base64");
+        throw Error("dropped send acknowledgment");
+      },
+    };
+    return rpc as unknown as DevnetRpc;
+  };
+  const rpc = reader("primary"),
+    witness = reader("second");
+  const registryAddress = id();
+  const args = {
+    registryAddress,
+    roles,
+    steps,
+    rent: smallRent,
+    elf: small,
+    previousBalance: remaining,
+    expectedSignature: pending.signature,
+    operator: new Operator(rpc, journal, payer),
+    witness,
+    guard: async () => {},
+  };
+  const quote = {
+    steps,
+    amounts: smallRent,
+    quotedFees: smallTerms.fees.map((n) => BigInt(n)),
+    summary: {
+      bytes: small.length,
+      temporaryBufferRent: smallRent.buffer,
+      accountRent: smallTerms.accountRent,
+      conservativeWorkingBalanceBeforeFees: "1622250",
+      contextSlot: "100",
+      transactions: 3,
+      writes: 1,
+      signatures: 5,
+      largestTransactionBytes: 700,
+      quotedFeesLamports: "25000",
+      grossLimitRequired: "1647250",
+      retainedLamports: "329600",
+      requiredWorkingLamports: "1976850",
+    },
+  };
+  const run = (expired?: string) =>
+    performUpload({
+      rpc,
+      roles,
+      bytes: small,
+      registryAddress,
+      journal,
+      quote,
+      payer,
+      buffer,
+      program,
+      mode: "resume",
+      recovery: expired ? { expectedSignature: expired, witness } : undefined,
+    });
+  return {
+    journal,
+    initial: recoverySnapshot(journal),
+    pending,
+    bad,
+    history,
+    prior,
+    sent,
+    rpc,
+    args,
+    run,
+    setFee: (amount: string) => {
+      fee = amount;
+    },
+    nextRound: () => {
+      rounds++;
+      journal.db
+        .query("UPDATE steps SET state='submitted' WHERE name='write-0'")
+        .run();
+    },
+    audit: () => auditUpload(rpc, f.path, roles, max, roles, small),
+  };
+}
+
+test("the recovery command binds an explicit expired signature, digest and gross cap", () => {
+  const sig = base58.encode(new Uint8Array(64).fill(3));
+  const good = [
+    "--recover-write",
+    sig,
+    "--sha256",
+    input.programSha256,
+    "--max-lamports",
+    "347000000",
+  ];
+  expect(deploymentArgs(good)).toEqual({
+    mode: "resume",
+    expiredSignature: sig,
+    hash: input.programSha256,
+    max: 347000000n,
+  });
+  for (const bad of [
+    good.slice(0, -1),
+    [...good, "--resume"],
+    ["--resume", ...good.slice(1)],
+    ["--recover-write", id(), ...good.slice(2)],
+    [...good.slice(0, -1), "0"],
+  ])
+    expect(() => deploymentArgs(bad)).toThrow();
+  expect(() => recoveryWitness("https://api.devnet.solana.com./")).toThrow();
+});
+
+test("expiry, absence, history, balance and prefix all have to match on both readers", async () => {
+  const f = await droppedWrite();
+  try {
+    for (const name of ["primary", "second"])
+      for (const reason of [
+        "getEpochInfo",
+        "isBlockhashValid",
+        "confirmed",
+        "staleBlock",
+        "getSignatureStatuses",
+        "staleStatus",
+        "getTransaction",
+        "staleBank",
+        "buffer",
+        "fee",
+        "used",
+        roles.buffer,
+        roles.authority,
+      ]) {
+        f.bad.add(name + ":" + reason);
+        await expect(recoverExpiredWrite(f.args, f.initial)).rejects.toThrow();
+        expect(recoverySnapshot(f.journal)).toEqual(f.initial);
+        f.bad.clear();
+      }
+    f.bad.add("staleExpiry");
+    await expect(recoverExpiredWrite(f.args, f.initial)).rejects.toThrow(
+      "blockhash",
+    );
+    f.bad.clear();
+    f.setFee("5001");
+    await expect(recoverExpiredWrite(f.args, f.initial)).rejects.toThrow("fee");
+    expect(f.sent).toHaveLength(0);
+    expect(recoverySnapshot(f.journal)).toEqual(f.initial);
+  } finally {
+    f.journal.close();
+  }
+});
+
+test("ordinary resume, the wrong signature, a prepared row or conflicting prior history cannot authorize a replacement", async () => {
+  const f = await droppedWrite();
+  try {
+    await expect(f.run()).rejects.toThrow("Expired");
+    await expect(f.run(f.initial.rows[0].signature)).rejects.toThrow(
+      "exact submitted",
+    );
+    f.prior.meta.postBalances[0] = "4400324";
+    await expect(f.run(f.pending.signature)).rejects.toThrow("payer");
+    f.prior.meta.postBalances[0] = f.args.previousBalance;
+    f.journal.db.exec("UPDATE steps SET state='prepared' WHERE name='write-0'");
+    await expect(f.run(f.pending.signature)).rejects.toThrow("exact submitted");
+    expect(f.sent).toHaveLength(0);
+    expect(readWriteArchives(f.journal)).toHaveLength(0);
+  } finally {
+    f.journal.close();
+  }
+});
+
+test("a proven dropped write is archived and replaced atomically before any signed disclosure", async () => {
+  const f = await droppedWrite();
+  try {
+    await expect(f.run(f.pending.signature)).rejects.toThrow(
+      "fixture ends before activation",
+    );
+    expect(f.sent).toHaveLength(1);
+    expect(f.sent[0]).not.toBe(f.pending.signature);
+    const archived = readWriteArchives(f.journal);
+    expect(archived).toHaveLength(1);
+    expect(archived[0]).toMatchObject({
+      ...f.pending,
+      bytes: Buffer.from(f.pending.bytes).toString("base64"),
+      replacement: f.sent[0],
+    });
+    expect(f.journal.get("write-0")?.state).toBe("finalized");
+    expect(await f.audit()).toMatchObject({
+      status: "partial",
+      nextStep: "deploy",
+      observedDebitLamports: "604675",
+      expiredWrites: [
+        {
+          name: "write-0",
+          signature: f.pending.signature,
+          replacement: f.sent[0],
+        },
+      ],
+    });
+    f.bad.add("primary:getTransaction");
+    await expect(f.audit()).rejects.toThrow("history");
+    f.bad.clear();
+    f.journal.db.exec(
+      "UPDATE steps SET slot=NULL,state='submitted' WHERE name='write-0'",
+    );
+    await expect(f.run(f.pending.signature)).rejects.toThrow("exact submitted");
+    const prior = f.sent.length;
+    await expect(f.run()).rejects.toThrow("fixture ends before activation");
+    expect(f.sent).toHaveLength(prior);
+    f.journal.db.exec("DELETE FROM meta WHERE key='expired-write:1'");
+    await expect(f.audit()).rejects.toThrow("digest");
+    await expect(f.run()).rejects.toThrow("digest");
+  } finally {
+    f.journal.close();
+  }
+});
+
+test("a race before signing or an interrupted archive save retains the original submitted bytes", async () => {
+  const f = await droppedWrite();
+  try {
+    const concurrent = {
+      ...f.args,
+      guard: async () => {
+        f.journal.db.exec(
+          "UPDATE steps SET state='finalized',slot='230' WHERE name='write-0'",
+        );
+      },
+    };
+    await expect(recoverExpiredWrite(concurrent, f.initial)).rejects.toThrow(
+      "changed",
+    );
+    expect(readWriteArchives(f.journal)).toHaveLength(0);
+    expect(f.journal.get("write-0")?.signature).toBe(f.pending.signature);
+    f.journal.db.exec(
+      "UPDATE steps SET state='submitted',slot=NULL WHERE name='write-0'",
+    );
+    f.journal.db.exec(
+      "CREATE TRIGGER stop BEFORE UPDATE ON steps BEGIN SELECT RAISE(ABORT, 'interrupted'); END",
+    );
+    await expect(recoverExpiredWrite(f.args, f.initial)).rejects.toThrow(
+      "interrupted",
+    );
+    expect(recoverySnapshot(f.journal)).toEqual(f.initial);
+    expect(f.sent).toHaveLength(0);
+  } finally {
+    f.journal.close();
+  }
+});
+
+test("the three-replacement ceiling survives reopening, even for repeated expiry of the same offset", async () => {
+  const f = await droppedWrite();
+  try {
+    for (let i = 0; i < 3; i++) {
+      const sig = f.journal.get("write-0")!.signature;
+      const record = await recoverExpiredWrite(
+        { ...f.args, expectedSignature: sig },
+        recoverySnapshot(f.journal),
+      );
+      expect(record.signature).toBe(sig);
+      expect(f.journal.get("write-0")?.state).toBe("prepared");
+      expect(readWriteArchives(f.journal)).toHaveLength(i + 1);
+      expect((await f.audit()).status).toBe("unknown");
+      f.nextRound();
+    }
+    const filename = f.journal.db.filename;
+    const reopened = new BootstrapJournal(filename, roles, max, "resume");
+    try {
+      const records = recoverySnapshot(reopened);
+      const operator = new Operator(f.rpc, reopened, payer);
+      const expectedSignature = reopened.get("write-0")!.signature;
+      await expect(
+        recoverExpiredWrite(
+          { ...f.args, operator, expectedSignature },
+          records,
+        ),
+      ).rejects.toThrow("replacement count");
+      expect(recoverySnapshot(reopened)).toEqual(records);
+    } finally {
+      reopened.close();
+    }
+  } finally {
+    f.journal.close();
+  }
+});
+
+test("a lost upload packet retries only identical journaled bytes with one replacement and one debit", async () => {
+  const f = await droppedWrite();
+  try {
+    const send = f.rpc.send;
+    const calls: Buffer[] = [];
+    f.rpc.send = async (bytes) => {
+      calls.push(Buffer.from(bytes));
+      if (calls.length === 1) throw Error("packet dropped");
+      return send(bytes);
+    };
+    await expect(f.run(f.pending.signature)).rejects.toThrow(
+      "fixture ends before activation",
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEqual(calls[1]);
+    expect(calls[0]).toEqual(Buffer.from(f.journal.get("write-0")!.bytes));
+    expect(readWriteArchives(f.journal)).toHaveLength(1);
+    expect((await f.audit()).observedDebitLamports).toBe("604675");
+  } finally {
+    f.journal.close();
+  }
+}, 15000);
