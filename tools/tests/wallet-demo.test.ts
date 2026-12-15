@@ -33,6 +33,8 @@ import {
   sessionEnd,
   checkOpening,
   openSalesOnly,
+  openRepeatOnce,
+  repeatApproval,
   demoTransport,
   saleApproval,
 } from "../demo/service";
@@ -66,8 +68,17 @@ async function fixture() {
     mode: "initialize" | "resume",
     end = until,
     scope?: string,
+    repeat = false,
   ) => {
-    const jobs = new DemoJobs(file, budget, mode, [key("reserve")], end, scope);
+    const jobs = new DemoJobs(
+      file,
+      budget,
+      mode,
+      [key("reserve")],
+      end,
+      scope,
+      repeat,
+    );
     cleanups.push(() => jobs.close());
     await jobs.connectAttempts(
       attemptStore({ FOLIOCASH_BACKUP_DIR: dir }, deploymentId(budget)),
@@ -81,7 +92,8 @@ async function fixture() {
     until,
     jobs: await open("initialize"),
     reopen: () => open("resume"),
-    sales: (end: number, scope: string) => open("resume", end, scope),
+    sales: (end: number, scope: string, repeat = false) =>
+      open("resume", end, scope, repeat),
   };
 }
 
@@ -164,6 +176,12 @@ test("command parsing, devnet pin and role isolation prevent accidental executio
     approval: digest,
     sales: { scope, until: Date.parse(deadline) },
   });
+  expect(command(["repeat-once", "dir", digest, scope, deadline])).toEqual({
+    action: "repeat-once",
+    dir: "dir",
+    approval: digest,
+    sales: { scope, until: Date.parse(deadline), repeat: true },
+  });
   for (const tail of [
     [],
     [digest, deadline],
@@ -172,8 +190,16 @@ test("command parsing, devnet pin and role isolation prevent accidental executio
     [scope, deadline.slice(0, -1)],
   ]) {
     expect(() => command(["sales-only", "dir", digest, ...tail])).toThrow();
+    expect(() => command(["repeat-once", "dir", digest, ...tail])).toThrow();
   }
-  for (const action of ["plan", "fund", "start", "resume", "sales-only"]) {
+  for (const action of [
+    "plan",
+    "fund",
+    "start",
+    "resume",
+    "sales-only",
+    "repeat-once",
+  ]) {
     const scoped = demoEnv(env, action);
     expect(scoped.OWNER_KEYPAIR_PATH).toBe(
       action === "fund" ? "owner" : undefined,
@@ -182,7 +208,7 @@ test("command parsing, devnet pin and role isolation prevent accidental executio
     expect(scoped.RELAYER_KEYPAIR_PATH).toBeUndefined();
     expect(scoped.FOLIOCASH_MANIFEST_PATH).toBeUndefined();
     expect(scoped.PLANNER_KEYPAIR_PATH).toBe(
-      ["start", "resume", "sales-only"].includes(action)
+      ["start", "resume", "sales-only", "repeat-once"].includes(action)
         ? "planner"
         : undefined,
     );
@@ -375,6 +401,33 @@ test("a preview alone cannot authorize a different owner, payout, mandate or set
   expect(again.observe(m2, until)).toBe(false);
   expect(() => again.allowBuild(principal, create)).toThrow("already");
 });
+async function signedAttempt(
+  jobs: DemoJobs,
+  intent: ReturnType<typeof attempt>,
+  blockhash: string,
+  fee: string,
+) {
+  const job = jobs.reserveAttempt(intent, fee, "20000");
+  const life = { ...validity, blockhash };
+  const tx = await attemptTx(
+    { getAccount: async () => null },
+    r,
+    budget,
+    intent,
+    life.blockhash,
+  );
+  const msg = tx.message.serialize();
+  await jobs.signAttempt(
+    job.id,
+    msg,
+    () => {},
+    () => tx.sign([planner, payer]),
+  );
+  const { progress } = await jobs.prepare(job.id, tx.serialize(), life, msg);
+  if (progress.stage !== "prepared") throw Error("Missing test signature");
+  return { id: job.id, signature: progress.signature };
+}
+
 test("cheaper failed and expired attempts still spend the three-signature limit across restarts", async () => {
   const { jobs, reopen } = await fixture();
   await grant(jobs);
@@ -382,24 +435,7 @@ test("cheaper failed and expired attempts still spend the three-signature limit 
   jobs.observe(mandate(), Date.now() - closeWindowMs - 1);
   expect(jobs.canReserveAttempt(10001n, "30000")).toBe(false);
   for (let i = 0; i < 3; i++) {
-    const intent = attempt();
-    const job = jobs.reserveAttempt(intent, "1000", "30000");
-    const life = { ...validity, blockhash: key("demo-" + i) };
-    const tx = await attemptTx(
-      { getAccount: async () => null },
-      r,
-      budget,
-      intent,
-      life.blockhash,
-    );
-    const msg = tx.message.serialize();
-    await jobs.signAttempt(
-      job.id,
-      msg,
-      () => {},
-      () => tx.sign([planner, payer]),
-    );
-    await jobs.prepare(job.id, tx.serialize(), life, msg);
+    const job = await signedAttempt(jobs, attempt(), key("demo-" + i), "1000");
     if (i === 0) jobs.expireUnsent(job.id);
     else {
       jobs.submitted(job.id);
@@ -474,6 +510,8 @@ async function previousClaim() {
     sales,
     open,
     receipt,
+    funding,
+    rpc,
   };
 }
 test("a separately authorized sale uses the existing wallet, a new review and the original fee ledger once", async () => {
@@ -557,4 +595,195 @@ test("the funding approval alone, altered deadline, bad claim or changed payer h
   });
   await expect(open(db)).rejects.toThrow();
   expect(db.read("wallet-demo:sales-only")).toBeUndefined();
+});
+
+async function previousSale(count = 1) {
+  const f = await previousClaim();
+  const jobs = await f.sales(f.until, f.scope);
+  await f.open(jobs);
+  const params = {
+    ...create,
+    nonceHex: "a".repeat(32),
+    recipient: principal.owner,
+    terms: {
+      ...create.terms,
+      target: "250000000",
+      mode: "complete_only" as const,
+    },
+  };
+  const first = mandate(r, params);
+  jobs.rememberBuild(principal, first.address, params);
+  jobs.observe(first);
+  setSystemTime(Date.now() + closeWindowMs);
+  const intent = { ...attempt(), mandate: first };
+  intent.params.kind = "complete";
+  if (count === 2) {
+    const extra = await signedAttempt(jobs, intent, key("earlier"), "10000");
+    jobs.expireUnsent(extra.id);
+  }
+  let signature = f.receipt.signature;
+  if (count) {
+    const sale = await signedAttempt(jobs, intent, key("first"), "10000");
+    signature = sale.signature;
+    jobs.submitted(sale.id);
+    jobs.land(sale.id, "finalized", "125", {
+      mandate: first.address,
+      signature,
+      slot: "125",
+      kind: "complete",
+      sequenceBefore: "0",
+      sequenceAfter: "1",
+      raisedBefore: "0",
+      raisedAfter: first.terms.target,
+      legs: [
+        { sourceIndex: 0, debit: "260000000", credit: first.terms.target },
+      ],
+    });
+  }
+  setSystemTime(f.until);
+  const until = f.until + durationMs - 1000;
+  const scope = repeatApproval(
+    f.approval,
+    f.receipt.signature,
+    signature,
+    until,
+  );
+  const resume = (digest = scope, end = until) => f.sales(end, digest, true);
+  return {
+    ...f,
+    first,
+    signature,
+    scope,
+    until,
+    resume,
+    oldScope: f.scope,
+    oldUntil: f.until,
+  };
+}
+
+test("the repeat requires exactly one completed first attempt and its own unexpired approval before receipt checks", async () => {
+  for (const count of [0, 2, 1]) {
+    const f = await previousSale(count);
+    const reads: string[] = [];
+    const rpc = {
+      assertDevnet: async () => {},
+      getAccount: async () => null,
+      getSignatureStatus: async (signature: string) => {
+        reads.push(signature);
+        return f.rpc.getSignatureStatus(signature);
+      },
+      request: async (method: string, params: readonly unknown[] = []) => {
+        if (
+          method === "getSignaturesForAddress" &&
+          params[0] === budget.relayer
+        )
+          return [
+            { signature: f.signature, slot: "125", err: null },
+            ...f.history,
+          ];
+        if (method === "getTransaction" && params[0] === f.signature) {
+          reads.push(f.signature);
+          return null; // A local completion record alone cannot open the repeat.
+        }
+        return f.rpc.request(method, params);
+      },
+    };
+    const check = async (db: DemoJobs) => {
+      await expect(
+        openRepeatOnce(db, rpc, r, f.funding, f.approval),
+      ).rejects.toThrow();
+      expect(db.read("wallet-demo:repeat-once")).toBeUndefined();
+    };
+    const db = await f.resume();
+    expect(db.repeatBudgetReady()).toBe(count === 1);
+    if (count === 1) {
+      for (const wrong of [
+        f.approval,
+        f.oldScope,
+        repeatApproval(f.approval, f.signature, f.receipt.signature, f.until),
+        repeatApproval(
+          f.approval,
+          f.receipt.signature,
+          f.signature,
+          f.until - 1,
+        ),
+      ])
+        await check(await f.resume(wrong));
+      await check(await f.sales(f.until, f.scope));
+      const pin = "wallet-demo:preview:" + f.first.address;
+      const preview = db.read<{ salesScope: string }>(pin)!;
+      db.checkpoint(pin, { ...preview, salesScope: f.scope });
+      await check(db);
+      db.checkpoint(pin, preview);
+      setSystemTime(f.oldUntil - 1);
+      await check(db);
+      setSystemTime(f.until);
+      await check(db);
+      setSystemTime(f.oldUntil);
+    }
+    expect(reads).toHaveLength(0);
+    await check(db);
+    expect(reads).toEqual(
+      count === 1
+        ? [f.receipt.signature, f.funding.signature, f.signature]
+        : [],
+    );
+  }
+});
+
+test("an approved repeat selects one fresh mandate and spends only the two remaining signatures", async () => {
+  const f = await previousSale();
+  const db = await f.resume();
+  const firstSelection = db.read("wallet-demo:selected");
+  const firstReceipt = db.attempts(f.first.address);
+  const originalWindow = db.read("wallet-demo:sales-only");
+  expect(() => db.allowBuild(principal, create)).toThrow();
+  // Isolate policy after approval from the RPC checks above.
+  db.checkpoint("wallet-demo:repeat-once", {
+    scope: f.scope,
+    start: Date.now(),
+    until: f.until,
+  });
+  expect(() => db.reserveGrant(principal, funds)).toThrow();
+  expect(() => db.reserveGrant(other, funds)).toThrow();
+  expect(() =>
+    db.allowBuild({ ...principal, userHash: other.userHash }, create),
+  ).toThrow();
+  for (const stale of [mandate(), f.first]) {
+    expect(db.observe(stale)).toBe(false);
+    expect(db.read("wallet-demo:repeat-selected")).toBeUndefined();
+  }
+  const fresh = { ...create, nonceHex: "d".repeat(32) };
+  const next = mandate(r, fresh);
+  const alternate = { ...fresh, nonceHex: "e".repeat(32) };
+  const abandoned = mandate(r, alternate);
+  db.rememberBuild(principal, next.address, fresh);
+  db.rememberBuild(principal, abandoned.address, alternate);
+  expect(db.observe(next)).toBe(false);
+  const intent = { ...attempt(), mandate: next };
+  expect(() => db.reserveAttempt(intent, "10000", "20000")).toThrow();
+  setSystemTime(Date.now() + closeWindowMs);
+  expect(db.observe(abandoned)).toBe(false);
+  expect(db.observe(next)).toBe(true);
+  expect(() => db.allowBuild(principal, alternate)).toThrow();
+  expect(db.canReserveAttempt(10001n, "20000")).toBe(false);
+  const expired = await signedAttempt(db, intent, key("second"), "10000");
+  db.expireUnsent(expired.id);
+  const resumed = await f.resume();
+  expect(resumed.observe(next)).toBe(true);
+  const failed = await signedAttempt(resumed, intent, key("third"), "1000");
+  resumed.submitted(failed.id);
+  resumed.fail(failed.id, "CHAIN_REJECTION", "129");
+  expect(resumed.usage("attempt").signedOrReserved).toBe(3n);
+  expect(() => resumed.reserveAttempt(intent, "1", "20000")).toThrow();
+  expect(resumed.usage("grant").count).toBe(1n);
+  expect(resumed.read("wallet-demo:sales-only")).toEqual(originalWindow);
+  expect(resumed.read("wallet-demo:selected")).toEqual(firstSelection);
+  expect(resumed.attempts(f.first.address)).toEqual(firstReceipt);
+  expect(resumed.read("wallet-demo:repeat-selected")).toMatchObject({
+    address: next.address,
+  });
+  setSystemTime(f.until);
+  expect(resumed.observe(next)).toBe(false);
+  expect(() => resumed.checkDispatch()).toThrow();
 });

@@ -1,17 +1,26 @@
 import { createHmac } from "node:crypto";
 import { Database } from "bun:sqlite";
 import { z } from "zod";
-import { type DevnetRpc } from "@foliocash/sdk";
+import {
+  readExecutionReceipt,
+  verifyMandateAccount,
+  type DevnetRpc,
+} from "@foliocash/sdk";
 import { CoinGeckoClient, type BenchmarkManifest } from "@foliocash/planner";
 import {
   manifestHash,
   privyProvider,
   validServiceKey,
+  type Principal,
 } from "@foliocash/service-auth";
 import type { RegistryView } from "@foliocash/contracts";
 import { isDeepStrictEqual } from "node:util";
 import { verifyGrant } from "../../apps/worker/src/grants";
-import type { Chain } from "../../apps/worker/src/chain";
+import {
+  nativeBalance,
+  spendable,
+  type Chain,
+} from "../../apps/worker/src/chain";
 import { privateApi } from "../../apps/worker/src/api";
 import { deploymentId, checkDatabaseFile } from "../../apps/worker/src/db";
 import { attemptStore } from "../../apps/worker/src/attempt-store";
@@ -54,6 +63,7 @@ export async function checkOpening(
   payers: string[],
   receipt: Receipt,
   claim?: Receipt,
+  sale?: Receipt,
 ) {
   const status = await rpc.getSignatureStatus(receipt.signature);
   if (
@@ -63,15 +73,15 @@ export async function checkOpening(
   )
     throw Error("Unverified demo funding");
   for (const address of payers) {
-    const expected =
-      claim && address === payers[0] ? [claim, receipt] : [receipt];
+    const transfer = address === payers[0] ? claim : sale;
+    const expected = transfer ? [transfer, receipt] : [receipt];
     for (const commitment of ["confirmed", "finalized"]) {
       const history = await rpc.request("getSignaturesForAddress", [
         address,
         {
           commitment,
           limit: expected.length + 1,
-          minContextSlot: BigInt(claim?.slot ?? receipt.slot),
+          minContextSlot: BigInt(sale?.slot ?? claim?.slot ?? receipt.slot),
         },
       ]);
       if (
@@ -122,6 +132,7 @@ export async function openSalesOnly(
       .parse(jobs.read("wallet-demo:session"));
     const id = jobs.read<string>("wallet-demo:grant");
     if (
+      jobs.repeat ||
       !scope ||
       !id ||
       !Number.isSafeInteger(until) ||
@@ -129,6 +140,7 @@ export async function openSalesOnly(
       until > now + durationMs ||
       now < original.start + durationMs ||
       jobs.read("wallet-demo:sales-only") !== undefined ||
+      jobs.read("wallet-demo:repeat-once") !== undefined ||
       jobs.read("wallet-demo:selected") !== undefined ||
       jobs.usage("grant").count !== 1n ||
       !jobs.unusedAttemptBudget() ||
@@ -176,6 +188,224 @@ export async function openSalesOnly(
     .immediate();
 }
 
+// A single follow-up on the same ledger. The original selection, receipt,
+// session and signed-attempt count remain part of the authorization.
+export function repeatApproval(
+  funding: string,
+  claim: string,
+  firstSale: string,
+  until: number,
+) {
+  return manifestHash({
+    purpose: "wallet-demo-repeat-once-v1",
+    funding,
+    claim,
+    firstSale,
+    until,
+    mandates: "1",
+    attempts: "2",
+    maxFeeLamports: "10000",
+    budgetLamports: "20000",
+  });
+}
+
+export async function openRepeatOnce(
+  jobs: DemoJobs,
+  rpc: Pick<
+    Chain,
+    "request" | "getSignatureStatus" | "getAccount" | "assertDevnet"
+  >,
+  registry: RegistryView,
+  funding: Receipt,
+  approval: string,
+) {
+  const { budget, until, salesScope: scope } = jobs;
+  function eligible() {
+    jobs.assertWritable();
+    const now = Date.now();
+    const original = z
+      .strictObject({
+        approval: z.literal(approval),
+        start: z.int().positive(),
+      })
+      .parse(jobs.read("wallet-demo:session"));
+    const previous = z
+      .strictObject({
+        scope: z.string(),
+        start: z.int().positive(),
+        until: z.int().positive(),
+      })
+      .parse(jobs.read("wallet-demo:sales-only"));
+    const selected = z
+      .strictObject({
+        address: z.string(),
+        firstObserved: z.int().positive(),
+      })
+      .parse(jobs.read("wallet-demo:selected"));
+    const grantId = jobs.read<string>("wallet-demo:grant");
+    if (
+      !jobs.repeat ||
+      !scope ||
+      !grantId ||
+      previous.start < original.start + durationMs ||
+      previous.until > previous.start + durationMs ||
+      now < previous.until ||
+      selected.firstObserved < previous.start ||
+      selected.firstObserved + closeWindowMs >= previous.until ||
+      !Number.isSafeInteger(until) ||
+      until <= now + closeWindowMs ||
+      until > now + durationMs ||
+      jobs.read("wallet-demo:repeat-once") !== undefined ||
+      jobs.read("wallet-demo:repeat-selected") !== undefined ||
+      jobs.usage("grant").count !== 1n ||
+      !jobs.repeatBudgetReady() ||
+      budget.claimLimit !== "1" ||
+      budget.maxAttemptFeeLamports !== "10000" ||
+      budget.relayerBudgetLamports !== "30000"
+    )
+      throw Error("Unavailable follow-up window");
+    const grant = jobs.get(grantId);
+    const row = jobs.db
+      .query<
+        { id: string },
+        [string]
+      >("SELECT id FROM attempts WHERE mandate=? AND accepted=1")
+      .get(selected.address);
+    const sale = row && jobs.get(row.id);
+    const preview = jobs.read<{
+      principal: Principal;
+      salesScope: string;
+      params: unknown;
+    }>("wallet-demo:preview:" + selected.address);
+    const claim = grant.progress;
+    if (
+      grant.kind !== "grant" ||
+      !grant.bytes ||
+      claim.stage !== "finalized" ||
+      BigInt(claim.slot) < BigInt(funding.slot) ||
+      previous.scope !==
+        saleApproval(approval, claim.signature, previous.until) ||
+      !sale ||
+      sale.kind !== "attempt" ||
+      !sale.bytes ||
+      !sale.intent ||
+      !sale.receipt ||
+      sale.progress.stage !== "finalized" ||
+      sale.reserved !== "10000" ||
+      BigInt(sale.progress.slot) < BigInt(claim.slot) ||
+      !preview ||
+      preview.salesScope !== previous.scope ||
+      !jobs.grantFor(preview.principal, grantId) ||
+      sale.owner !== grant.owner ||
+      preview.principal.owner !== grant.owner ||
+      scope !==
+        repeatApproval(
+          approval,
+          claim.signature,
+          sale.progress.signature,
+          until,
+        )
+    )
+      throw Error("Unverified prior demo history");
+    const { owner, planner, recipient, nonceHex, terms, address } =
+      sale.intent.mandate;
+    if (
+      owner !== grant.owner ||
+      planner !== budget.planner ||
+      address !== selected.address ||
+      !isDeepStrictEqual(preview.params, {
+        owner,
+        planner,
+        recipient,
+        nonceHex,
+        terms,
+      }) ||
+      sale.receipt.mandate !== address ||
+      sale.receipt.signature !== sale.progress.signature ||
+      sale.receipt.slot !== sale.progress.slot ||
+      sale.receipt.sequenceBefore !== "0" ||
+      BigInt(sale.receipt.raisedAfter) < BigInt(terms.target)
+    )
+      throw Error("Mismatched prior sale");
+    return {
+      original,
+      previous,
+      selected,
+      preview,
+      grant,
+      claim,
+      sale,
+      receipt: sale.receipt,
+      bytes: sale.bytes,
+      intent: sale.intent,
+    };
+  }
+  const reviewed = eligible();
+  const { grant, claim, receipt, bytes, intent } = reviewed;
+  const status = await rpc.getSignatureStatus(claim.signature);
+  if (status?.slot !== claim.slot || status.confirmationStatus !== "finalized")
+    throw Error("Unverified previous claim");
+  await verifyGrant(rpc, registry, budget, grant, status);
+  await checkOpening(
+    rpc,
+    [budget.grantTreasury, budget.relayer],
+    funding,
+    claim,
+    receipt,
+  );
+  const proof = await readExecutionReceipt(rpc, {
+    registry,
+    signature: receipt.signature,
+    mandate: intent.mandate,
+    params: intent.params,
+    transactionBytes: bytes,
+    commitment: "finalized",
+    feeLimit: { payer: budget.relayer, maxLamports: "10000" },
+  });
+  if (!isDeepStrictEqual(proof, receipt)) throw Error("Unverified prior sale");
+  const options = {
+    commitment: "finalized" as const,
+    minContextSlot: receipt.slot,
+  };
+  const prior = await rpc.getAccount(receipt.mandate, options);
+  if (!prior) throw Error("Missing previous mandate");
+  const m = verifyMandateAccount(prior, receipt.mandate, registry);
+  if (
+    m.owner !== grant.owner ||
+    m.planner !== budget.planner ||
+    m.accounting.lifecycle !== "completed" ||
+    m.accounting.raised !== receipt.raisedAfter ||
+    m.accounting.sequence !== receipt.sequenceAfter
+  )
+    throw Error("Previous mandate not settled");
+  const balance = nativeBalance(
+    await rpc.getAccount(budget.relayer, options),
+    budget.relayer,
+  );
+  const rent = z
+    .string()
+    .regex(/^[1-9][0-9]*$/)
+    .parse(
+      await rpc.request("getMinimumBalanceForRentExemption", [
+        0,
+        { commitment: "finalized" },
+      ]),
+    );
+  if (BigInt(spendable(balance, BigInt(rent))) < 20000n)
+    throw Error("Insufficient remaining demo fees");
+  jobs.db
+    .transaction(() => {
+      if (!isDeepStrictEqual(eligible(), reviewed))
+        throw Error("Demo changed during review");
+      jobs.checkpoint("wallet-demo:repeat-once", {
+        scope,
+        until,
+        start: Date.now(),
+      });
+    })
+    .immediate();
+}
+
 // Reopening the worker cannot restart its signing clock.
 export function sessionEnd(path: string, approval: string, now: number) {
   checkDatabaseFile(path);
@@ -212,7 +442,7 @@ export async function serveDemo(
   mapping: BenchmarkManifest,
   approval: string,
   mode: "initialize" | "resume",
-  sales?: { scope: string; until: number },
+  sales?: { scope: string; until: number; repeat?: boolean },
 ) {
   const { dir, budget, launch, reserve } = profile;
   const paths = demoPaths(approval);
@@ -260,6 +490,7 @@ export async function serveDemo(
     [reserve, launch.budget.grantTreasury, launch.budget.relayer],
     until,
     sales?.scope,
+    sales?.repeat,
   );
   const key = createHmac("sha256", keys.treasury.secretKey)
     .update("FolioCash wallet demo signing history v1")
@@ -307,7 +538,7 @@ export async function serveDemo(
     });
     try {
       if (sales)
-        await openSalesOnly(
+        await (sales.repeat ? openRepeatOnce : openSalesOnly)(
           jobs,
           rpc,
           launch.config.registry,

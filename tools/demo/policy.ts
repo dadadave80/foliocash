@@ -34,11 +34,26 @@ export class DemoJobs extends Jobs {
     private readonly excluded: readonly string[],
     readonly until: number,
     readonly salesScope?: string,
+    readonly repeat = false,
   ) {
     super(file, budget, mode);
   }
+  private get selectionKey() {
+    return this.repeat ? "wallet-demo:repeat-selected" : selection;
+  }
   private activeWindow(now: number) {
     if (now >= this.until) return false;
+    const repeat = this.read<{ scope: string; until: number; start: number }>(
+      "wallet-demo:repeat-once",
+    );
+    if (this.repeat)
+      return !!(
+        this.salesScope &&
+        repeat?.scope === this.salesScope &&
+        repeat.until === this.until &&
+        repeat.start <= now
+      );
+    if (repeat !== undefined) return false;
     const saved = this.read<{ scope: string; until: number; start: number }>(
       "wallet-demo:sales-only",
     );
@@ -55,13 +70,14 @@ export class DemoJobs extends Jobs {
       paused("Choose a personal devnet wallet outside the service accounts.");
   }
   override reserveGrant(...args: Parameters<Jobs["reserveGrant"]>) {
-    if (this.salesScope !== undefined)
+    if (this.repeat || this.salesScope !== undefined)
       paused("This session uses your existing starter assets.");
     this.allowWallet(args[0].owner);
     return super.reserveGrant(...args);
   }
   override signGrant(id: string, owner: string, sign: () => Uint8Array) {
-    if (this.salesScope !== undefined) paused("Starter transfers are off.");
+    if (this.repeat || this.salesScope !== undefined)
+      paused("Starter transfers are off.");
     this.allowWallet(owner);
     this.closeStrandedClaim();
     // Commit a one-use reservation before handing control to the signer.
@@ -111,7 +127,10 @@ export class DemoJobs extends Jobs {
   }
   override submitted(...args: Parameters<Jobs["submitted"]>) {
     this.checkDispatch();
-    if (this.salesScope !== undefined && this.get(args[0]).kind !== "attempt")
+    if (
+      (this.repeat || this.salesScope !== undefined) &&
+      this.get(args[0]).kind !== "attempt"
+    )
       paused("Starter transfers are off.");
     return super.submitted(...args);
   }
@@ -137,7 +156,7 @@ export class DemoJobs extends Jobs {
       paused(
         "Claim the starter assets with this wallet and wait for confirmation.",
       );
-    if (this.read(selection) !== undefined)
+    if (this.read(this.selectionKey) !== undefined)
       paused(
         "This demo already has a funded mandate. Open the portfolio to see it.",
       );
@@ -185,15 +204,15 @@ export class DemoJobs extends Jobs {
    * An abandoned wallet prompt never selects a mandate. */
   observe(m: MandateView, now = Date.now()) {
     if (!this.activeWindow(now) || !this.matches(m)) return false;
-    if (this.read(selection) === undefined) {
+    if (this.read(this.selectionKey) === undefined) {
       this.db
         .transaction(() => {
           if (
-            this.read(selection) !== undefined ||
+            this.read(this.selectionKey) !== undefined ||
             m.accounting.sequence !== "0"
           )
             return;
-          this.checkpoint(selection, {
+          this.checkpoint(this.selectionKey, {
             address: m.address,
             firstObserved: now,
           });
@@ -208,7 +227,7 @@ export class DemoJobs extends Jobs {
     return this.ready(m, now);
   }
   private ready(m: MandateView, now: number) {
-    const chosen = this.read<Selection>(selection);
+    const chosen = this.read<Selection>(this.selectionKey);
     return (
       !!chosen &&
       chosen.address === m.address &&
@@ -223,6 +242,18 @@ export class DemoJobs extends Jobs {
       used.count === 0n &&
       used.signedOrReserved === 0n &&
       super.canReserveAttempt(10000n, "30000")
+    );
+  }
+  repeatBudgetReady() {
+    const used = this.usage("attempt");
+    return (
+      this.repeat &&
+      used.count === 1n &&
+      used.signed === 1n &&
+      used.signedOrReserved === 1n &&
+      used.total === 10000n &&
+      used.outstanding === 0n &&
+      super.canReserveAttempt(10000n, "20000")
     );
   }
   override canReserveAttempt(fee: bigint, available: string) {

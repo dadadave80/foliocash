@@ -23,7 +23,7 @@ export function command(args: string[]) {
     if ((action === "start" || action === "resume") && args.length === 3)
       return { action, dir, approval };
     if (
-      action === "sales-only" &&
+      (action === "sales-only" || action === "repeat-once") &&
       args.length === 5 &&
       /^[a-f0-9]{64}$/.test(limit) &&
       limit !== approval
@@ -33,7 +33,16 @@ export function command(args: string[]) {
         Number.isSafeInteger(until) &&
         new Date(until).toISOString() === args[4]
       )
-        return { action, dir, approval, sales: { scope: limit, until } };
+        return {
+          action,
+          dir,
+          approval,
+          sales: {
+            scope: limit,
+            until,
+            ...(action === "repeat-once" ? { repeat: true } : {}),
+          },
+        };
     }
   }
   throw Error("Invalid local demo command");
@@ -63,7 +72,7 @@ export function demoEnv(env: Env, action: string) {
     "SOLANA_RPC_URL",
     "SOLANA_RPC_REQUESTS_PER_MINUTE",
     ...(action === "fund" ? ["OWNER_KEYPAIR_PATH"] : []),
-    ...(["start", "resume", "sales-only"].includes(action)
+    ...(["start", "resume", "sales-only", "repeat-once"].includes(action)
       ? [
           "SOLANA_WS_URL",
           "PLANNER_KEYPAIR_PATH",
