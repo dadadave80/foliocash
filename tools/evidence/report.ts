@@ -16,7 +16,7 @@ import {
 } from "@foliocash/contracts";
 import { proofSummary } from "../../apps/web/lib/server/verification";
 import { measureCapacity } from "../measure-capacity";
-import { checkBudget } from "../check-budget";
+import { verifiedHosting } from "../operations/hosting-evidence";
 import { CPMM_SHA256 } from "../program-tests/gate-evidence";
 import {
   ensure,
@@ -299,12 +299,7 @@ export function checkHost(raw: unknown, live: boolean) {
     "CONTAINER_LIMIT",
   );
   if (live || h.status === "verified")
-    ensure(
-      h.status === "verified" &&
-        h.unverified.length === 0 &&
-        checkBudget(h.measurement).status === "verified",
-      "HOSTING_BLOCKED",
-    );
+    verifiedHosting(raw, json("config/launch-budget.json"));
   else ensure(h.unverified.length > 0, "MISSING_HOST_LIMITS");
 }
 

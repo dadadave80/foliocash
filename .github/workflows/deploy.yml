@@ -85,6 +85,7 @@ jobs:
           NEXT_PUBLIC_PRIVY_APP_ID: ${{ vars.NEXT_PUBLIC_PRIVY_APP_ID }}
           NEXT_PUBLIC_PRIVY_CLIENT_ID: ${{ vars.NEXT_PUBLIC_PRIVY_CLIENT_ID }}
           FOLIOCASH_HOSTING_EVIDENCE_SHA256: ${{ vars.FOLIOCASH_HOSTING_EVIDENCE_SHA256 }}
+          FOLIOCASH_PREDEPLOY_RECEIPT: ${{ vars.FOLIOCASH_PREDEPLOY_RECEIPT }}
           PRE_DEPLOY_BACKUP_SHA256: ${{ inputs.backup_sha256 }}
           PRE_DEPLOY_BACKUP_UTC: ${{ inputs.backup_utc }}
         run: bun --no-env-file tools/operations/release.ts --deploy

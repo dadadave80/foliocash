@@ -92,11 +92,14 @@ Use the [local restart harness](../tools/worker-loopback.ts) for hard stops and 
 Stop all original worker replicas and any other users of the signing keys. Keep their journals, sidecars and signed identity history. Select a known-good encrypted archive and compare its SHA-256 to a separately recorded receipt. Use the matching launch, schema and private key. Allow space for the original, recovered database and working files. A restored archive may lack later grants even if its integrity check passes.
 
 ```sh
-bun run restore:db -- --archive "$ARCHIVE" --destination "$NEW_DATABASE"
+bun --no-env-file run restore:db -- --archive "$ARCHIVE" --destination "$NEW_DATABASE" \
+  --archive-sha256 "$ARCHIVE_SHA256" --target-sha256 "$INSTALLATION_TARGET_SHA256"
 export DATABASE_PATH="$NEW_DATABASE"
 bun run restore:audit -- --begin --archive-sha256 "$ARCHIVE_SHA256"
 bun run restore:audit -- --release --archive-sha256 "$ARCHIVE_SHA256"
 ```
+
+For a hosted recovery, start with the original `DATABASE_PATH`, a private archive outside `/data`, the reviewed target digest, bucket credentials and the original backup key. Do not supply transaction signers. The launcher refuses them for install, restore and audit. Use the [production recovery instructions](deployment.md#encrypted-backup-and-recovery) for the independent volume pin, first marker read and conditional export rules. Local restores take only the archive and destination options.
 
 The new destination must be unused. The restored database is held across restarts. Begin records a fresh [confirmed blockhash lifetime](https://solana.com/docs/rpc/http/getlatestblockhash) **after all old signers stop**. A release attempt before expiry fails. Retry the release step once the [finalized bank's block height](https://solana.com/docs/rpc/http/getepochinfo) exceeds the recorded limit. All [address-history pages](https://solana.com/docs/rpc/http/getsignaturesforaddress) must be served at or beyond that bank's slot. The tool reads both payer histories back to the signed prefunding anchor, checks archived bytes and observed debits, and detects concurrent database changes. It cannot broadcast.
 

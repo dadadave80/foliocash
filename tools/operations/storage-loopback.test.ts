@@ -16,14 +16,23 @@ import {
   treasury,
   validity,
 } from "../../apps/worker/tests/fixtures";
-import { deploymentId } from "../../apps/worker/src/db";
+import { deploymentId, provisionedLaunch } from "../../apps/worker/src/db";
 import { Jobs } from "../../apps/worker/src/jobs";
 import { grantTx } from "../../apps/worker/src/grants";
 import { attemptStore } from "../../apps/worker/src/attempt-store";
-import { backupIfDue } from "../backup-db";
+import {
+  backupIfDue,
+  backupDatabase,
+  savePredeployArchive,
+  predeployScope,
+  preparePredeploy,
+  confirmPredeploy,
+  verifyBackupMarker,
+} from "../backup-db";
 import { restoreDatabase } from "../restore-db";
 import { reviewHandoff, applyHandoff } from "./journal-handoff";
 import {
+  ATTEMPT_LEDGER,
   HANDOFF_ORIGIN,
   inspectUnusedJournal,
   openingMarker,
@@ -736,3 +745,168 @@ test("Bun transports conditional markers and restores a verified encrypted grant
     restore?.();
   }
 }, 20000);
+
+test("a presigned predeploy PUT streams the checked descriptor and confirms the exact ciphertext once", async () => {
+  const { file, jobs } = db();
+  const scope = dirname(file),
+    keyPath = join(scope, "sample.key"),
+    output = join(scope, "test.fcb");
+  const key = randomBytes(32),
+    origin = "f".repeat(64),
+    remoteScope = "d".repeat(64);
+  writeFileSync(keyPath, key, { mode: 0o600 });
+  jobs.checkpoint(ATTEMPT_LEDGER, { scope: remoteScope, high: 0 });
+  jobs.checkpoint(HANDOFF_ORIGIN, origin);
+  const marker = openingMarker(key, remoteScope, origin);
+  const verify = () =>
+    verifyBackupMarker(jobs, key, {
+      offVolume: true,
+      scope: remoteScope,
+      highest: async () => 0,
+      get: async (i) => (i === 0 ? marker : null),
+    });
+  const receipt = await backupDatabase({
+    databasePath: file,
+    output,
+    keyPath,
+    budget: b,
+  });
+  const methods: string[] = [];
+  let saved: Buffer | undefined;
+  let version = 0;
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    maxRequestBodySize: 1048576,
+    async fetch(r) {
+      const url = new URL(r.url);
+      if (
+        url.pathname !==
+          "/" +
+            bucket +
+            "/foliocash/worker-" +
+            provisionedLaunch +
+            "-predeploy.fcb" ||
+        !url.searchParams.has("X-Amz-Signature") ||
+        url.searchParams.get("X-Amz-Expires") !== "300"
+      )
+        return new Response(null, { status: 403 });
+      methods.push(r.method);
+      if (r.method === "PUT") {
+        if (
+          saved
+            ? r.headers.get("if-match") !== '"slot-' + version + '"'
+            : r.headers.get("if-none-match") !== "*"
+        )
+          return new Response(null, { status: 412 });
+        saved = Buffer.from(await r.arrayBuffer());
+        version++;
+        return new Response(null, { status: 201 });
+      }
+      if (saved && r.method === "GET")
+        return new Response(new Uint8Array(saved), {
+          headers: {
+            "content-length": String(saved.byteLength),
+            etag: '"slot-' + version + '"',
+          },
+        });
+      return new Response(null, { status: 409 });
+    },
+  });
+  try {
+    const client = new Bun.S3Client({
+      endpoint: "http://127.0.0.1:" + server.port,
+      bucket,
+      region: "auto",
+      virtualHostedStyle: false,
+      accessKeyId: "local-only",
+      secretAccessKey: "synthetic",
+      sessionToken: "",
+      retry: 0,
+    });
+    const target = {
+      launchSha256: provisionedLaunch,
+      installationTargetSha256: "1".repeat(64),
+      bucketTargetSha256: "2".repeat(64),
+      mount: "synthetic",
+    };
+    const keyScope = predeployScope(key, target),
+      guard = () => jobs.assertWritable();
+    const result = await savePredeployArchive(
+      client,
+      output,
+      receipt,
+      target,
+      fetch,
+      () => preparePredeploy(jobs, keyScope, "none", receipt, guard),
+      undefined,
+      verify,
+    );
+    confirmPredeploy(jobs, keyScope, receipt, guard);
+    expect(result.sha256).toBe(receipt.sha256);
+    expect(result.readbackVerified).toBeTrue();
+    expect(methods).toEqual(["PUT", "GET"]);
+    expect(saved?.subarray(0, 8).toString()).toBe("FOLIOCB1");
+    expect(
+      saved?.equals(Buffer.from(await Bun.file(output).arrayBuffer())),
+    ).toBeTrue();
+    const second = join(scope, "newer.fcb");
+    const newer = await backupDatabase({
+      databasePath: file,
+      output: second,
+      keyPath,
+      budget: b,
+    });
+    const first = Buffer.from(saved!);
+    const prepare = () =>
+      preparePredeploy(jobs, keyScope, receipt.sha256, newer, guard);
+    // Change only the remote generation after the predecessor GET. The
+    // stale conditional PUT must fail, without readback or a fallback PUT.
+    await expect(
+      savePredeployArchive(
+        client,
+        second,
+        newer,
+        target,
+        fetch,
+        () => {
+          version++;
+          prepare();
+        },
+        receipt,
+        verify,
+      ),
+    ).rejects.toThrow();
+    expect(methods.splice(0)).toEqual(["PUT", "GET", "GET", "PUT"]);
+    expect(first.equals(saved!)).toBeTrue();
+    const updated = await savePredeployArchive(
+      client,
+      second,
+      newer,
+      target,
+      fetch,
+      prepare,
+      receipt,
+      verify,
+    );
+    confirmPredeploy(jobs, keyScope, newer, guard);
+    expect(methods.splice(0)).toEqual(["GET", "PUT", "GET"]);
+    expect(updated.sha256).toBe(newer.sha256);
+    expect(first.equals(saved!)).toBeFalse();
+    await expect(
+      savePredeployArchive(
+        client,
+        second,
+        newer,
+        target,
+        fetch,
+        prepare,
+        receipt,
+        verify,
+      ),
+    ).rejects.toThrow();
+    expect(methods).toEqual(["GET"]);
+  } finally {
+    server.stop(true);
+  }
+});

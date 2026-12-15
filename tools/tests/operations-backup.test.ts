@@ -1,11 +1,14 @@
 import { expect, test } from "bun:test";
-import { randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { LaunchBudgetSchema } from "@foliocash/contracts";
+import publicBudget from "../../config/launch-budget.json";
 import {
   chmodSync,
   existsSync,
   lstatSync,
   readFileSync,
   readdirSync,
+  renameSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -22,7 +25,21 @@ import {
 } from "../../apps/worker/tests/fixtures";
 import { grantTx } from "../../apps/worker/src/grants";
 import { Jobs } from "../../apps/worker/src/jobs";
-import { backupDatabase, backupIfDue } from "../backup-db";
+import {
+  ATTEMPT_LEDGER,
+  HANDOFF_ORIGIN,
+  openingMarker,
+} from "../../apps/worker/src/attempt-ledger";
+import { provisionedLaunch, RETIRED } from "../../apps/worker/src/db";
+import {
+  backupDatabase,
+  backupIfDue,
+  previousPredeploy,
+  productionBackupArgs,
+  productionBackupSettings,
+  verifyBackupMarker,
+  savePredeployArchive,
+} from "../backup-db";
 import { restoreDatabase } from "../restore-db";
 import { digest } from "../operations/backup";
 
@@ -210,12 +227,13 @@ test("the documented backup and restore CLI accepts absolute paths and redacts e
   const { directory, snapshot, restore, env } = fixture();
   const budgetPath = join(directory, "budget.json");
   writeFileSync(budgetPath, JSON.stringify(b));
-  async function run(args: string[]) {
+  async function run(args: string[], overrides: Record<string, string> = {}) {
     const result = Bun.spawnSync([process.execPath, "--no-env-file", ...args], {
       env: {
         ...env,
         FOLIOCASH_LAUNCH_BUDGET_PATH: budgetPath,
         DATABASE_PATH: snapshot.databasePath,
+        ...overrides,
       },
     });
     const log = result.stdout.toString() + result.stderr.toString();
@@ -242,6 +260,14 @@ test("the documented backup and restore CLI accepts absolute paths and redacts e
   expect((await run(args)).exitCode).toBe(1);
   const forced = await run(["tools/backup-db.ts", "--pre-deploy"]);
   expect(forced.exitCode).toBe(0);
+  expect(Object.keys(JSON.parse(forced.stdout.toString()))).toEqual([
+    "status",
+    "lastBackupAt",
+    "sha256",
+    "bytes",
+    "offVolume",
+    "backupUtc",
+  ]);
   expect(JSON.parse(forced.stdout.toString())).toMatchObject({
     status: "saved",
     offVolume: false,
@@ -250,4 +276,544 @@ test("the documented backup and restore CLI accepts absolute paths and redacts e
   expect(
     readdirSync(directory).filter((f) => f.endsWith("-predeploy.fcb")).length,
   ).toBe(1);
+  const local = join(directory, "production.fcb");
+  for (const overrides of [
+    { NODE_ENV: "production", RAILWAY_SERVICE_ID: "" },
+    { NODE_ENV: "test", RAILWAY_SERVICE_ID: randomUUID() },
+  ]) {
+    for (const args of [["--pre-deploy"], ["--output", local]]) {
+      const blocked = await run(["tools/backup-db.ts", ...args], overrides);
+      expect(blocked.exitCode).toBe(1);
+      expect(blocked.stdout.length).toBe(0);
+    }
+  }
+  expect(existsSync(local)).toBeFalse();
+  const workstation = await run(["tools/backup-db.ts", "--pre-deploy"], {
+    NODE_ENV: "development",
+    FOLIOCASH_BACKUP_DIR: "",
+    RAILWAY_WORKER_SERVICE_ID: randomUUID(),
+    FOLIOCASH_BACKUP_S3_ENDPOINT: "https://t3.storageapi.dev",
+    FOLIOCASH_BACKUP_S3_BUCKET: "private-fixture",
+    FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID: "fixture-credential",
+    FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY: "fixture-secret",
+  });
+  expect(workstation.exitCode).toBe(1);
+  expect(workstation.stdout.length).toBe(0);
+});
+
+const budget = LaunchBudgetSchema.parse(publicBudget);
+const mount = "122 91 8:1 / /data rw,nosuid shared:20 - ext4 /dev/sda1 rw";
+const production = {
+  NODE_ENV: "production",
+  RAILWAY_PROJECT_ID: randomUUID(),
+  RAILWAY_SERVICE_ID: randomUUID(),
+  RAILWAY_SERVICE_NAME: "worker",
+  RAILWAY_ENVIRONMENT_ID: randomUUID(),
+  RAILWAY_VOLUME_NAME: "worker-data",
+  RAILWAY_VOLUME_ID: randomUUID(),
+  RAILWAY_VOLUME_MOUNT_PATH: "/data",
+  DATABASE_PATH: "/data/worker/journal.sqlite",
+  FOLIOCASH_BACKUP_KEY_PATH: "/run/foliocash/FOLIOCASH_BACKUP_KEY_PATH",
+  FOLIOCASH_BACKUP_S3_ENDPOINT: "https://t3.storageapi.dev",
+  FOLIOCASH_BACKUP_S3_BUCKET: "private-fixture",
+  FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID: "fixture-credential",
+  FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY: "fixture-secret",
+};
+const hash = (values: string[]) =>
+  createHash("sha256").update(JSON.stringify(values)).digest("hex");
+
+test("production backup binds the provisioned launch, immutable volume and dedicated bucket", () => {
+  const target = productionBackupSettings(production, budget, mount, 1000);
+  expect(target).toEqual({
+    mount,
+    launchSha256: provisionedLaunch,
+    installationTargetSha256: hash([
+      "FolioCash:install:v2",
+      production.RAILWAY_PROJECT_ID,
+      production.RAILWAY_ENVIRONMENT_ID,
+      production.RAILWAY_SERVICE_ID,
+      production.RAILWAY_VOLUME_ID,
+      production.RAILWAY_VOLUME_NAME,
+      "/data",
+    ]),
+    bucketTargetSha256: hash([
+      "FolioCash:storage-target:v1",
+      production.FOLIOCASH_BACKUP_S3_ENDPOINT,
+      production.FOLIOCASH_BACKUP_S3_BUCKET,
+    ]),
+  });
+  expect(
+    productionBackupSettings(
+      { ...production, DATABASE_PATH: "/data/worker/restored.sqlite" },
+      budget,
+      mount,
+      1000,
+    ),
+  ).toEqual(target);
+  expect(() => productionBackupSettings(production, b, mount, 1000)).toThrow();
+  expect(() =>
+    productionBackupSettings(production, budget, mount, 0),
+  ).toThrow();
+  for (const mounts of [
+    "",
+    mount.replace("rw", "ro"),
+    mount + "\n" + mount.replace("/data", "/data/worker"),
+  ])
+    expect(() =>
+      productionBackupSettings(production, budget, mounts, 1000),
+    ).toThrow();
+  for (const change of [
+    { NODE_ENV: "test" },
+    { NEXT_PUBLIC_SOLANA_CLUSTER: "mainnet-beta" },
+    { RAILWAY_SERVICE_NAME: "web" },
+    { RAILWAY_VOLUME_ID: undefined },
+    { RAILWAY_PUBLIC_DOMAIN: "example.invalid" },
+    { RAILWAY_TCP_PROXY_PORT: "80" },
+    { DATABASE_PATH: "/tmp/test.sqlite" },
+    { DATABASE_PATH: "/data/worker/../worker/test.sqlite" },
+    { DATABASE_PATH: "/data/worker/subdir/other.sqlite" },
+    { FOLIOCASH_BACKUP_DIR: "/tmp" },
+    { FOLIOCASH_BACKUP_KEY_B64: "ambiguous" },
+    { FOLIOCASH_BACKUP_KEY_PATH: "relative" },
+    { FOLIOCASH_BACKUP_S3_ENDPOINT: "https://example.invalid" },
+    { FOLIOCASH_BACKUP_S3_BUCKET: "" },
+    { FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY: " " },
+    {
+      FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID: undefined,
+      AWS_ACCESS_KEY_ID: "ignored",
+    },
+  ])
+    expect(() =>
+      productionBackupSettings(
+        { ...production, ...change },
+        budget,
+        mount,
+        1000,
+      ),
+    ).toThrow();
+});
+
+test("pre-deploy requires explicit independent volume and prior-slot approval", () => {
+  const { installationTargetSha256: target } = productionBackupSettings(
+    production,
+    budget,
+    mount,
+    1000,
+  );
+  const args = ["--pre-deploy", "--target-sha256", target, "--previous-sha256"];
+  const digest = "c".repeat(64);
+  for (const previous of ["none", digest]) {
+    const parsed = productionBackupArgs([...args, previous]);
+    expect(parsed).toEqual({ targetSha256: target, previousSha256: previous });
+    expect(
+      productionBackupSettings(
+        production,
+        budget,
+        mount,
+        1000,
+        parsed.targetSha256,
+      ).mount,
+    ).toBe(mount);
+    expect(() =>
+      productionBackupSettings(
+        { ...production, RAILWAY_VOLUME_ID: randomUUID() },
+        budget,
+        mount,
+        1000,
+        parsed.targetSha256,
+      ),
+    ).toThrow();
+  }
+  for (const bad of [
+    ["--pre-deploy"],
+    args,
+    [...args, "none", "extra"],
+    [...args, "NONE"],
+    [...args, "0".repeat(64)],
+    [...args, digest.toUpperCase()],
+    [...args, ""],
+    ["--output", ...args.slice(1), digest],
+    [
+      "--pre-deploy",
+      "--target-sha256",
+      "0".repeat(64),
+      "--previous-sha256",
+      "none",
+    ],
+    ["--pre-deploy", "--previous-sha256", digest, "--target-sha256", target],
+  ])
+    expect(() => productionBackupArgs(bad)).toThrow();
+});
+
+test("a previous hash must agree with the same local key, bucket and off-volume checkpoint", () => {
+  const { jobs, snapshot } = fixture();
+  const scope = "c".repeat(64),
+    sha256 = "a".repeat(64),
+    bytes = 4096;
+  const checkpoint = {
+    scope,
+    sha256,
+    bytes,
+    offVolume: true,
+    lastBackupAt: snapshot.now - 1,
+  };
+  const prior = (approved: string) =>
+    previousPredeploy(jobs, scope, approved, snapshot.now);
+  expect(prior("none")).toBeUndefined();
+  expect(() => prior(sha256)).toThrow();
+  jobs.checkpoint("predeploy_backup", checkpoint);
+  expect(prior(sha256)).toEqual({ sha256, bytes });
+  expect(() => prior("none")).toThrow();
+  expect(() => prior("b".repeat(64))).toThrow();
+  for (const change of [
+    { scope: "e".repeat(64) },
+    { offVolume: false },
+    { bytes: 44 },
+    { bytes: "4096" },
+    { bytes: 500_000_001 },
+    { lastBackupAt: snapshot.now },
+    { lastBackupAt: 0 },
+  ]) {
+    jobs.checkpoint("predeploy_backup", { ...checkpoint, ...change });
+    expect(() => prior(sha256)).toThrow();
+  }
+});
+
+test("pre-deploy matches the full retained position and authenticates both ends of the transferred signing history", async () => {
+  const { jobs } = fixture();
+  const key = randomBytes(32);
+  const scope = "a".repeat(64),
+    origin = "b".repeat(64);
+  const marker = openingMarker(key, scope, origin);
+  const derived = createHmac("sha256", key)
+    .update("FolioCash:attempts:v1:" + scope + ":handoff:" + origin)
+    .digest();
+  const highMarker = createHmac("sha256", derived)
+    .update("index:2")
+    .digest("hex");
+  const reads: (number | string)[] = [];
+  const remote = {
+    scope,
+    offVolume: true,
+    highest: async () => {
+      reads.push("list");
+      return 2;
+    },
+    get: async (index: number) => {
+      reads.push(index);
+      return index === 0 ? marker : highMarker;
+    },
+  };
+  jobs.checkpoint(ATTEMPT_LEDGER, { scope, high: 2 });
+  await expect(verifyBackupMarker(jobs, key, remote)).rejects.toThrow();
+  jobs.checkpoint(HANDOFF_ORIGIN, origin);
+  await expect(
+    verifyBackupMarker(jobs, key, { ...remote, offVolume: false }),
+  ).rejects.toThrow();
+  await expect(
+    verifyBackupMarker(jobs, key, { ...remote, scope: origin }),
+  ).rejects.toThrow();
+  expect(reads).toEqual([]);
+  await verifyBackupMarker(jobs, key, remote);
+  expect(reads).toEqual(["list", 0, 2]);
+  reads.length = 0;
+  for (const high of [0, 1, 3, NaN]) {
+    await expect(
+      verifyBackupMarker(jobs, key, { ...remote, highest: async () => high }),
+    ).rejects.toThrow();
+  }
+  await expect(
+    verifyBackupMarker(jobs, key, {
+      ...remote,
+      highest: async () => {
+        throw Error("incomplete listing");
+      },
+    }),
+  ).rejects.toThrow();
+  expect(reads).toEqual([]);
+  await expect(
+    verifyBackupMarker(jobs, key, { ...remote, get: async () => marker }),
+  ).rejects.toThrow("marker");
+  expect(reads).toEqual(["list"]);
+  jobs.checkpoint(ATTEMPT_LEDGER, { scope, high: 0 });
+  reads.length = 0;
+  await verifyBackupMarker(jobs, key, {
+    ...remote,
+    highest: async () => {
+      reads.push("list");
+      return 0;
+    },
+  });
+  expect(reads).toEqual(["list", 0]);
+  jobs.checkpoint(ATTEMPT_LEDGER, { scope, high: 2 });
+  reads.length = 0;
+  await expect(
+    verifyBackupMarker(jobs, randomBytes(32), remote),
+  ).rejects.toThrow("marker");
+  await expect(
+    verifyBackupMarker(jobs, key, { ...remote, get: async () => null }),
+  ).rejects.toThrow("marker");
+  jobs.checkpoint(HANDOFF_ORIGIN, "c".repeat(64));
+  await expect(verifyBackupMarker(jobs, key, remote)).rejects.toThrow("marker");
+  expect(reads).toEqual(["list", 0, "list", "list", 0]);
+  for (const hold of ["restoreHold", "restoreQuarantine", RETIRED]) {
+    jobs.checkpoint(hold, {});
+    await expect(verifyBackupMarker(jobs, key, remote)).rejects.toThrow("held");
+    jobs.db.query("DELETE FROM checkpoints WHERE name=?").run(hold);
+  }
+  expect(reads).toEqual(["list", 0, "list", "list", 0]);
+});
+
+test("a receipt requires the entire uploaded ciphertext back and contains only the agreed public fields", async () => {
+  // Exercise transport with an encrypted disposable database and synthetic
+  // mount data. No test creates a new database for the provisioned launch.
+  const { snapshot } = fixture();
+  const archive = await backupDatabase(snapshot);
+  const bytes = readFileSync(snapshot.output);
+  const target = productionBackupSettings(production, budget, mount, 1000);
+  const names: string[] = [];
+  const client: Parameters<typeof savePredeployArchive>[0] = {
+    presign(name) {
+      names.push(name);
+      return "https://private.invalid/?signature=private-fixture";
+    },
+  };
+  const key = "foliocash/worker-" + provisionedLaunch + "-predeploy.fcb";
+  const transfer = (
+    send: NonNullable<Parameters<typeof savePredeployArchive>[4]>,
+  ) => savePredeployArchive(client, snapshot.output, archive, target, send);
+  const headers = { "content-length": String(bytes.length) };
+  const methods: string[] = [];
+  const receipt = await transfer(async (_, init) => {
+    methods.push(init.method!);
+    expect(init.redirect).toBe("error");
+    expect(init.cache).toBe("no-store");
+    expect(init.decompress).toBe(false);
+    if (init.method === "PUT") {
+      expect(init.headers).toEqual({ "If-None-Match": "*" });
+      expect(Buffer.from(await new Response(init.body).arrayBuffer())).toEqual(
+        bytes,
+      );
+      return new Response(null, { status: 200 });
+    }
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(bytes.subarray(0, 16));
+          controller.enqueue(bytes.subarray(16));
+          controller.close();
+        },
+      }),
+      { headers },
+    );
+  });
+  expect(names).toEqual([key, key]);
+  expect(methods).toEqual(["PUT", "GET"]);
+  expect(JSON.stringify(receipt)).toBe(
+    JSON.stringify({
+      status: "saved",
+      lastBackupAt: snapshot.now,
+      sha256: await digest(snapshot.output),
+      bytes: bytes.length,
+      offVolume: true,
+      backupUtc: new Date(snapshot.now).toISOString(),
+      readbackVerified: true,
+      launchSha256: provisionedLaunch,
+      installationTargetSha256: target.installationTargetSha256,
+      bucketTargetSha256: target.bucketTargetSha256,
+    }),
+  );
+  const corrupt = Buffer.from(bytes);
+  corrupt[corrupt.length - 1] ^= 1;
+  for (const bad of [
+    () =>
+      new Response(bytes, {
+        headers: { ...headers, "x-amz-delete-marker": "true" },
+      }),
+    () =>
+      new Response(bytes, {
+        headers: { ...headers, "x-amz-delete-marker": "invalid" },
+      }),
+    () =>
+      new Response(bytes, {
+        headers: { ...headers, "content-encoding": "gzip" },
+      }),
+    () => new Response(null, { status: 404 }),
+    () => new Response(bytes, { status: 206, headers }),
+    () =>
+      new Response(bytes, {
+        headers: { ...headers, "x-amz-error-code": "BadRequest" },
+      }),
+    () =>
+      new Response(bytes, {
+        headers: { ...headers, "content-range": "bytes 0-1/2" },
+      }),
+    () => new Response(bytes, { headers: { "content-length": "1" } }),
+    () => new Response(bytes.subarray(0, -1), { headers }),
+    () => new Response(Buffer.concat([bytes, Buffer.from([0])]), { headers }),
+    () => new Response(corrupt, { headers }),
+    () => {
+      throw Error("private-fixture");
+    },
+  ]) {
+    const calls: string[] = [];
+    await expect(
+      transfer(async (_, init) => {
+        calls.push(init.method!);
+        return init.method === "PUT" ? new Response(null) : bad();
+      }),
+    ).rejects.toThrow("readback unverified");
+    expect(calls).toEqual(["PUT", "GET"]);
+  }
+  const calls: string[] = [];
+  for (const status of [412, 503]) {
+    calls.length = 0;
+    await expect(
+      transfer(async (_, init) => {
+        calls.push(init.method!);
+        expect(init.headers).toEqual({ "If-None-Match": "*" });
+        return new Response(null, { status });
+      }),
+    ).rejects.toThrow("readback unverified");
+    expect(calls).toEqual(["PUT"]);
+  }
+  writeFileSync(snapshot.output, corrupt);
+  await expect(
+    transfer(async () => {
+      calls.push("mutated");
+      throw Error();
+    }),
+  ).rejects.toThrow("Invalid backup archive");
+  expect(calls).toEqual(["PUT"]);
+  writeFileSync(snapshot.output, bytes);
+  const alternate = snapshot.output + ".other";
+  writeFileSync(alternate, corrupt, { mode: 0o600 });
+  await expect(
+    savePredeployArchive(
+      {
+        presign() {
+          renameSync(snapshot.output, snapshot.output + ".original");
+          symlinkSync(alternate, snapshot.output);
+          return "https://private.invalid";
+        },
+      },
+      snapshot.output,
+      archive,
+      target,
+      async () => {
+        calls.push("swapped");
+        throw Error();
+      },
+    ),
+  ).rejects.toThrow();
+  expect(calls).toEqual(["PUT"]);
+});
+
+test("replacement reads the exact approved predecessor and uses its strong ETag for one conditional upload", async () => {
+  const { snapshot } = fixture();
+  const archive = await backupDatabase(snapshot);
+  const bytes = readFileSync(snapshot.output);
+  const target = productionBackupSettings(production, budget, mount, 1000);
+  const old = randomBytes(500);
+  const previous = {
+    bytes: old.length,
+    sha256: createHash("sha256").update(old).digest("hex"),
+  };
+  const etag = '"origin-tag-2"';
+  const client = { presign: () => "https://private.invalid" };
+  const headers = { etag, "content-length": String(old.length) };
+  const prior = () => new Response(old, { headers });
+  const order: string[] = [];
+  await expect(
+    savePredeployArchive(
+      client,
+      snapshot.output,
+      archive,
+      target,
+      async () => {
+        order.push("unguarded");
+        throw Error();
+      },
+      undefined,
+      previous,
+    ),
+  ).rejects.toThrow("Invalid backup archive");
+  expect(order).toEqual([]);
+  const transfer = async (
+    input: {
+      prior?: () => Response;
+      onPut?: () => Response;
+      changed?: boolean;
+      stale?: boolean;
+      corrupt?: boolean;
+    } = {},
+  ) => {
+    order.length = 0;
+    return savePredeployArchive(
+      client,
+      snapshot.output,
+      archive,
+      target,
+      async (_, init) => {
+        if (!order.length) {
+          expect(init.method).toBe("GET");
+          order.push("prior GET");
+          return (input.prior ?? prior)();
+        }
+        order.push(init.method!);
+        if (init.method === "PUT") {
+          expect(init.headers).toEqual({ "If-Match": etag });
+          return input.onPut?.() ?? new Response(null, { status: 200 });
+        }
+        return new Response(input.corrupt ? randomBytes(bytes.length) : bytes, {
+          headers: { "content-length": String(bytes.length) },
+        });
+      },
+      () => {
+        order.push("check source");
+        if (input.changed) throw Error();
+      },
+      previous,
+      async () => {
+        order.push("signing position");
+        if (input.stale) throw Error();
+      },
+    );
+  };
+  const beforeWrite = ["prior GET", "signing position", "check source"];
+  const full = [...beforeWrite, "PUT", "GET"];
+  expect((await transfer()).sha256).toBe(archive.sha256);
+  expect(order).toEqual(full);
+  for (const bad of [
+    () => new Response(null, { status: 404 }),
+    () =>
+      new Response(old, { headers: { "content-length": String(old.length) } }),
+    () =>
+      new Response(old, { headers: { ...headers, "content-length": "499" } }),
+    () => new Response(old.subarray(0, -1), { headers }),
+    () => new Response(randomBytes(old.length), { headers }),
+    () => new Response(old, { status: 206, headers }),
+    ...['W/"weak"', "*", "unquoted", '""', '"one","two"', '"one", "two"'].map(
+      (etag) => () => new Response(old, { headers: { ...headers, etag } }),
+    ),
+  ]) {
+    await expect(transfer({ prior: bad })).rejects.toThrow("unverified");
+    expect(order).toEqual(["prior GET"]);
+  }
+  await expect(transfer({ stale: true })).rejects.toThrow("unverified");
+  expect(order).toEqual(["prior GET", "signing position"]);
+  await expect(transfer({ changed: true })).rejects.toThrow("unverified");
+  expect(order).toEqual(beforeWrite);
+  for (const onPut of [
+    () => new Response(null, { status: 412 }),
+    () => new Response(null, { status: 409 }),
+    () => {
+      throw Error("uncertain response");
+    },
+  ]) {
+    await expect(transfer({ onPut })).rejects.toThrow("unverified");
+    expect(order).toEqual([...beforeWrite, "PUT"]);
+  }
+  await expect(transfer({ corrupt: true })).rejects.toThrow("unverified");
+  expect(order).toEqual(full);
 });

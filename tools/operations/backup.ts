@@ -246,7 +246,14 @@ export async function decryptSnapshot(
   keyPath: string,
   budget: LaunchBudget,
   expectedKey?: Uint8Array,
-  inspectBeforeHold?: (db: Database) => void,
+  inspectBeforeHold?: (
+    db: Database,
+    authenticated: Readonly<{
+      lastBackupAt: number;
+      bytes: number;
+      archiveSha256: string;
+    }>,
+  ) => void,
 ) {
   const key = readKey(keyPath, expectedKey);
   const fd = openSync(
@@ -294,12 +301,15 @@ export async function decryptSnapshot(
       createWriteStream(file, { flags: "wx", mode: 0o600 }),
     );
     const archiveSha256 = hash.update(tag).digest("hex");
-    verifyStandalone(file, budget, archiveSha256, inspectBeforeHold);
-    return {
+    const receipt = Object.freeze({
       lastBackupAt: Number(header.readBigUInt64BE(magic.length)),
       bytes: stat.size,
       archiveSha256,
-    };
+    });
+    verifyStandalone(file, budget, archiveSha256, (db) =>
+      inspectBeforeHold?.(db, receipt),
+    );
+    return receipt;
   } finally {
     key.fill(0);
     closeSync(fd);

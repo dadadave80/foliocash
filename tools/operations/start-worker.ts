@@ -58,6 +58,22 @@ export function materializeKeys(
   }
 }
 
+// Recovery must be possible without providing a transaction signer. Reject
+// signer settings before creating even a temporary file in the container.
+export function checkMaintenanceKeys(
+  command: string,
+  env: Record<string, string | undefined>,
+) {
+  if (
+    ["handoff:install", "restore:db", "restore:audit"].includes(command) &&
+    Object.entries(inputs).some(
+      ([encoded, path]) =>
+        path !== "FOLIOCASH_BACKUP_KEY_PATH" && (env[encoded] || env[path]),
+    )
+  )
+    throw Error("Remove signing keys for recovery");
+}
+
 if (import.meta.main) {
   try {
     process.umask(0o077);
@@ -75,15 +91,7 @@ if (import.meta.main) {
       ((command.startsWith("worker") || command === "preflight") && args.length)
     )
       throw Error();
-    if (
-      command === "handoff:install" &&
-      Object.entries(inputs).some(
-        ([encoded, path]) =>
-          path !== "FOLIOCASH_BACKUP_KEY_PATH" &&
-          (process.env[encoded] || process.env[path]),
-      )
-    )
-      throw Error();
+    checkMaintenanceKeys(command, process.env);
     materializeKeys("/run/foliocash", process.env);
     // Replace this launcher so the worker receives neither base64 keys nor a
     // shell with access to them. Never place key material on the command line.

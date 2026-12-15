@@ -62,6 +62,29 @@ export function openingMarker(key: Uint8Array, scope: string, origin?: string) {
   }
 }
 
+// A backup must match the retained position exactly. Unlike startup, this
+// check cannot advance a restored journal, create markers or issue permits.
+export async function verifyHandoffPosition(
+  journal: EvidenceStore,
+  key: Uint8Array,
+  remote: Pick<AttemptStore, "scope" | "highest" | "get">,
+) {
+  const { scope, high } = signingPosition(journal);
+  const origin = HashSchema.parse(journal.read(HANDOFF_ORIGIN));
+  if (scope !== remote.scope) throw Error("Attempt store changed");
+  const derived = signingKey(key, scope, origin);
+  try {
+    if (
+      (await remote.highest()) !== high ||
+      (await remote.get(0)) !== marker(derived, 0) ||
+      (high > 0 && (await remote.get(high)) !== marker(derived, high))
+    )
+      throw Error("Signing marker history missing or changed");
+  } finally {
+    derived.fill(0);
+  }
+}
+
 // Opening coverage is checked with the worker stopped. Never initialize,
 // resume or repair a missing journal from a read-only provider check.
 export async function inspectUnusedJournal(

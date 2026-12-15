@@ -12,7 +12,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { materializeKeys } from "../operations/start-worker";
+import {
+  checkMaintenanceKeys,
+  materializeKeys,
+} from "../operations/start-worker";
 
 test("only the reviewed non-root worker and persistent mount may install a held handoff", () => {
   const env = {
@@ -105,4 +108,25 @@ test("only the worker receives ephemeral owner-only paths and no encoded key val
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("handoff, restore and reconciliation reject transaction signer inputs before materialization", () => {
+  for (const command of ["handoff:install", "restore:db", "restore:audit"]) {
+    expect(() =>
+      checkMaintenanceKeys(command, { FOLIOCASH_BACKUP_KEY_B64: "fixture" }),
+    ).not.toThrow();
+    for (const signer of ["PLANNER", "RELAYER", "GRANT_TREASURY"]) {
+      for (const name of [
+        "FOLIOCASH_" + signer + "_KEY_B64",
+        signer + "_KEYPAIR_PATH",
+      ]) {
+        expect(() =>
+          checkMaintenanceKeys(command, { [name]: "fixture" }),
+        ).toThrow("Remove signing keys");
+      }
+    }
+  }
+  expect(() =>
+    checkMaintenanceKeys("worker", { FOLIOCASH_PLANNER_KEY_B64: "fixture" }),
+  ).not.toThrow();
 });

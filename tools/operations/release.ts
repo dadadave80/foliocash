@@ -18,7 +18,8 @@ import {
   DevnetConfigSchema,
   LaunchBudgetSchema,
 } from "@foliocash/contracts";
-import { checkBudget } from "../check-budget";
+import { checkPredeployReceipt, verifiedHosting } from "./hosting-evidence";
+import { installationTarget } from "./volume-target";
 import { privateDirectory } from "./backup";
 import {
   consistentPlacement,
@@ -233,7 +234,7 @@ const volume = z.object({
   mountPath: z.literal("/data"),
   deletedAt: z.null(),
   isPendingDeletion: z.literal(false),
-  volume: z.object({ id: uuid }),
+  volume: z.object({ id: uuid, name: z.string().optional() }),
 });
 const Project = z.object({
   ...noErrors,
@@ -248,7 +249,9 @@ const Project = z.object({
       activeDeployments: z.tuple([deployment]).optional(),
     }),
   ).optional(),
-  volumes: edges(z.object({ id: uuid })).optional(),
+  volumes: edges(
+    z.object({ id: uuid, name: z.string().optional() }),
+  ).optional(),
   id: uuid,
   deletedAt: z.null(),
   environments: edges(
@@ -377,6 +380,26 @@ export function verifyTarget(
       volume.volume.id === target.RAILWAY_VOLUME_ID,
     "UNREVIEWED_VOLUME",
   );
+  const name = volume.volume.name;
+  const other = project.volumes?.[0].name;
+  check(!other || name === other, "INCONSISTENT_VOLUME_NAME");
+  const deployments = {
+    web: web.latestDeployment!.id,
+    worker: worker.latestDeployment!.id,
+  };
+  check(deployments.web !== deployments.worker, "INCONSISTENT_DEPLOYMENT");
+  return {
+    deployments,
+    installationTargetSha256: name
+      ? installationTarget(
+          project.id,
+          env.id,
+          worker.serviceId,
+          name,
+          volume.volume.id,
+        )
+      : null,
+  };
 }
 
 function providerScope(target: Target) {
@@ -403,7 +426,7 @@ export function inspectTarget(
     target.RAILWAY_WORKER_SERVICE_ID,
     ...scope,
   ]);
-  verifyTarget(target, status, workerTcp, submitted);
+  return verifyTarget(target, status, workerTcp, submitted);
 }
 
 export function deploymentState(expected: string, response: unknown) {
@@ -514,32 +537,36 @@ async function release() {
       sha256.parse(process.env.FOLIOCASH_HOSTING_EVIDENCE_SHA256),
     "EVIDENCE_CHANGED",
   );
-  const reviewed = JSON.parse(evidence.toString("utf8"));
-  check(
-    reviewed.status === "verified" &&
-      reviewed.version === 1 &&
-      reviewed.additionalInfrastructureSpendUsd === "0" &&
-      reviewed.monthlyUsageGateUsd === "4" &&
-      Array.isArray(reviewed.unverified) &&
-      reviewed.unverified.length === 0 &&
-      reviewed.provider === "Railway Free",
-    "UNAPPROVED_HOSTING_EVIDENCE",
+  const reviewed = providerJson(evidence.toString("utf8"));
+  const budget = LaunchBudgetSchema.parse(
+    providerJson(files.worker.get("config/launch-budget.json")!.toString()),
   );
-  const gate = checkBudget(reviewed.measurement);
+  const gate = verifiedHosting(reviewed, budget);
   check(
-    gate.status === "verified" && fingerprint === gate.deploymentFingerprint,
+    fingerprint === gate.deploymentFingerprint,
     "BUDGET_OR_SOURCE_MISMATCH",
   );
-  sha256.parse(process.env.PRE_DEPLOY_BACKUP_SHA256);
-  const age =
-    Date.now() -
-    Date.parse(z.iso.datetime().parse(process.env.PRE_DEPLOY_BACKUP_UTC));
-  check(age >= 0 && age < 86_400_000, "PRE_DEPLOY_EXPORT_REQUIRED");
+  checkPredeployReceipt(gate, process.env);
   const token = z.string().min(16).parse(process.env.RAILWAY_TOKEN);
   const scope = providerScope(target);
-  const submitted: Partial<Record<Role, string>> = {};
-  const inspect = () =>
-    inspectTarget(target, (args) => railway(args, token), submitted);
+  // Establish both identities at the first successful inspection. An external
+  // worker rollout during the web build must never become our new baseline.
+  const pinnedDeployments: Partial<Record<Role, string>> = {};
+  const seen = new Set<string>();
+  const inspect = () => {
+    const actual = inspectTarget(
+      target,
+      (args) => railway(args, token),
+      pinnedDeployments,
+    );
+    check(
+      actual.installationTargetSha256 ===
+        gate.recovery.restore.installationTargetSha256,
+      "RECOVERY_VOLUME_MISMATCH",
+    );
+    Object.assign(pinnedDeployments, actual.deployments);
+    for (const id of Object.values(actual.deployments)) seen.add(id);
+  };
   // Refresh the worker last. Its idle policy deliberately stops polling
   // reference prices during long periods without mandates or active users.
   for (const role of ["web", "worker"] as const) {
@@ -554,6 +581,7 @@ async function release() {
     try {
       stagePayload(dir, files[role]);
       inspect();
+      checkPredeployReceipt(gate, process.env);
       const response = railway(
         [
           "up",
@@ -571,6 +599,8 @@ async function release() {
       deployment = z
         .object({ ...noErrors, deploymentId: uuid })
         .parse(response).deploymentId;
+      check(!seen.has(deployment), "DEPLOYMENT_ID_REUSED");
+      seen.add(deployment);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -584,7 +614,7 @@ async function release() {
       if (deploymentState(deployment, list) === "success") break;
       await Bun.sleep(8000);
     }
-    submitted[role] = deployment;
+    pinnedDeployments[role] = deployment;
     console.log(
       JSON.stringify({
         role,
@@ -610,8 +640,14 @@ async function release() {
   );
   const observed = DevnetConfigSchema.parse(await get("/api/config"));
   check(isDeepStrictEqual(observed, expected), "PUBLIC_MANIFEST_MISMATCH");
-  const budget = LaunchBudgetSchema.parse(
-    JSON.parse(files.web.get("config/launch-budget.json")!.toString()),
+  check(
+    isDeepStrictEqual(
+      budget,
+      LaunchBudgetSchema.parse(
+        providerJson(files.web.get("config/launch-budget.json")!.toString()),
+      ),
+    ),
+    "LAUNCH_MISMATCH",
   );
   const proof = JSON.parse(
     files.web.get("artifacts/proof-status.json")!.toString(),

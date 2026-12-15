@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { providerJson } from "../operations/railway-policy";
+import { installationTarget } from "../operations/volume-target";
 import {
   lstatSync,
   mkdirSync,
@@ -125,6 +126,59 @@ test("release target refuses a public or replicated worker, detached volume, unr
     mutate(p);
     expect(() => verifyTarget(target, p.response, { proxies: [] })).toThrow();
   }
+});
+
+test("the running service must expose the same immutable installation target as the recovery", () => {
+  const p = project();
+  expect(
+    verifyTarget(target, p.response, { proxies: [] }).installationTargetSha256,
+  ).toBeNull();
+  Object.assign(p.volume.volume, { name: "worker-data" });
+  const read = (args: string[]) =>
+    args[0] === "status" ? p.response : { proxies: [] };
+  expect(inspectTarget(target, read).installationTargetSha256).toBe(
+    installationTarget(
+      target.RAILWAY_PROJECT_ID,
+      target.RAILWAY_ENVIRONMENT_ID,
+      target.RAILWAY_WORKER_SERVICE_ID,
+      "worker-data",
+      target.RAILWAY_VOLUME_ID,
+    ),
+  );
+  Object.assign(p.response, {
+    volumes: {
+      edges: [{ node: { id: target.RAILWAY_VOLUME_ID, name: "different" } }],
+    },
+  });
+  expect(() => inspectTarget(target, read)).toThrow("INCONSISTENT_VOLUME_NAME");
+});
+
+test("the baseline pins both running deployments, including the worker throughout a web upload", () => {
+  const run = project();
+  const read = (args: string[]) =>
+    args[0] === "status" ? run.response : { proxies: [] };
+  const baseline = inspectTarget(target, read).deployments;
+  expect(baseline).toEqual({
+    web: run.web.node.latestDeployment.id,
+    worker: run.worker.node.latestDeployment.id,
+  });
+  const replace = (
+    s: typeof run.worker.node,
+    id: ReturnType<typeof randomUUID>,
+  ) => {
+    s.latestDeployment.id = id;
+    s.activeDeployments[0].id = id;
+  };
+  const newWeb = randomUUID();
+  replace(run.web.node, newWeb);
+  const expected = { ...baseline, web: newWeb };
+  expect(inspectTarget(target, read, expected).deployments).toEqual(expected);
+  replace(run.worker.node, randomUUID());
+  expect(() => inspectTarget(target, read, expected)).toThrow(
+    "SUPERSEDED_DEPLOYMENT",
+  );
+  replace(run.worker.node, newWeb);
+  expect(() => inspectTarget(target, read)).toThrow("INCONSISTENT_DEPLOYMENT");
 });
 
 test("a rollout must still be the only active, running revision before and after both uploads", () => {
