@@ -167,3 +167,22 @@ REVIEWED_LAUNCH_INPUT_SHA256=249ef21ebdfe16885083858cb568a2f7eea151ffe25f917d3c6
 bun run devnet:audit-bootstrap -- --input-sha256 "$REVIEWED_LAUNCH_INPUT_SHA256" --max-lamports 1213492350
 bun run devnet:verify-registry
 ```
+
+## Independent CLI fee payer
+
+**Proposed only.** This transfer has a separate approval and journal from the finalized operator funding. It would move 429,600 lamports from the test reserve to a previously unused fee payer. The wallet retains 329,600 for rent. The remaining 100,000 would cover the [eight probes](program-tests.md#guarded-devnet-probes) and two [independent CLI transactions](../examples/cli/README.md#independent-demo-and-negative-probe) at 10,000 each. The owner's transfer fee ceiling is 5,000, for a maximum gross debit of 434,600 lamports. The grant treasury and worker budget are excluded. Funding alone authorizes no mandate or test transaction.
+
+Set `PLANNER` and `RELAYER` to the reviewed public addresses of the separate CLI identities. With the launch pins and RPC settings in place, review the unsigned simulation. It needs no private keys. Check the destination, owner balance, original allocation, current mint authorities, unchanged fee schedule and `journalPresent` before proceeding.
+
+```sh
+bun run devnet:fund-cli -- --planner "$PLANNER" --relayer "$RELAYER" --dry-run
+```
+
+Only after separate approval of the exact proposal, use its `approvalSha256` as `APPROVED_FUNDING_SHA256`. Supply the reserve key via the private `OWNER_KEYPAIR_PATH` setting.
+
+```sh
+bun run devnet:fund-cli -- --planner "$PLANNER" --relayer "$RELAYER" \
+  --apply --approval-sha256 "$APPROVED_FUNDING_SHA256" --max-lamports 434600
+```
+
+Keep the original private `.local/fund-cli-<program>.sqlite` journal and its WAL. For an interrupted transfer use `--resume` in place of `--apply` with the same arguments. Resume requires the original signature. Confirm both finalized balance changes and the exact fee before copying the signature to the probe input. Never start a fresh journal to resolve an uncertain result.

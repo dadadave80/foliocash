@@ -18,18 +18,26 @@
 | T03 extraction | Proof | verified | [Probe](../artifacts/extraction-probe.json) at 8ca7cc1 passed two theorems, axiom audit and kernel replay | None locally | Maintain translated route |
 | T04 markets | Lead + operations review | verified | [72 deployment receipts](funding.md), [21 devnet setup receipts](../artifacts/bootstrap-manifest.json), registry at 533268736, independent history and balance checks | No blocker for setup | Preserve the signed launch and journals |
 | T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy, formatting and exact executable readback | Devnet custody journey | Verify actual source funding, cancellation and recovery |
-| T06 execution | Program + SDK review | in review | [Eight probes](../artifacts/program-local.json), six gate tests, [34 signed layouts](../artifacts/transaction-capacity.json) and two size rejections | Dedicated mandates and probe authorization | Run the guarded devnet cases |
-| T07 SDK | SDK + independent review | in review | 33 tests, 806 assertions, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
+| T06 execution | Program + SDK review | in review | [Eight probes](../artifacts/program-local.json), 21 gate tests with 184 assertions, [34 signed layouts](../artifacts/transaction-capacity.json) and two size rejections | Dedicated mandates and probe authorization | Run the guarded devnet cases |
+| T07 SDK | SDK + independent review | in review | 35 tests, 825 assertions, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
 | T08 references | Data + independent review | verified | 14 tests, 214 assertions, [sponsor coverage](preflight.md), [fixed production mappings](../config/benchmarks.json) and a subsequent live read | Freshness required at each use | Retain the launch factors and recheck quota |
 | T09 planner | Data + SDK review | in review | 36 tests, 3,092 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
 | T10 worker | Lead + independent review | in review | 48 tests, 1,349 assertions, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Unused journal, remote retention and restart | Verify the first marker and encrypted recovery |
-| T11 app | Web + workflow review | in review | 24 client tests, 23 Chromium journeys, Privy outage test, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
-| T12 CLI | SDK + CLI review | in review | 37 tests, [14 finalized local transactions](../artifacts/cli-local.json), stale rejection 6110, dropped response, donation return and owner exit | Separate CLI roles and budget approval | Measure unsigned setup and fee requirements |
+| T11 app | Web + workflow review | in review | [Three unsigned devnet setups](../artifacts/devnet/setup.json), 24 client tests, 23 Chromium journeys, Privy outage test, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
+| T12 CLI | SDK + CLI review | in review | 43 tests, 439 assertions, [14 finalized local transactions](../artifacts/cli-local.json), stale rejection 6110, dropped response, donation return and owner exit | Separate CLI roles and budget approval | Review the separate payer’s unsigned funding estimate |
 | T13 proofs | Proof + program review | verified | [64 Lean statements](../artifacts/proof-status.json) on translated Rust at 6f216a3, 52 input hashes checked | Scoped to core, hosted CI pending | Recheck on proof input changes |
 | T14 operations | Operations + independent review | in review | [Production images](../artifacts/hosting-gate.json), worker replacement, [loopback object storage](../tools/operations/storage-loopback.test.ts) and eight local validator suites | Recurring Free usage, remote restore and hosted CI | Measure approved deployment before opening |
-| T15 acceptance | Lead + evidence review | in review | [43 indexed files and 346 source inputs](../artifacts/evidence-index.json) at b553d7c, 344 Bun tests with 11,507 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
+| T15 acceptance | Lead + evidence review | in review | [44 indexed files and 353 source inputs](../artifacts/evidence-index.json) at 8d724b9, 392 Bun tests with 11,977 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 08:13 the local evidence check verified 44 files and 353 source inputs at 8d724b9. The complete release check exited 1 with all nine gates blocked. After adding per-account rent checks, all seven export tests passed with 108 assertions. A repeat scan covered 394 files, 20 restricted values and 278 relative links, with no matches or broken links.
+
+At 08:09 the combined run passed 392 tests across 52 files with 11,977 assertions. TypeScript, scoped formatting and diff checks passed. The scan found no matches for 20 restricted settings in 394 candidate files. All 271 relative links in 17 tracked Markdown files resolved.
+
+At 08:04–08:08 the [program](../artifacts/program-local.json), [deployment](../artifacts/deployment-local.json) and [CLI](../artifacts/cli-local.json) transcripts were refreshed on isolated disposable validators. The 22 Mollusk cases, 25 program transactions and eight enforcement probes passed. The combined run refused a stale SQLite snapshot after a fee-only rejection, recovered nine vaults, paid a different CLI beneficiary and rechecked all eight probes without signers. The deployment rerun verified a dropped write, its one replacement and 72 finalized receipts. The CLI reconciled all 14 signatures. All these signatures were local.
+
+Independent review identified the need to bind all fee and deposit effects, preserve legacy unsent expiry without allowing replay and put signing markers outside individual worktrees. The CLI, SDK and gate tests cover those corrections. [CLI funding](funding.md#independent-cli-fee-payer) is a proposal with no live debit. The worker journal and separate CLI identities still need permission.
 
 At 07:35 the suite passed 344 tests across 50 files with 11,507 assertions. TypeScript, formatting and diff checks passed. At 07:41 local verification passed at b553d7c. The full release check exited 1 with all nine gates blocked. No matches for 20 restricted settings were found across 386 candidate files.
 
@@ -66,6 +74,14 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
 ## Devnet and provider evidence
+
+### 15 December 2026 at 08:12 UTC
+
+The [repeat measurements](../artifacts/devnet/setup.json) checked per-account rent as well as the total. The simulated record received 1,328,700 lamports and each new token account received 754,475. The protected vault received zero. All follow-up reads matched through 533277913. The disposable gate and program validator runs passed again with the stricter code. The 49 program input hashes match the refreshed test report.
+
+### 15 December 2026 at 08:04 UTC
+
+Three [unsigned v0 setup simulations](program-tests.md#unsigned-devnet-setup) against the signed launch each used 901 bytes with one empty signature slot. Patient and Complete both required a simulated 4,351,600 lamports. Protecting the first source kept that holding intact, created no vault for it and reduced the debit to 3,597,125 lamports. All nine readbacks per case matched through slot 533276056. No signature, prompt, trade, approval or submission occurred.
 
 ### 15 December 2026 from 07:34 UTC
 
