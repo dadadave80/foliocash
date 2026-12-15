@@ -1,0 +1,1923 @@
+{
+  "scope": "Read-only Solana devnet and CoinGecko quotes. No simulated, submitted or confirmed trades.",
+  "checkedAt": "2026-12-15T07:36:36.159Z",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "registry": "5xfD3PvxqT4uF2Lygfybs7mBNjQazSqZrMhC3M4ePoZe",
+  "program": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+  "attestedReportHash": "e41822af1ec4111848311f8b5a1c29f4c45e38f50d9d0f3750499b5d48b93767",
+  "ownerDigest": "d236d5a5ccc054121b4673785d78d87abb560af36f626170cbf1d46792131a84",
+  "balances": [
+    "5000000000",
+    "5000000000",
+    "5000000000"
+  ],
+  "snapshot": {
+    "contextSlot": "533269051",
+    "accountDigest": "e76a15e5d478faf6595fc128161bf9117a78ca774e3c551722e5c78562751bd2",
+    "fetchedAt": 1797320195664,
+    "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+    "referenceObservationIds": [
+      "e77bb9e84d7c6f4880e301cd287f88260cba2dd45a91bed22c02779e1b9d734a",
+      "2e2b289ae6efbb2954483f518afc8a93f721b0222dee917049193f1fe53aa47c",
+      "0af546955b400dfb03ab8e8fc16292d61d2fcb513ed634b2f39f9f358f0efc1a"
+    ],
+    "id": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68"
+  },
+  "unixTimestamp": "1797320194",
+  "pools": [
+    {
+      "pool": "EbpvcFDBZVebXESoFEfVcDgkdisiKvcDiN8BFEEnxhas",
+      "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+      "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+      "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+      "sourceTokenIndex": 0,
+      "sourceVault": "87JU5BbWFDh5gCTGPp8sPuwqmbvhdmwUzyPZDZighMHJ",
+      "settlementVault": "DgCbP6akLN7M2zkPikdfgSaWhB3oT3o8MbuGgH9ByRb3",
+      "observation": "3LUb7vL2cXGtuRYr7Qn5fZS2wCQTp65ehsbLgn1CyAgM",
+      "sourceBalance": "5000000000000",
+      "settlementBalance": "5000000000000",
+      "sourceAccrued": {
+        "protocol": "0",
+        "fund": "0",
+        "creator": "0"
+      },
+      "settlementAccrued": {
+        "protocol": "0",
+        "fund": "0",
+        "creator": "0"
+      },
+      "sourceReserve": "5000000000000",
+      "settlementReserve": "5000000000000",
+      "tradeFeeRate": "2500",
+      "protocolFeeRate": "120000",
+      "fundFeeRate": "40000",
+      "creatorFeeRate": "2500",
+      "creatorFeeShareRate": "0",
+      "enableCreatorFee": false,
+      "feeOn": 0,
+      "openTime": "1797319267",
+      "status": 0
+    },
+    {
+      "pool": "B2BrSTGSURMv1Wbz6JrwZvwx2Q68whrFfs8dBXc2ArK1",
+      "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+      "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+      "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+      "sourceTokenIndex": 0,
+      "sourceVault": "6TthxPnr9Z3fKBcPtxdY4mu7eckWkA34UR66t25jRdPU",
+      "settlementVault": "EH5jQGCJZaptPfRQfHewAULaZVLjm3hvi4Z1VEUcDz2M",
+      "observation": "77DP4DEjhqEZzE2LbxkRJ95YmTv6eEeuG7aDn8rZUhjZ",
+      "sourceBalance": "1000000000000",
+      "settlementBalance": "1000000000000",
+      "sourceAccrued": {
+        "protocol": "0",
+        "fund": "0",
+        "creator": "0"
+      },
+      "settlementAccrued": {
+        "protocol": "0",
+        "fund": "0",
+        "creator": "0"
+      },
+      "sourceReserve": "1000000000000",
+      "settlementReserve": "1000000000000",
+      "tradeFeeRate": "2500",
+      "protocolFeeRate": "120000",
+      "fundFeeRate": "40000",
+      "creatorFeeRate": "2500",
+      "creatorFeeShareRate": "0",
+      "enableCreatorFee": false,
+      "feeOn": 0,
+      "openTime": "1797319276",
+      "status": 0
+    },
+    {
+      "pool": "CWRXup9hKwa3quYURvYZkqhHdM7ZCY53roEmNp4K1qrh",
+      "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+      "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+      "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+      "sourceTokenIndex": 0,
+      "sourceVault": "CsffPBNhHXK2ouREQeCrUeEMxkJJeqxq8hcDUu5tyq5e",
+      "settlementVault": "ArYgLWJAMt6djfqAX15mDHTmW8XiJ7kCUCVo8MhuMEA8",
+      "observation": "BqMLpefWiwAiqxEA9NqsN9m7at6ug4YNBCVr5f4MSkFo",
+      "sourceBalance": "5000000000",
+      "settlementBalance": "5000000000",
+      "sourceAccrued": {
+        "protocol": "0",
+        "fund": "0",
+        "creator": "0"
+      },
+      "settlementAccrued": {
+        "protocol": "0",
+        "fund": "0",
+        "creator": "0"
+      },
+      "sourceReserve": "5000000000",
+      "settlementReserve": "5000000000",
+      "tradeFeeRate": "2500",
+      "protocolFeeRate": "120000",
+      "fundFeeRate": "40000",
+      "creatorFeeRate": "2500",
+      "creatorFeeShareRate": "0",
+      "enableCreatorFee": false,
+      "feeOn": 0,
+      "openTime": "1797319281",
+      "status": 0
+    }
+  ],
+  "mapping": {
+    "version": 1,
+    "network": "devnet",
+    "referenceNetwork": "solana",
+    "scale": "1",
+    "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+    "sources": [
+      {
+        "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+        "sourceDecimals": 6,
+        "referenceSymbol": "JUP",
+        "referenceId": "jupiter-exchange-solana",
+        "referenceDecimals": 6,
+        "factorNum": "20000000000000000",
+        "factorDen": "3642221155215259",
+        "launch": {
+          "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+          "priceUsdDecimal": "0.18211105776076295",
+          "rawPrice": "0.18211105776076295",
+          "providerUpdatedAt": 1797319187,
+          "fetchedAt": 1797319213732,
+          "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+        }
+      },
+      {
+        "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+        "sourceDecimals": 6,
+        "referenceSymbol": "JTO",
+        "referenceId": "jito-governance-token",
+        "referenceDecimals": 9,
+        "factorNum": "3125000000000000",
+        "factorDen": "466832572218837",
+        "launch": {
+          "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+          "priceUsdDecimal": "0.14938642311002784",
+          "rawPrice": "0.14938642311002784",
+          "providerUpdatedAt": 1797319177,
+          "fetchedAt": 1797319213732,
+          "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+        }
+      },
+      {
+        "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+        "sourceDecimals": 6,
+        "referenceSymbol": "BONK",
+        "referenceId": "bonk",
+        "referenceDecimals": 5,
+        "factorNum": "10000000000000000000000",
+        "factorDen": "17662704682151597",
+        "launch": {
+          "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+          "priceUsdDecimal": "0.0000017662704682151597",
+          "rawPrice": "1.7662704682151597e-06",
+          "providerUpdatedAt": 1797319207,
+          "fetchedAt": 1797319213732,
+          "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+        }
+      }
+    ]
+  },
+  "references": [
+    {
+      "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+      "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+      "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+      "priceUsdDecimal": "0.1816976471993734",
+      "factorNum": "20000000000000000",
+      "factorDen": "3642221155215259",
+      "providerUpdatedAt": 1797320187,
+      "fetchedAt": 1797320195446,
+      "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana",
+      "id": "e77bb9e84d7c6f4880e301cd287f88260cba2dd45a91bed22c02779e1b9d734a"
+    },
+    {
+      "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+      "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+      "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+      "priceUsdDecimal": "0.14849492900260414",
+      "factorNum": "3125000000000000",
+      "factorDen": "466832572218837",
+      "providerUpdatedAt": 1797320187,
+      "fetchedAt": 1797320195446,
+      "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana",
+      "id": "2e2b289ae6efbb2954483f518afc8a93f721b0222dee917049193f1fe53aa47c"
+    },
+    {
+      "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+      "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+      "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+      "priceUsdDecimal": "0.0000017680639115777221",
+      "factorNum": "10000000000000000000000",
+      "factorDen": "17662704682151597",
+      "providerUpdatedAt": 1797320176,
+      "fetchedAt": 1797320195446,
+      "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana",
+      "id": "0af546955b400dfb03ab8e8fc16292d61d2fcb513ed634b2f39f9f358f0efc1a"
+    }
+  ],
+  "cases": [
+    {
+      "name": "mixed",
+      "terms": {
+        "target": "750000000",
+        "surplus": "7500000",
+        "expiresAtUnixSeconds": "1797323794",
+        "mode": "complete_only",
+        "caps": [
+          "500000000",
+          "500000000",
+          "500000000"
+        ],
+        "floors": [
+          {
+            "num": "17261276483940473",
+            "den": "18211105776076295"
+          },
+          {
+            "num": "12824562050224903",
+            "den": "13580583919093440"
+          },
+          {
+            "num": "335932143199767199",
+            "den": "353254093643031940"
+          }
+        ]
+      },
+      "result": {
+        "feasibility": "feasible",
+        "candidates": [
+          {
+            "id": "0a67dc0e4458e5ac6d71f8424c568fa5b0dc67c88536dfa387c73b5f50da9d8a",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141634",
+                "minOut": "251498628"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "500000000",
+                "minOut": "498501372"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.414605579365090709830958768905649958",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "eef6ee0418214e295fa77ceedd3fc458a350daf782a485073678425f28cf952c",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141635",
+                "minOut": "251498629"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "499999999",
+                "minOut": "498501371"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.414605575667487055968535774716298538",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "61e7753f372f4195d757c2e5cba70cb28bc1a354ecac5bc10dfb31bdb1ae2550",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141636",
+                "minOut": "251498630"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "499999998",
+                "minOut": "498501370"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.414605571969883402106112780526947119",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "37b976eec280fb9efb6c4563d47c1a16a6b70163024dc1974ca502fd0455a939",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141639",
+                "minOut": "251498633"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "499999995",
+                "minOut": "498501367"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.414605560877072440518843797958892861",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "f31949fd264366b81340bd4cc3ce58c7ac30ae1f575306de476030142608997b",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141645",
+                "minOut": "251498639"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "499999989",
+                "minOut": "498501361"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.414605538691450517344305832822784346",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "0cc37566d9d710c5d3745b54611829e5f7d1d442cbf1d879b38dc5616be16282",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141656",
+                "minOut": "251498650"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "499999978",
+                "minOut": "498501350"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.414605498017810324857652896739918734",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "0c7d772830d4e41ff50aebcb114e2a1fadabf6e8c01a0340bd885848a19f7901",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141678",
+                "minOut": "251498672"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "499999956",
+                "minOut": "498501328"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.41460541667052993988434702457418751",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "4c4ec44bc86ba8067daf0257c7276e4225749228c2fa534440fd351643c4e591",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "252141723",
+                "minOut": "251498717"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "499999911",
+                "minOut": "498501283"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-1.414605250278365516075312286053373643",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "aab2a1f4af0412c05bdb6fb92ddcaaf1e80cdf90f2a545d143023eeefbae65b5",
+            "requiredCash": "750000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "minOut": "498700254"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "251992897",
+                "minOut": "251299746"
+              }
+            ],
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "-0.645972961061252423118148842574335218",
+            "feasibility": "feasible",
+            "reasons": [
+              "Feasible greedy baseline"
+            ],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "greedy"
+          }
+        ],
+        "reasons": [
+          "Test C cannot sell its entire cap at the fixed floor with current liquidity, fees and rounding."
+        ],
+        "snapshot": {
+          "id": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+          "contextSlot": "533269051",
+          "accountDigest": "e76a15e5d478faf6595fc128161bf9117a78ca774e3c551722e5c78562751bd2",
+          "fetchedAt": 1797320195664,
+          "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+          "referenceObservationIds": [
+            "e77bb9e84d7c6f4880e301cd287f88260cba2dd45a91bed22c02779e1b9d734a",
+            "2e2b289ae6efbb2954483f518afc8a93f721b0222dee917049193f1fe53aa47c",
+            "0af546955b400dfb03ab8e8fc16292d61d2fcb513ed634b2f39f9f358f0efc1a"
+          ]
+        },
+        "evaluated": 221,
+        "elapsedMs": 18,
+        "searchTruncated": false
+      },
+      "expectedOutcomeObserved": true,
+      "details": [
+        {
+          "id": "0a67dc0e4458e5ac6d71f8424c568fa5b0dc67c88536dfa387c73b5f50da9d8a",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141634",
+              "netOut": "251498628",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "500000000",
+              "netOut": "498501372",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.414605579365090709830958768905649958",
+          "exactCost": {
+            "num": "-1013018787168074808785061464548668682424942310188672",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858366",
+            "4500000000",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858366",
+            "0",
+            "500000000"
+          ]
+        },
+        {
+          "id": "eef6ee0418214e295fa77ceedd3fc458a350daf782a485073678425f28cf952c",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141635",
+              "netOut": "251498629",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "499999999",
+              "netOut": "498501371",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.414605575667487055968535774716298538",
+          "exactCost": {
+            "num": "-1013018784520169255814505906149362636259039500723071",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858365",
+            "4500000001",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858365",
+            "1",
+            "500000000"
+          ]
+        },
+        {
+          "id": "61e7753f372f4195d757c2e5cba70cb28bc1a354ecac5bc10dfb31bdb1ae2550",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141636",
+              "netOut": "251498630",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "499999998",
+              "netOut": "498501370",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.414605571969883402106112780526947119",
+          "exactCost": {
+            "num": "-1013018781872263702843950347750056590093136691257470",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858364",
+            "4500000002",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858364",
+            "2",
+            "500000000"
+          ]
+        },
+        {
+          "id": "37b976eec280fb9efb6c4563d47c1a16a6b70163024dc1974ca502fd0455a939",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141639",
+              "netOut": "251498633",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "499999995",
+              "netOut": "498501367",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.414605560877072440518843797958892861",
+          "exactCost": {
+            "num": "-1013018773928547043932283672552138451595428262860667",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858361",
+            "4500000005",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858361",
+            "5",
+            "500000000"
+          ]
+        },
+        {
+          "id": "f31949fd264366b81340bd4cc3ce58c7ac30ae1f575306de476030142608997b",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141645",
+              "netOut": "251498639",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "499999989",
+              "netOut": "498501361",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.414605538691450517344305832822784346",
+          "exactCost": {
+            "num": "-1013018758041113726108950322156302174600011406067061",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858355",
+            "4500000011",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858355",
+            "11",
+            "500000000"
+          ]
+        },
+        {
+          "id": "0cc37566d9d710c5d3745b54611829e5f7d1d442cbf1d879b38dc5616be16282",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141656",
+              "netOut": "251498650",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "499999978",
+              "netOut": "498501350",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.414605498017810324857652896739918734",
+          "exactCost": {
+            "num": "-1013018728914152643432839179763935666775080501945450",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858344",
+            "4500000022",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858344",
+            "22",
+            "500000000"
+          ]
+        },
+        {
+          "id": "0c7d772830d4e41ff50aebcb114e2a1fadabf6e8c01a0340bd885848a19f7901",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141678",
+              "netOut": "251498672",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "499999956",
+              "netOut": "498501328",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.41460541667052993988434702457418751",
+          "exactCost": {
+            "num": "-1013018670660230478080616894979202651125218693702228",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858322",
+            "4500000044",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858322",
+            "44",
+            "500000000"
+          ]
+        },
+        {
+          "id": "4c4ec44bc86ba8067daf0257c7276e4225749228c2fa534440fd351643c4e591",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "252141723",
+              "netOut": "251498717",
+              "tradeFee": "630355",
+              "protocolFee": "75642",
+              "fundFee": "25214",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "499999911",
+              "netOut": "498501283",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-1.414605250278365516075312286053373643",
+          "exactCost": {
+            "num": "-1013018551504480594405616767010430573659592267750183",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4747858277",
+            "4500000089",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "247858277",
+            "89",
+            "500000000"
+          ]
+        },
+        {
+          "id": "aab2a1f4af0412c05bdb6fb92ddcaaf1e80cdf90f2a545d143023eeefbae65b5",
+          "requiredCash": "750000000",
+          "quotedNet": "750000000",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "500000000",
+              "netOut": "498700254",
+              "tradeFee": "1250000",
+              "protocolFee": "150000",
+              "fundFee": "50000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 1,
+              "amountIn": "251992897",
+              "netOut": "251299746",
+              "tradeFee": "629983",
+              "protocolFee": "75597",
+              "fundFee": "25199",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "-0.645972961061252423118148842574335218",
+          "exactCost": {
+            "num": "-462590247842329867082344159251347678676043745379073",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "4500000000",
+            "4748007103",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "0",
+            "248007103",
+            "500000000"
+          ]
+        }
+      ],
+      "sensitivity": {
+        "scope": "Re-score the same displayed feasible input vectors with launch and current observations, keeping devnet quotes fixed.",
+        "atLaunch": {
+          "commonDenominator": "1000000",
+          "tiedWinners": [
+            "aab2a1f4af0412c05bdb6fb92ddcaaf1e80cdf90f2a545d143023eeefbae65b5"
+          ],
+          "ordered": [
+            {
+              "id": "aab2a1f4af0412c05bdb6fb92ddcaaf1e80cdf90f2a545d143023eeefbae65b5",
+              "num": "1992897",
+              "costDecimal": "1.992897"
+            },
+            {
+              "id": "0a67dc0e4458e5ac6d71f8424c568fa5b0dc67c88536dfa387c73b5f50da9d8a",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            },
+            {
+              "id": "eef6ee0418214e295fa77ceedd3fc458a350daf782a485073678425f28cf952c",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            },
+            {
+              "id": "61e7753f372f4195d757c2e5cba70cb28bc1a354ecac5bc10dfb31bdb1ae2550",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            },
+            {
+              "id": "37b976eec280fb9efb6c4563d47c1a16a6b70163024dc1974ca502fd0455a939",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            },
+            {
+              "id": "f31949fd264366b81340bd4cc3ce58c7ac30ae1f575306de476030142608997b",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            },
+            {
+              "id": "0cc37566d9d710c5d3745b54611829e5f7d1d442cbf1d879b38dc5616be16282",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            },
+            {
+              "id": "0c7d772830d4e41ff50aebcb114e2a1fadabf6e8c01a0340bd885848a19f7901",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            },
+            {
+              "id": "4c4ec44bc86ba8067daf0257c7276e4225749228c2fa534440fd351643c4e591",
+              "num": "2141634",
+              "costDecimal": "2.141634"
+            }
+          ]
+        },
+        "current": {
+          "commonDenominator": "716113948612264209772609127376028213902082896000000",
+          "tiedWinners": [
+            "0a67dc0e4458e5ac6d71f8424c568fa5b0dc67c88536dfa387c73b5f50da9d8a"
+          ],
+          "ordered": [
+            {
+              "id": "0a67dc0e4458e5ac6d71f8424c568fa5b0dc67c88536dfa387c73b5f50da9d8a",
+              "num": "-1013018787168074808785061464548668682424942310188672",
+              "costDecimal": "-1.414605579365090709830958768905649958"
+            },
+            {
+              "id": "eef6ee0418214e295fa77ceedd3fc458a350daf782a485073678425f28cf952c",
+              "num": "-1013018784520169255814505906149362636259039500723071",
+              "costDecimal": "-1.414605575667487055968535774716298538"
+            },
+            {
+              "id": "61e7753f372f4195d757c2e5cba70cb28bc1a354ecac5bc10dfb31bdb1ae2550",
+              "num": "-1013018781872263702843950347750056590093136691257470",
+              "costDecimal": "-1.414605571969883402106112780526947119"
+            },
+            {
+              "id": "37b976eec280fb9efb6c4563d47c1a16a6b70163024dc1974ca502fd0455a939",
+              "num": "-1013018773928547043932283672552138451595428262860667",
+              "costDecimal": "-1.414605560877072440518843797958892861"
+            },
+            {
+              "id": "f31949fd264366b81340bd4cc3ce58c7ac30ae1f575306de476030142608997b",
+              "num": "-1013018758041113726108950322156302174600011406067061",
+              "costDecimal": "-1.414605538691450517344305832822784346"
+            },
+            {
+              "id": "0cc37566d9d710c5d3745b54611829e5f7d1d442cbf1d879b38dc5616be16282",
+              "num": "-1013018728914152643432839179763935666775080501945450",
+              "costDecimal": "-1.414605498017810324857652896739918734"
+            },
+            {
+              "id": "0c7d772830d4e41ff50aebcb114e2a1fadabf6e8c01a0340bd885848a19f7901",
+              "num": "-1013018670660230478080616894979202651125218693702228",
+              "costDecimal": "-1.41460541667052993988434702457418751"
+            },
+            {
+              "id": "4c4ec44bc86ba8067daf0257c7276e4225749228c2fa534440fd351643c4e591",
+              "num": "-1013018551504480594405616767010430573659592267750183",
+              "costDecimal": "-1.414605250278365516075312286053373643"
+            },
+            {
+              "id": "aab2a1f4af0412c05bdb6fb92ddcaaf1e80cdf90f2a545d143023eeefbae65b5",
+              "num": "-462590247842329867082344159251347678676043745379073",
+              "costDecimal": "-0.645972961061252423118148842574335218"
+            }
+          ]
+        },
+        "topSetChanged": true
+      }
+    },
+    {
+      "name": "protected_shallow",
+      "terms": {
+        "target": "650000000",
+        "surplus": "6500000",
+        "expiresAtUnixSeconds": "1797323794",
+        "mode": "complete_only",
+        "caps": [
+          "0",
+          "450000000",
+          "500000000"
+        ],
+        "floors": [
+          {
+            "num": "0",
+            "den": "1"
+          },
+          {
+            "num": "12824562050224903",
+            "den": "13580583919093440"
+          },
+          {
+            "num": "335932143199767199",
+            "den": "353254093643031940"
+          }
+        ]
+      },
+      "result": {
+        "feasibility": "feasible",
+        "candidates": [
+          {
+            "id": "124e8b720f68e1fe6d425e2cf2212bca440923b0ba5bb1478ddf56b4bc01ac5d",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "450000000",
+                "minOut": "448673601"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298714",
+                "minOut": "201326399"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826780759665722368516926623417715261",
+            "feasibility": "feasible",
+            "reasons": [
+              "Feasible greedy baseline"
+            ],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "greedy"
+          },
+          {
+            "id": "4d4dee1768a2d7d6bd857574107339c03625930f9233e3a0f6e57e6e7593f29b",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "449999999",
+                "minOut": "448673600"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298715",
+                "minOut": "201326400"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826780766648811724326873686122324479",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "deb9535130efb5716754c83dac00e87c210e705187cf439982c9ad0ac9291ed0",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "449999998",
+                "minOut": "448673599"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298716",
+                "minOut": "201326401"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826780773631901080136820748826933698",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "cb14c502fcd117d8c8f60cc3e7f8db4ce055ebe8f5ed4d6b41c93d6df62a6ecf",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "449999996",
+                "minOut": "448673597"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298718",
+                "minOut": "201326403"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826780787598079791756714874236152135",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "5d5f83d112809f1e0a3ad30e198bad5a9ca4e03d29c413649ba14cd8a4875914",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "449999991",
+                "minOut": "448673592"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298723",
+                "minOut": "201326408"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826780822513526570806450187759198229",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "70849b0f4c21db62498ffb9c1057dd403a211609ce4e6d224ca80bfc342766b7",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "449999981",
+                "minOut": "448673582"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298734",
+                "minOut": "201326418"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826781893359804462639756538638005273",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "d44e08381416493afae3b4ae3dd4d0a7a09544e5cd753b52a9b344e50e0f67f4",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "449999962",
+                "minOut": "448673563"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298755",
+                "minOut": "201326437"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826784028069270890496422177691010143",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          },
+          {
+            "id": "ebe2a11291f2586363546905ef2c2a41f079926001a26b127812779945f8dd5d",
+            "requiredCash": "650000000",
+            "kind": "complete",
+            "legs": [
+              {
+                "sourceIndex": 1,
+                "amountIn": "449999923",
+                "minOut": "448673524"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "210298797",
+                "minOut": "201326476"
+              }
+            ],
+            "quotedNet": "650000000",
+            "benchmarkCostDecimal": "7.826787303455908768285864794668914245",
+            "feasibility": "feasible",
+            "reasons": [],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "search"
+          }
+        ],
+        "reasons": [
+          "Test A is protected.",
+          "Test C cannot sell its entire cap at the fixed floor with current liquidity, fees and rounding."
+        ],
+        "snapshot": {
+          "id": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+          "contextSlot": "533269051",
+          "accountDigest": "e76a15e5d478faf6595fc128161bf9117a78ca774e3c551722e5c78562751bd2",
+          "fetchedAt": 1797320195664,
+          "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+          "referenceObservationIds": [
+            "e77bb9e84d7c6f4880e301cd287f88260cba2dd45a91bed22c02779e1b9d734a",
+            "2e2b289ae6efbb2954483f518afc8a93f721b0222dee917049193f1fe53aa47c",
+            "0af546955b400dfb03ab8e8fc16292d61d2fcb513ed634b2f39f9f358f0efc1a"
+          ]
+        },
+        "evaluated": 28,
+        "elapsedMs": 6,
+        "searchTruncated": false
+      },
+      "expectedOutcomeObserved": true,
+      "details": [
+        {
+          "id": "124e8b720f68e1fe6d425e2cf2212bca440923b0ba5bb1478ddf56b4bc01ac5d",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "450000000",
+              "netOut": "448673601",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298714",
+              "netOut": "201326399",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826780759665722368516926623417715261",
+          "exactCost": {
+            "num": "5604866874726717342470762092384412871614146667666592",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000000",
+            "4789701286"
+          ],
+          "remainingCaps": [
+            "0",
+            "0",
+            "289701286"
+          ]
+        },
+        {
+          "id": "4d4dee1768a2d7d6bd857574107339c03625930f9233e3a0f6e57e6e7593f29b",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "449999999",
+              "netOut": "448673600",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298715",
+              "netOut": "201326400",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826780766648811724326873686122324479",
+          "exactCost": {
+            "num": "5604866879727405034572095707335309503244682740276529",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000001",
+            "4789701285"
+          ],
+          "remainingCaps": [
+            "0",
+            "1",
+            "289701285"
+          ]
+        },
+        {
+          "id": "deb9535130efb5716754c83dac00e87c210e705187cf439982c9ad0ac9291ed0",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "449999998",
+              "netOut": "448673599",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298716",
+              "netOut": "201326401",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826780773631901080136820748826933698",
+          "exactCost": {
+            "num": "5604866884728092726673429322286206134875218812886466",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000002",
+            "4789701284"
+          ],
+          "remainingCaps": [
+            "0",
+            "2",
+            "289701284"
+          ]
+        },
+        {
+          "id": "cb14c502fcd117d8c8f60cc3e7f8db4ce055ebe8f5ed4d6b41c93d6df62a6ecf",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "449999996",
+              "netOut": "448673597",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298718",
+              "netOut": "201326403",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826780787598079791756714874236152135",
+          "exactCost": {
+            "num": "5604866894729468110876096552187999398136290958106340",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000004",
+            "4789701282"
+          ],
+          "remainingCaps": [
+            "0",
+            "4",
+            "289701282"
+          ]
+        },
+        {
+          "id": "5d5f83d112809f1e0a3ad30e198bad5a9ca4e03d29c413649ba14cd8a4875914",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "449999991",
+              "netOut": "448673592",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298723",
+              "netOut": "201326408",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826780822513526570806450187759198229",
+          "exactCost": {
+            "num": "5604866919732906571382764626942482556288971321156025",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000009",
+            "4789701277"
+          ],
+          "remainingCaps": [
+            "0",
+            "9",
+            "289701277"
+          ]
+        },
+        {
+          "id": "70849b0f4c21db62498ffb9c1057dd403a211609ce4e6d224ca80bfc342766b7",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "449999981",
+              "netOut": "448673582",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298734",
+              "netOut": "201326418",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826781893359804462639756538638005273",
+          "exactCost": {
+            "num": "5604867686580862989249480717146893527112458430646323",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000019",
+            "4789701266"
+          ],
+          "remainingCaps": [
+            "0",
+            "19",
+            "289701266"
+          ]
+        },
+        {
+          "id": "d44e08381416493afae3b4ae3dd4d0a7a09544e5cd753b52a9b344e50e0f67f4",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "449999962",
+              "netOut": "448673563",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298755",
+              "netOut": "201326437",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826784028069270890496422177691010143",
+          "exactCost": {
+            "num": "5604869215276088132881579282604818837128896577016982",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000038",
+            "4789701245"
+          ],
+          "remainingCaps": [
+            "0",
+            "38",
+            "289701245"
+          ]
+        },
+        {
+          "id": "ebe2a11291f2586363546905ef2c2a41f079926001a26b127812779945f8dd5d",
+          "requiredCash": "650000000",
+          "quotedNet": "650000000",
+          "fees": [
+            {
+              "sourceIndex": 1,
+              "amountIn": "449999923",
+              "netOut": "448673524",
+              "tradeFee": "1125000",
+              "protocolFee": "135000",
+              "fundFee": "45000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            },
+            {
+              "sourceIndex": 2,
+              "amountIn": "210298797",
+              "netOut": "201326476",
+              "tradeFee": "525747",
+              "protocolFee": "63089",
+              "fundFee": "21029",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "7.826787303455908768285864794668914245",
+          "exactCost": {
+            "num": "5604871560826146615393730087776121434274182558977309",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "0",
+          "residualHoldings": [
+            "5000000000",
+            "4550000077",
+            "4789701203"
+          ],
+          "remainingCaps": [
+            "0",
+            "77",
+            "289701203"
+          ]
+        }
+      ],
+      "sensitivity": {
+        "scope": "Re-score the same displayed feasible input vectors with launch and current observations, keeping devnet quotes fixed.",
+        "atLaunch": {
+          "commonDenominator": "1000000",
+          "tiedWinners": [
+            "124e8b720f68e1fe6d425e2cf2212bca440923b0ba5bb1478ddf56b4bc01ac5d",
+            "4d4dee1768a2d7d6bd857574107339c03625930f9233e3a0f6e57e6e7593f29b",
+            "deb9535130efb5716754c83dac00e87c210e705187cf439982c9ad0ac9291ed0",
+            "cb14c502fcd117d8c8f60cc3e7f8db4ce055ebe8f5ed4d6b41c93d6df62a6ecf",
+            "5d5f83d112809f1e0a3ad30e198bad5a9ca4e03d29c413649ba14cd8a4875914"
+          ],
+          "ordered": [
+            {
+              "id": "124e8b720f68e1fe6d425e2cf2212bca440923b0ba5bb1478ddf56b4bc01ac5d",
+              "num": "10298714",
+              "costDecimal": "10.298714"
+            },
+            {
+              "id": "4d4dee1768a2d7d6bd857574107339c03625930f9233e3a0f6e57e6e7593f29b",
+              "num": "10298714",
+              "costDecimal": "10.298714"
+            },
+            {
+              "id": "deb9535130efb5716754c83dac00e87c210e705187cf439982c9ad0ac9291ed0",
+              "num": "10298714",
+              "costDecimal": "10.298714"
+            },
+            {
+              "id": "cb14c502fcd117d8c8f60cc3e7f8db4ce055ebe8f5ed4d6b41c93d6df62a6ecf",
+              "num": "10298714",
+              "costDecimal": "10.298714"
+            },
+            {
+              "id": "5d5f83d112809f1e0a3ad30e198bad5a9ca4e03d29c413649ba14cd8a4875914",
+              "num": "10298714",
+              "costDecimal": "10.298714"
+            },
+            {
+              "id": "70849b0f4c21db62498ffb9c1057dd403a211609ce4e6d224ca80bfc342766b7",
+              "num": "10298715",
+              "costDecimal": "10.298715"
+            },
+            {
+              "id": "d44e08381416493afae3b4ae3dd4d0a7a09544e5cd753b52a9b344e50e0f67f4",
+              "num": "10298717",
+              "costDecimal": "10.298717"
+            },
+            {
+              "id": "ebe2a11291f2586363546905ef2c2a41f079926001a26b127812779945f8dd5d",
+              "num": "10298720",
+              "costDecimal": "10.29872"
+            }
+          ]
+        },
+        "current": {
+          "commonDenominator": "716113948612264209772609127376028213902082896000000",
+          "tiedWinners": [
+            "124e8b720f68e1fe6d425e2cf2212bca440923b0ba5bb1478ddf56b4bc01ac5d"
+          ],
+          "ordered": [
+            {
+              "id": "124e8b720f68e1fe6d425e2cf2212bca440923b0ba5bb1478ddf56b4bc01ac5d",
+              "num": "5604866874726717342470762092384412871614146667666592",
+              "costDecimal": "7.826780759665722368516926623417715261"
+            },
+            {
+              "id": "4d4dee1768a2d7d6bd857574107339c03625930f9233e3a0f6e57e6e7593f29b",
+              "num": "5604866879727405034572095707335309503244682740276529",
+              "costDecimal": "7.826780766648811724326873686122324479"
+            },
+            {
+              "id": "deb9535130efb5716754c83dac00e87c210e705187cf439982c9ad0ac9291ed0",
+              "num": "5604866884728092726673429322286206134875218812886466",
+              "costDecimal": "7.826780773631901080136820748826933698"
+            },
+            {
+              "id": "cb14c502fcd117d8c8f60cc3e7f8db4ce055ebe8f5ed4d6b41c93d6df62a6ecf",
+              "num": "5604866894729468110876096552187999398136290958106340",
+              "costDecimal": "7.826780787598079791756714874236152135"
+            },
+            {
+              "id": "5d5f83d112809f1e0a3ad30e198bad5a9ca4e03d29c413649ba14cd8a4875914",
+              "num": "5604866919732906571382764626942482556288971321156025",
+              "costDecimal": "7.826780822513526570806450187759198229"
+            },
+            {
+              "id": "70849b0f4c21db62498ffb9c1057dd403a211609ce4e6d224ca80bfc342766b7",
+              "num": "5604867686580862989249480717146893527112458430646323",
+              "costDecimal": "7.826781893359804462639756538638005273"
+            },
+            {
+              "id": "d44e08381416493afae3b4ae3dd4d0a7a09544e5cd753b52a9b344e50e0f67f4",
+              "num": "5604869215276088132881579282604818837128896577016982",
+              "costDecimal": "7.826784028069270890496422177691010143"
+            },
+            {
+              "id": "ebe2a11291f2586363546905ef2c2a41f079926001a26b127812779945f8dd5d",
+              "num": "5604871560826146615393730087776121434274182558977309",
+              "costDecimal": "7.826787303455908768285864794668914245"
+            }
+          ]
+        },
+        "topSetChanged": true
+      }
+    },
+    {
+      "name": "complete_shortfall",
+      "terms": {
+        "target": "750000000",
+        "surplus": "7500000",
+        "expiresAtUnixSeconds": "1797323794",
+        "mode": "complete_only",
+        "caps": [
+          "200000000",
+          "200000000",
+          "200000000"
+        ],
+        "floors": [
+          {
+            "num": "17261276483940473",
+            "den": "18211105776076295"
+          },
+          {
+            "num": "12824562050224903",
+            "den": "13580583919093440"
+          },
+          {
+            "num": "335932143199767199",
+            "den": "353254093643031940"
+          }
+        ]
+      },
+      "result": {
+        "feasibility": "no_plan_found",
+        "candidates": [],
+        "reasons": [
+          "The observed limits, liquidity and floors leave a shortfall at the evaluated sale boundaries.",
+          "No qualifying plan was found in the bounded search."
+        ],
+        "snapshot": {
+          "id": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+          "contextSlot": "533269051",
+          "accountDigest": "e76a15e5d478faf6595fc128161bf9117a78ca774e3c551722e5c78562751bd2",
+          "fetchedAt": 1797320195664,
+          "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+          "referenceObservationIds": [
+            "e77bb9e84d7c6f4880e301cd287f88260cba2dd45a91bed22c02779e1b9d734a",
+            "2e2b289ae6efbb2954483f518afc8a93f721b0222dee917049193f1fe53aa47c",
+            "0af546955b400dfb03ab8e8fc16292d61d2fcb513ed634b2f39f9f358f0efc1a"
+          ]
+        },
+        "evaluated": 0,
+        "elapsedMs": 6,
+        "searchTruncated": false
+      },
+      "expectedOutcomeObserved": true,
+      "details": [],
+      "sensitivity": {
+        "scope": "Re-score the same displayed feasible input vectors with launch and current observations, keeping devnet quotes fixed.",
+        "atLaunch": {
+          "commonDenominator": "1000000",
+          "tiedWinners": [],
+          "ordered": []
+        },
+        "current": {
+          "commonDenominator": "716113948612264209772609127376028213902082896000000",
+          "tiedWinners": [],
+          "ordered": []
+        },
+        "topSetChanged": null
+      }
+    },
+    {
+      "name": "patient_small",
+      "terms": {
+        "target": "750000000",
+        "surplus": "7500000",
+        "expiresAtUnixSeconds": "1797323794",
+        "mode": "patient",
+        "caps": [
+          "60000000",
+          "0",
+          "0"
+        ],
+        "floors": [
+          {
+            "num": "17261276483940473",
+            "den": "18211105776076295"
+          },
+          {
+            "num": "0",
+            "den": "1"
+          },
+          {
+            "num": "0",
+            "den": "1"
+          }
+        ]
+      },
+      "result": {
+        "feasibility": "feasible",
+        "candidates": [
+          {
+            "id": "e7a4d4d9d44e7742888486aca0607f01e6ef7053c2ca6ac9476c38c3b55b3994",
+            "requiredCash": "59849283",
+            "kind": "partial",
+            "legs": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "60000000",
+                "minOut": "59849283"
+              }
+            ],
+            "quotedNet": "59849283",
+            "benchmarkCostDecimal": "0.0145109179071786993190474235118985164",
+            "feasibility": "feasible",
+            "reasons": [
+              "Feasible single baseline",
+              "Feasible greedy baseline",
+              "Feasible proportional baseline"
+            ],
+            "snapshotId": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+            "searchTruncated": false,
+            "baseline": "single"
+          }
+        ],
+        "reasons": [
+          "Test B is protected.",
+          "Test C is protected.",
+          "The observed limits, liquidity and floors leave a shortfall at the evaluated sale boundaries."
+        ],
+        "snapshot": {
+          "id": "42603d82e38febb431a1e7a5539a78a4d0545d73b2bff85f038c432875c13d68",
+          "contextSlot": "533269051",
+          "accountDigest": "e76a15e5d478faf6595fc128161bf9117a78ca774e3c551722e5c78562751bd2",
+          "fetchedAt": 1797320195664,
+          "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+          "referenceObservationIds": [
+            "e77bb9e84d7c6f4880e301cd287f88260cba2dd45a91bed22c02779e1b9d734a",
+            "2e2b289ae6efbb2954483f518afc8a93f721b0222dee917049193f1fe53aa47c",
+            "0af546955b400dfb03ab8e8fc16292d61d2fcb513ed634b2f39f9f358f0efc1a"
+          ]
+        },
+        "evaluated": 21,
+        "elapsedMs": 3,
+        "searchTruncated": false
+      },
+      "expectedOutcomeObserved": true,
+      "details": [
+        {
+          "id": "e7a4d4d9d44e7742888486aca0607f01e6ef7053c2ca6ac9476c38c3b55b3994",
+          "requiredCash": "59849283",
+          "quotedNet": "59849283",
+          "fees": [
+            {
+              "sourceIndex": 0,
+              "amountIn": "60000000",
+              "netOut": "59849283",
+              "tradeFee": "150000",
+              "protocolFee": "18000",
+              "fundFee": "6000",
+              "creatorFee": "0",
+              "creatorFeeSide": "source"
+            }
+          ],
+          "benchmarkCostDecimal": "0.0145109179071786993190474235118985164",
+          "exactCost": {
+            "num": "10391470720498151596381931432249597404501987836432",
+            "den": "716113948612264209772609127376028213902082896000000"
+          },
+          "finalSurplus": "0",
+          "remainingCash": "690150717",
+          "residualHoldings": [
+            "4940000000",
+            "5000000000",
+            "5000000000"
+          ],
+          "remainingCaps": [
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      ],
+      "sensitivity": {
+        "scope": "Re-score the same displayed feasible input vectors with launch and current observations, keeping devnet quotes fixed.",
+        "atLaunch": {
+          "commonDenominator": "1000000",
+          "tiedWinners": [
+            "e7a4d4d9d44e7742888486aca0607f01e6ef7053c2ca6ac9476c38c3b55b3994"
+          ],
+          "ordered": [
+            {
+              "id": "e7a4d4d9d44e7742888486aca0607f01e6ef7053c2ca6ac9476c38c3b55b3994",
+              "num": "150717",
+              "costDecimal": "0.150717"
+            }
+          ]
+        },
+        "current": {
+          "commonDenominator": "716113948612264209772609127376028213902082896000000",
+          "tiedWinners": [
+            "e7a4d4d9d44e7742888486aca0607f01e6ef7053c2ca6ac9476c38c3b55b3994"
+          ],
+          "ordered": [
+            {
+              "id": "e7a4d4d9d44e7742888486aca0607f01e6ef7053c2ca6ac9476c38c3b55b3994",
+              "num": "10391470720498151596381931432249597404501987836432",
+              "costDecimal": "0.0145109179071786993190474235118985164"
+            }
+          ]
+        },
+        "topSetChanged": false
+      }
+    }
+  ],
+  "status": "observed",
+  "executionAndRecovery": "not_checked"
+}

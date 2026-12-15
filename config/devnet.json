@@ -1,0 +1,53 @@
+{
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "registry": {
+    "version": 1,
+    "network": "devnet",
+    "tokenProgram": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+    "associatedTokenProgram": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+    "cpmmProgram": "DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb",
+    "cpmmAuthority": "CXniRufdq5xL8t8jZAPxsPZDpuudwuJSPWnbcD5Y5Nxq",
+    "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+    "settlementDecimals": 6,
+    "sources": [
+      {
+        "mint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+        "decimals": 6,
+        "pool": "EbpvcFDBZVebXESoFEfVcDgkdisiKvcDiN8BFEEnxhas",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceVault": "87JU5BbWFDh5gCTGPp8sPuwqmbvhdmwUzyPZDZighMHJ",
+        "settlementVault": "DgCbP6akLN7M2zkPikdfgSaWhB3oT3o8MbuGgH9ByRb3",
+        "observation": "3LUb7vL2cXGtuRYr7Qn5fZS2wCQTp65ehsbLgn1CyAgM",
+        "sourceTokenIndex": 0
+      },
+      {
+        "mint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+        "decimals": 6,
+        "pool": "B2BrSTGSURMv1Wbz6JrwZvwx2Q68whrFfs8dBXc2ArK1",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceVault": "6TthxPnr9Z3fKBcPtxdY4mu7eckWkA34UR66t25jRdPU",
+        "settlementVault": "EH5jQGCJZaptPfRQfHewAULaZVLjm3hvi4Z1VEUcDz2M",
+        "observation": "77DP4DEjhqEZzE2LbxkRJ95YmTv6eEeuG7aDn8rZUhjZ",
+        "sourceTokenIndex": 0
+      },
+      {
+        "mint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+        "decimals": 6,
+        "pool": "CWRXup9hKwa3quYURvYZkqhHdM7ZCY53roEmNp4K1qrh",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceVault": "CsffPBNhHXK2ouREQeCrUeEMxkJJeqxq8hcDUu5tyq5e",
+        "settlementVault": "ArYgLWJAMt6djfqAX15mDHTmW8XiJ7kCUCVo8MhuMEA8",
+        "observation": "BqMLpefWiwAiqxEA9NqsN9m7at6ug4YNBCVr5f4MSkFo",
+        "sourceTokenIndex": 0
+      }
+    ],
+    "address": "5xfD3PvxqT4uF2Lygfybs7mBNjQazSqZrMhC3M4ePoZe",
+    "programAddress": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+    "bump": 255,
+    "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+    "clientMetadata": {
+      "lookupTableAddress": "4KxeBMJ4LsagwMu2pViiCLUwXaYQ54rHwsVSbKnprKTC"
+    }
+  },
+  "planner": "EjaH6cPNcir8DdSfNSpwszU1KB8hTQ1xSN5Zu8SyhDrL"
+}

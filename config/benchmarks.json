@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "network": "devnet",
+  "referenceNetwork": "solana",
+  "scale": "1",
+  "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+  "sources": [
+    {
+      "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+      "sourceDecimals": 6,
+      "referenceSymbol": "JUP",
+      "referenceId": "jupiter-exchange-solana",
+      "referenceDecimals": 6,
+      "factorNum": "20000000000000000",
+      "factorDen": "3642221155215259",
+      "launch": {
+        "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        "priceUsdDecimal": "0.18211105776076295",
+        "rawPrice": "0.18211105776076295",
+        "providerUpdatedAt": 1797319187,
+        "fetchedAt": 1797319213732,
+        "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+      }
+    },
+    {
+      "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+      "sourceDecimals": 6,
+      "referenceSymbol": "JTO",
+      "referenceId": "jito-governance-token",
+      "referenceDecimals": 9,
+      "factorNum": "3125000000000000",
+      "factorDen": "466832572218837",
+      "launch": {
+        "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+        "priceUsdDecimal": "0.14938642311002784",
+        "rawPrice": "0.14938642311002784",
+        "providerUpdatedAt": 1797319177,
+        "fetchedAt": 1797319213732,
+        "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+      }
+    },
+    {
+      "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+      "sourceDecimals": 6,
+      "referenceSymbol": "BONK",
+      "referenceId": "bonk",
+      "referenceDecimals": 5,
+      "factorNum": "10000000000000000000000",
+      "factorDen": "17662704682151597",
+      "launch": {
+        "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        "priceUsdDecimal": "0.0000017662704682151597",
+        "rawPrice": "1.7662704682151597e-06",
+        "providerUpdatedAt": 1797319207,
+        "fetchedAt": 1797319213732,
+        "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+      }
+    }
+  ]
+}

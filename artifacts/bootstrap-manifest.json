@@ -1,0 +1,2811 @@
+{
+  "inputHash": "249ef21ebdfe16885083858cb568a2f7eea151ffe25f917d3c656c8cbfa13ad8",
+  "benchmarkHash": "cda65e3862938c922cfe88d5e69f579a19ca93113df55d234ea72722749353c5",
+  "configHash": "eb3436ef23713ada224711138e88dff606c28413c5f4eb16f73940108e39336a",
+  "budgetHash": "b8267ae6cbf6df2df2f4d0ca32b30ea5efb3fec4497887f329c373df71010862",
+  "cpmm": {
+    "program": "DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb",
+    "programData": "3KvTa2fYhMxMZNfHho5oX34yLQLwRauoU2JScBkugvXF",
+    "deployedAtSlot": "515685818",
+    "upgradeAuthority": "DRayw6sn9fCvbhx5ZLtAVGAgAk6qAAX7UT7urzkXTeM5",
+    "sha256": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1"
+  },
+  "cpmmRead": "533268603",
+  "costs": {
+    "contextSlot": "533264922",
+    "baseFee": "5000",
+    "mint": "540750",
+    "ata": "754475",
+    "mandate": "1328700",
+    "registry": "2443675",
+    "pool": "1969875",
+    "observation": "10822725",
+    "alt": "2369000",
+    "walletRent": "329600",
+    "metadataRent": "1892625",
+    "lifecycleLamports": "6635025",
+    "grantLamports": "9952538",
+    "grantFeeAndRentLamports": "3022900"
+  },
+  "lookupSlot": "533265382",
+  "verifiedAt": "2026-12-15T07:35:24.334Z",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "executable": {
+    "address": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+    "programData": "6ypB84KqwJJA96mzVtaKQwpnrDRZKNu8qAdMbRUbsRGw",
+    "bytes": 67024,
+    "slot": "533262030",
+    "upgradeAuthority": "3znPjQixLhoVLbdjTUSs1wpkMDtG2T1F5ueBvjYw8nBz",
+    "sha256": "14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851"
+  },
+  "registry": "5xfD3PvxqT4uF2Lygfybs7mBNjQazSqZrMhC3M4ePoZe",
+  "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+  "mints": [
+    {
+      "address": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+      "decimals": 6,
+      "supply": "5030000000000",
+      "mintAuthority": null,
+      "name": "FolioCash Test A",
+      "symbol": "FCTA",
+      "metadata": "8seizeQ8RZFi5vm4qziVUxEoCSQ2uAMsWerQETbKkgpF",
+      "freezeAuthority": null
+    },
+    {
+      "address": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+      "decimals": 6,
+      "supply": "1030000000000",
+      "mintAuthority": null,
+      "name": "FolioCash Test B",
+      "symbol": "FCTB",
+      "metadata": "DMXo67igkEYevRGek4tJAMb5s2uisneAzxEQworYpmD1",
+      "freezeAuthority": null
+    },
+    {
+      "address": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+      "decimals": 6,
+      "supply": "35000000000",
+      "mintAuthority": null,
+      "name": "FolioCash Test C",
+      "symbol": "FCTC",
+      "metadata": "F1X4UmvWvtgqyZqwKMvW9sPPk3kcraocXHRBZADzBSWc",
+      "freezeAuthority": null
+    },
+    {
+      "address": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+      "decimals": 6,
+      "supply": "6005000000000",
+      "mintAuthority": null,
+      "name": "FolioCash Test USD",
+      "symbol": "FCTUSD",
+      "metadata": "9WQH9yauNLad77Swjtt4qbRuMB9JmYvfB5EXcbqUuC3R",
+      "freezeAuthority": null
+    }
+  ],
+  "pools": {
+    "pools": [
+      {
+        "pool": "EbpvcFDBZVebXESoFEfVcDgkdisiKvcDiN8BFEEnxhas",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+        "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+        "sourceTokenIndex": 0,
+        "sourceVault": "87JU5BbWFDh5gCTGPp8sPuwqmbvhdmwUzyPZDZighMHJ",
+        "settlementVault": "DgCbP6akLN7M2zkPikdfgSaWhB3oT3o8MbuGgH9ByRb3",
+        "observation": "3LUb7vL2cXGtuRYr7Qn5fZS2wCQTp65ehsbLgn1CyAgM",
+        "sourceBalance": "5000000000000",
+        "settlementBalance": "5000000000000",
+        "sourceAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "settlementAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "sourceReserve": "5000000000000",
+        "settlementReserve": "5000000000000",
+        "tradeFeeRate": "2500",
+        "protocolFeeRate": "120000",
+        "fundFeeRate": "40000",
+        "creatorFeeRate": "2500",
+        "creatorFeeShareRate": "0",
+        "enableCreatorFee": false,
+        "feeOn": 0,
+        "openTime": "1797319267",
+        "status": 0
+      },
+      {
+        "pool": "B2BrSTGSURMv1Wbz6JrwZvwx2Q68whrFfs8dBXc2ArK1",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+        "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+        "sourceTokenIndex": 0,
+        "sourceVault": "6TthxPnr9Z3fKBcPtxdY4mu7eckWkA34UR66t25jRdPU",
+        "settlementVault": "EH5jQGCJZaptPfRQfHewAULaZVLjm3hvi4Z1VEUcDz2M",
+        "observation": "77DP4DEjhqEZzE2LbxkRJ95YmTv6eEeuG7aDn8rZUhjZ",
+        "sourceBalance": "1000000000000",
+        "settlementBalance": "1000000000000",
+        "sourceAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "settlementAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "sourceReserve": "1000000000000",
+        "settlementReserve": "1000000000000",
+        "tradeFeeRate": "2500",
+        "protocolFeeRate": "120000",
+        "fundFeeRate": "40000",
+        "creatorFeeRate": "2500",
+        "creatorFeeShareRate": "0",
+        "enableCreatorFee": false,
+        "feeOn": 0,
+        "openTime": "1797319276",
+        "status": 0
+      },
+      {
+        "pool": "CWRXup9hKwa3quYURvYZkqhHdM7ZCY53roEmNp4K1qrh",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+        "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+        "sourceTokenIndex": 0,
+        "sourceVault": "CsffPBNhHXK2ouREQeCrUeEMxkJJeqxq8hcDUu5tyq5e",
+        "settlementVault": "ArYgLWJAMt6djfqAX15mDHTmW8XiJ7kCUCVo8MhuMEA8",
+        "observation": "BqMLpefWiwAiqxEA9NqsN9m7at6ug4YNBCVr5f4MSkFo",
+        "sourceBalance": "5000000000",
+        "settlementBalance": "5000000000",
+        "sourceAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "settlementAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "sourceReserve": "5000000000",
+        "settlementReserve": "5000000000",
+        "tradeFeeRate": "2500",
+        "protocolFeeRate": "120000",
+        "fundFeeRate": "40000",
+        "creatorFeeRate": "2500",
+        "creatorFeeShareRate": "0",
+        "enableCreatorFee": false,
+        "feeOn": 0,
+        "openTime": "1797319281",
+        "status": 0
+      }
+    ],
+    "contextSlot": "533268752",
+    "unixTimestamp": "1797320122",
+    "fetchedAt": 1797320123218,
+    "accountDigest": "24777bd71f00ab02e4a649749837e07b8f21158686501be2204d033ba82638d4"
+  },
+  "lps": [
+    {
+      "lpMint": "AbCdsvxm77q5XReY62ZB6AokKzhjYvpFfJBeRxPNrNMW",
+      "lpOwner": "AGD42JEyhLTZonjhEsLzgbsRuzzKagrriGgRhp76NHgr",
+      "address": "7ibvFvjyZoSgi9QyaNYHMTaNDWrosJ67ZjQZEBaeVpJj",
+      "amount": "4999999999900"
+    },
+    {
+      "lpMint": "DSvsVLRaLfgP43LgM6wkE1hti1skPjmmiECWTBhByQEN",
+      "lpOwner": "AGD42JEyhLTZonjhEsLzgbsRuzzKagrriGgRhp76NHgr",
+      "address": "3MHLm5ESg6H9MhSw6ZoGbbLSAzC1WoVsWXtnkgDJuTEu",
+      "amount": "999999999900"
+    },
+    {
+      "lpMint": "3Sk6DWbDHbTCqJJYGsarK7zxqpbsZpBvoYSvPsVgRzQa",
+      "lpOwner": "AGD42JEyhLTZonjhEsLzgbsRuzzKagrriGgRhp76NHgr",
+      "address": "DxRgxhAV8fw3vv1pnkc44ohGBA7h8HeLK9cTZSqGetBt",
+      "amount": "4999999900"
+    }
+  ],
+  "lookupTable": "4KxeBMJ4LsagwMu2pViiCLUwXaYQ54rHwsVSbKnprKTC",
+  "allocation": {
+    "sources": [
+      {
+        "reserve": "5000000000000",
+        "grants": "25000000000",
+        "testReserve": "5000000000",
+        "supply": "5030000000000"
+      },
+      {
+        "reserve": "1000000000000",
+        "grants": "25000000000",
+        "testReserve": "5000000000",
+        "supply": "1030000000000"
+      },
+      {
+        "reserve": "5000000000",
+        "grants": "25000000000",
+        "testReserve": "5000000000",
+        "supply": "35000000000"
+      }
+    ],
+    "settlement": {
+      "supply": "6005000000000"
+    }
+  },
+  "feeConfig": {
+    "address": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+    "feeAccount": "3oE58BKVt8KuYkGxx8zBojugnymWmBiyafWgMrnb6eYy",
+    "contextSlot": "533264931",
+    "index": 0,
+    "createPoolFee": "150000000",
+    "tradeFeeRate": "2500",
+    "protocolFeeRate": "120000",
+    "fundFeeRate": "40000",
+    "creatorFeeRate": "2500",
+    "creatorFeeShareRate": "0"
+  },
+  "initialPools": {
+    "pools": [
+      {
+        "pool": "EbpvcFDBZVebXESoFEfVcDgkdisiKvcDiN8BFEEnxhas",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+        "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+        "sourceTokenIndex": 0,
+        "sourceVault": "87JU5BbWFDh5gCTGPp8sPuwqmbvhdmwUzyPZDZighMHJ",
+        "settlementVault": "DgCbP6akLN7M2zkPikdfgSaWhB3oT3o8MbuGgH9ByRb3",
+        "observation": "3LUb7vL2cXGtuRYr7Qn5fZS2wCQTp65ehsbLgn1CyAgM",
+        "sourceBalance": "5000000000000",
+        "settlementBalance": "5000000000000",
+        "sourceAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "settlementAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "sourceReserve": "5000000000000",
+        "settlementReserve": "5000000000000",
+        "tradeFeeRate": "2500",
+        "protocolFeeRate": "120000",
+        "fundFeeRate": "40000",
+        "creatorFeeRate": "2500",
+        "creatorFeeShareRate": "0",
+        "enableCreatorFee": false,
+        "feeOn": 0,
+        "openTime": "1797319267",
+        "status": 0
+      },
+      {
+        "pool": "B2BrSTGSURMv1Wbz6JrwZvwx2Q68whrFfs8dBXc2ArK1",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+        "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+        "sourceTokenIndex": 0,
+        "sourceVault": "6TthxPnr9Z3fKBcPtxdY4mu7eckWkA34UR66t25jRdPU",
+        "settlementVault": "EH5jQGCJZaptPfRQfHewAULaZVLjm3hvi4Z1VEUcDz2M",
+        "observation": "77DP4DEjhqEZzE2LbxkRJ95YmTv6eEeuG7aDn8rZUhjZ",
+        "sourceBalance": "1000000000000",
+        "settlementBalance": "1000000000000",
+        "sourceAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "settlementAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "sourceReserve": "1000000000000",
+        "settlementReserve": "1000000000000",
+        "tradeFeeRate": "2500",
+        "protocolFeeRate": "120000",
+        "fundFeeRate": "40000",
+        "creatorFeeRate": "2500",
+        "creatorFeeShareRate": "0",
+        "enableCreatorFee": false,
+        "feeOn": 0,
+        "openTime": "1797319276",
+        "status": 0
+      },
+      {
+        "pool": "CWRXup9hKwa3quYURvYZkqhHdM7ZCY53roEmNp4K1qrh",
+        "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+        "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+        "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+        "sourceTokenIndex": 0,
+        "sourceVault": "CsffPBNhHXK2ouREQeCrUeEMxkJJeqxq8hcDUu5tyq5e",
+        "settlementVault": "ArYgLWJAMt6djfqAX15mDHTmW8XiJ7kCUCVo8MhuMEA8",
+        "observation": "BqMLpefWiwAiqxEA9NqsN9m7at6ug4YNBCVr5f4MSkFo",
+        "sourceBalance": "5000000000",
+        "settlementBalance": "5000000000",
+        "sourceAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "settlementAccrued": {
+          "protocol": "0",
+          "fund": "0",
+          "creator": "0"
+        },
+        "sourceReserve": "5000000000",
+        "settlementReserve": "5000000000",
+        "tradeFeeRate": "2500",
+        "protocolFeeRate": "120000",
+        "fundFeeRate": "40000",
+        "creatorFeeRate": "2500",
+        "creatorFeeShareRate": "0",
+        "enableCreatorFee": false,
+        "feeOn": 0,
+        "openTime": "1797319281",
+        "status": 0
+      }
+    ],
+    "contextSlot": "533265247",
+    "unixTimestamp": "1797319282",
+    "fetchedAt": 1797319283524,
+    "accountDigest": "cca8253b227266b6ff4867cfc24786281771e6b0f49d7230365242d3adde283b"
+  },
+  "capacity": {
+    "version": 1,
+    "kind": "fee_aware_serial_projection",
+    "status": "complete",
+    "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+    "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+    "claimLimit": "50",
+    "sourceAmounts": [
+      "500000000",
+      "500000000",
+      "500000000"
+    ],
+    "observedAt": 1797319284146,
+    "initialPoolsHash": "a9f7e85e3cd136aec480bc0fc29f1c36ac2ff5899254758410a0fd3f6b301ae9",
+    "references": [
+      {
+        "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+        "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+        "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+        "priceUsdDecimal": "0.1817607992693739",
+        "factorNum": "20000000000000000",
+        "factorDen": "3642221155215259",
+        "providerUpdatedAt": 1797319277,
+        "fetchedAt": 1797319284140,
+        "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana",
+        "id": "e94353adb22cc81bc520097b0956a463ad504ea60b65ecc03fa0071103f3f221"
+      },
+      {
+        "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+        "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+        "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+        "priceUsdDecimal": "0.14901799485903813",
+        "factorNum": "3125000000000000",
+        "factorDen": "466832572218837",
+        "providerUpdatedAt": 1797319262,
+        "fetchedAt": 1797319284140,
+        "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana",
+        "id": "99d71cae8b326476c0a4020342cf39822581c21fa871ba9dabb47d5a43303d8e"
+      },
+      {
+        "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
+        "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+        "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+        "priceUsdDecimal": "0.000001766941419243249",
+        "factorNum": "10000000000000000000000",
+        "factorDen": "17662704682151597",
+        "providerUpdatedAt": 1797319277,
+        "fetchedAt": 1797319284140,
+        "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana",
+        "id": "f2a4f57ea4bffb8295af2fb7a4ec7eba04add24792b107481ad97f281c22f28e"
+      }
+    ],
+    "scenarios": {
+      "allSources": {
+        "terms": {
+          "target": "750000000",
+          "surplus": "7500000",
+          "expiresAtUnixSeconds": "1797322882",
+          "mode": "complete_only",
+          "caps": [
+            "500000000",
+            "500000000",
+            "500000000"
+          ],
+          "floors": [
+            {
+              "num": "34534551861181041",
+              "den": "36422211552152590"
+            },
+            {
+              "num": "31459354470241383",
+              "den": "33196982913339520"
+            },
+            {
+              "num": "33571886965621731",
+              "den": "35325409364303194"
+            }
+          ]
+        },
+        "completedWallets": "50",
+        "projectedNet": "37500000000",
+        "projectedSourceDebits": [
+          "24900200800",
+          "12924905232",
+          "57419983"
+        ],
+        "projectedPools": [
+          {
+            "pool": "EbpvcFDBZVebXESoFEfVcDgkdisiKvcDiN8BFEEnxhas",
+            "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+            "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+            "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+            "sourceTokenIndex": 0,
+            "sourceVault": "87JU5BbWFDh5gCTGPp8sPuwqmbvhdmwUzyPZDZighMHJ",
+            "settlementVault": "DgCbP6akLN7M2zkPikdfgSaWhB3oT3o8MbuGgH9ByRb3",
+            "observation": "3LUb7vL2cXGtuRYr7Qn5fZS2wCQTp65ehsbLgn1CyAgM",
+            "sourceBalance": "5024900200800",
+            "settlementBalance": "4975284950392",
+            "sourceAccrued": {
+              "protocol": "7470060",
+              "fund": "2490020",
+              "creator": "0"
+            },
+            "settlementAccrued": {
+              "protocol": "0",
+              "fund": "0",
+              "creator": "0"
+            },
+            "sourceReserve": "5024890240720",
+            "settlementReserve": "4975284950392",
+            "tradeFeeRate": "2500",
+            "protocolFeeRate": "120000",
+            "fundFeeRate": "40000",
+            "creatorFeeRate": "2500",
+            "creatorFeeShareRate": "0",
+            "enableCreatorFee": false,
+            "feeOn": 0,
+            "openTime": "1797319267",
+            "status": 0
+          },
+          {
+            "pool": "B2BrSTGSURMv1Wbz6JrwZvwx2Q68whrFfs8dBXc2ArK1",
+            "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+            "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+            "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+            "sourceTokenIndex": 0,
+            "sourceVault": "6TthxPnr9Z3fKBcPtxdY4mu7eckWkA34UR66t25jRdPU",
+            "settlementVault": "EH5jQGCJZaptPfRQfHewAULaZVLjm3hvi4Z1VEUcDz2M",
+            "observation": "77DP4DEjhqEZzE2LbxkRJ95YmTv6eEeuG7aDn8rZUhjZ",
+            "sourceBalance": "1012924905232",
+            "settlementBalance": "987271676670",
+            "sourceAccrued": {
+              "protocol": "3877449",
+              "fund": "1292465",
+              "creator": "0"
+            },
+            "settlementAccrued": {
+              "protocol": "0",
+              "fund": "0",
+              "creator": "0"
+            },
+            "sourceReserve": "1012919735318",
+            "settlementReserve": "987271676670",
+            "tradeFeeRate": "2500",
+            "protocolFeeRate": "120000",
+            "fundFeeRate": "40000",
+            "creatorFeeRate": "2500",
+            "creatorFeeShareRate": "0",
+            "enableCreatorFee": false,
+            "feeOn": 0,
+            "openTime": "1797319276",
+            "status": 0
+          },
+          {
+            "pool": "CWRXup9hKwa3quYURvYZkqhHdM7ZCY53roEmNp4K1qrh",
+            "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+            "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+            "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+            "sourceTokenIndex": 0,
+            "sourceVault": "CsffPBNhHXK2ouREQeCrUeEMxkJJeqxq8hcDUu5tyq5e",
+            "settlementVault": "ArYgLWJAMt6djfqAX15mDHTmW8XiJ7kCUCVo8MhuMEA8",
+            "observation": "BqMLpefWiwAiqxEA9NqsN9m7at6ug4YNBCVr5f4MSkFo",
+            "sourceBalance": "5057419983",
+            "settlementBalance": "4943372938",
+            "sourceAccrued": {
+              "protocol": "17205",
+              "fund": "5720",
+              "creator": "0"
+            },
+            "settlementAccrued": {
+              "protocol": "0",
+              "fund": "0",
+              "creator": "0"
+            },
+            "sourceReserve": "5057397058",
+            "settlementReserve": "4943372938",
+            "tradeFeeRate": "2500",
+            "protocolFeeRate": "120000",
+            "fundFeeRate": "40000",
+            "creatorFeeRate": "2500",
+            "creatorFeeShareRate": "0",
+            "enableCreatorFee": false,
+            "feeOn": 0,
+            "openTime": "1797319281",
+            "status": 0
+          }
+        ],
+        "steps": [
+          {
+            "wallet": "1",
+            "evaluated": 266,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "0.397647484330782870660664209993695475",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "400202283",
+                "netOut": "399169907",
+                "tradeFee": "1000506",
+                "protocolFee": "120060",
+                "fundFee": "40020",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "351832800",
+                "netOut": "350830093",
+                "tradeFee": "879582",
+                "protocolFee": "105549",
+                "fundFee": "35183",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "2",
+            "evaluated": 249,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "0.66623078169086040502741554106383077",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999797",
+                "netOut": "498620348",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252250214",
+                "netOut": "251379652",
+                "tradeFee": "630626",
+                "protocolFee": "75675",
+                "fundFee": "25225",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "3",
+            "evaluated": 249,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "0.892705769122817406539309783865824313",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999647",
+                "netOut": "498520647",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252477399",
+                "netOut": "251479353",
+                "tradeFee": "631194",
+                "protocolFee": "75743",
+                "fundFee": "25247",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "4",
+            "evaluated": 248,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "1.11939644102025114320359765237475378",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999897",
+                "netOut": "498421375",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252704400",
+                "netOut": "251578625",
+                "tradeFee": "631761",
+                "protocolFee": "75811",
+                "fundFee": "25270",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "5",
+            "evaluated": 248,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "1.346305401229914320578085472527340826",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999831",
+                "netOut": "498321817",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252931936",
+                "netOut": "251678183",
+                "tradeFee": "632330",
+                "protocolFee": "75879",
+                "fundFee": "25293",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "6",
+            "evaluated": 286,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "1.573257291476806063129942222670821079",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999938",
+                "netOut": "498222462",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252198400",
+                "netOut": "250821909",
+                "tradeFee": "630496",
+                "protocolFee": "75659",
+                "fundFee": "25219",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "958208",
+                "netOut": "955629",
+                "tradeFee": "2396",
+                "protocolFee": "287",
+                "fundFee": "95",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "7",
+            "evaluated": 272,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "1.79998568959646486497465851381389656",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "498123091",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252137436",
+                "netOut": "250635228",
+                "tradeFee": "630344",
+                "protocolFee": "75641",
+                "fundFee": "25213",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1245579",
+                "netOut": "1241681",
+                "tradeFee": "3114",
+                "protocolFee": "373",
+                "fundFee": "124",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "8",
+            "evaluated": 265,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "2.0269099758640905173846116830452086514",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999845",
+                "netOut": "498023534",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252351575",
+                "netOut": "250721992",
+                "tradeFee": "630879",
+                "protocolFee": "75705",
+                "fundFee": "25235",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1259042",
+                "netOut": "1254474",
+                "tradeFee": "3148",
+                "protocolFee": "377",
+                "fundFee": "125",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "9",
+            "evaluated": 265,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "2.254049914983850561154909084415446413",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999939",
+                "netOut": "497924255",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252598000",
+                "netOut": "250840583",
+                "tradeFee": "631495",
+                "protocolFee": "75779",
+                "fundFee": "25259",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1240278",
+                "netOut": "1235162",
+                "tradeFee": "3101",
+                "protocolFee": "372",
+                "fundFee": "124",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "10",
+            "evaluated": 251,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "2.48140810858698315450396977469703814",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "497824972",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "252804322",
+                "netOut": "250919106",
+                "tradeFee": "632011",
+                "protocolFee": "75841",
+                "fundFee": "25280",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1261754",
+                "netOut": "1255922",
+                "tradeFee": "3155",
+                "protocolFee": "378",
+                "fundFee": "126",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "11",
+            "evaluated": 251,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "2.708982726290768217929173554362735932",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "497725659",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "253052400",
+                "netOut": "251038828",
+                "tradeFee": "632631",
+                "protocolFee": "75915",
+                "fundFee": "25305",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1241870",
+                "netOut": "1235513",
+                "tradeFee": "3105",
+                "protocolFee": "372",
+                "fundFee": "124",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "12",
+            "evaluated": 251,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "2.936775013093064822245994752002687518",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "497626375",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "253259851",
+                "netOut": "251118001",
+                "tradeFee": "633150",
+                "protocolFee": "75978",
+                "fundFee": "25326",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1262715",
+                "netOut": "1255624",
+                "tradeFee": "3157",
+                "protocolFee": "378",
+                "fundFee": "126",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "13",
+            "evaluated": 251,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "3.1647852734647826597378758043820573",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "497527121",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "253439573",
+                "netOut": "251169485",
+                "tradeFee": "633599",
+                "protocolFee": "76031",
+                "fundFee": "25343",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1311428",
+                "netOut": "1303394",
+                "tradeFee": "3279",
+                "protocolFee": "393",
+                "fundFee": "131",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "14",
+            "evaluated": 251,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "3.393013725287277242572152946141073294",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "497427897",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "253689554",
+                "netOut": "251290372",
+                "tradeFee": "634224",
+                "protocolFee": "76106",
+                "fundFee": "25368",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1290300",
+                "netOut": "1281731",
+                "tradeFee": "3226",
+                "protocolFee": "387",
+                "fundFee": "129",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "15",
+            "evaluated": 263,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "3.621461519504787242984778095300005605",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999910",
+                "netOut": "497328613",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "253970799",
+                "netOut": "251441925",
+                "tradeFee": "634927",
+                "protocolFee": "76191",
+                "fundFee": "25397",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1238306",
+                "netOut": "1229462",
+                "tradeFee": "3096",
+                "protocolFee": "371",
+                "fundFee": "123",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "16",
+            "evaluated": 261,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "3.850127245880987332650588378734566528",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999968",
+                "netOut": "497229506",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "254193982",
+                "netOut": "251535712",
+                "tradeFee": "635485",
+                "protocolFee": "76258",
+                "fundFee": "25419",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1244279",
+                "netOut": "1234782",
+                "tradeFee": "3111",
+                "protocolFee": "373",
+                "fundFee": "124",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "17",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "4.0790140001212629327961897049018666794",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "497130402",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "254336364",
+                "netOut": "251549365",
+                "tradeFee": "635841",
+                "protocolFee": "76300",
+                "fundFee": "25433",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1331070",
+                "netOut": "1320233",
+                "tradeFee": "3328",
+                "protocolFee": "399",
+                "fundFee": "133",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "18",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "4.308118231726296115421562261700049742",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "497031297",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "254643480",
+                "netOut": "251725706",
+                "tradeFee": "636609",
+                "protocolFee": "76393",
+                "fundFee": "25464",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1253845",
+                "netOut": "1242997",
+                "tradeFee": "3135",
+                "protocolFee": "376",
+                "fundFee": "125",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "19",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "4.537444528339080380561075984854929166",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496932221",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "254833558",
+                "netOut": "251786074",
+                "tradeFee": "637084",
+                "protocolFee": "76450",
+                "fundFee": "25483",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1293547",
+                "netOut": "1281705",
+                "tradeFee": "3234",
+                "protocolFee": "388",
+                "fundFee": "129",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "20",
+            "evaluated": 243,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "4.766989550167104070501051611427952117",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999944",
+                "netOut": "496833119",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "255150342",
+                "netOut": "251971349",
+                "tradeFee": "637876",
+                "protocolFee": "76545",
+                "fundFee": "25515",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1207178",
+                "netOut": "1195532",
+                "tradeFee": "3018",
+                "protocolFee": "362",
+                "fundFee": "120",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "21",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "4.996756316655142624950900505763651972",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496734158",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "255261184",
+                "netOut": "251953024",
+                "tradeFee": "638153",
+                "protocolFee": "76578",
+                "fundFee": "25526",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1326275",
+                "netOut": "1312818",
+                "tradeFee": "3316",
+                "protocolFee": "397",
+                "fundFee": "132",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "22",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "5.226743468710761303786717260538333341",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496635171",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "255563525",
+                "netOut": "252123503",
+                "tradeFee": "638909",
+                "protocolFee": "76669",
+                "fundFee": "25556",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1254694",
+                "netOut": "1241326",
+                "tradeFee": "3137",
+                "protocolFee": "376",
+                "fundFee": "125",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "23",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "5.456953491410917923891297963429988132",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496536213",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "255833956",
+                "netOut": "252262169",
+                "tradeFee": "639585",
+                "protocolFee": "76750",
+                "fundFee": "25583",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1215155",
+                "netOut": "1201618",
+                "tradeFee": "3038",
+                "protocolFee": "364",
+                "fundFee": "121",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "24",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "5.687383557214311638348554125346950967",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496437285",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "255985599",
+                "netOut": "252283486",
+                "tradeFee": "639964",
+                "protocolFee": "76795",
+                "fundFee": "25598",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1294286",
+                "netOut": "1279229",
+                "tradeFee": "3236",
+                "protocolFee": "388",
+                "fundFee": "129",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "25",
+            "evaluated": 231,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "5.918036552051185716747339620484292648",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496338387",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "256179475",
+                "netOut": "252346263",
+                "tradeFee": "640449",
+                "protocolFee": "76853",
+                "fundFee": "25617",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1331527",
+                "netOut": "1315350",
+                "tradeFee": "3329",
+                "protocolFee": "399",
+                "fundFee": "133",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "26",
+            "evaluated": 222,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "6.148912452535910795014600791675104456",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496239518",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "256445820",
+                "netOut": "252480177",
+                "tradeFee": "641115",
+                "protocolFee": "76933",
+                "fundFee": "25644",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1296728",
+                "netOut": "1280305",
+                "tradeFee": "3242",
+                "protocolFee": "389",
+                "fundFee": "129",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "27",
+            "evaluated": 204,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "6.380010190100566915704716076531775813",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496140679",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "256746346",
+                "netOut": "252647416",
+                "tradeFee": "641866",
+                "protocolFee": "77023",
+                "fundFee": "25674",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1228067",
+                "netOut": "1211905",
+                "tradeFee": "3071",
+                "protocolFee": "368",
+                "fundFee": "122",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "28",
+            "evaluated": 204,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "6.611331596891095898804107205400459726",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "496041869",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "256900800",
+                "netOut": "252670671",
+                "tradeFee": "642252",
+                "protocolFee": "77070",
+                "fundFee": "25690",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1305286",
+                "netOut": "1287460",
+                "tradeFee": "3264",
+                "protocolFee": "391",
+                "fundFee": "130",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "29",
+            "evaluated": 204,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "6.842876316061656506754068153433436361",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "495943089",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "257179600",
+                "netOut": "252815997",
+                "tradeFee": "642949",
+                "protocolFee": "77153",
+                "fundFee": "25717",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1258736",
+                "netOut": "1240914",
+                "tradeFee": "3147",
+                "protocolFee": "377",
+                "fundFee": "125",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "30",
+            "evaluated": 214,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "7.0746447035125518301748593791050459987",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999960",
+                "netOut": "495844299",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "257416752",
+                "netOut": "252920093",
+                "tradeFee": "643542",
+                "protocolFee": "77225",
+                "fundFee": "25741",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1253979",
+                "netOut": "1235608",
+                "tradeFee": "3135",
+                "protocolFee": "376",
+                "fundFee": "125",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "31",
+            "evaluated": 204,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "7.306636870955575776507914089467003647",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "495745617",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "257578377",
+                "netOut": "252949780",
+                "tradeFee": "643946",
+                "protocolFee": "77273",
+                "fundFee": "25757",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1324678",
+                "netOut": "1304603",
+                "tradeFee": "3312",
+                "protocolFee": "397",
+                "fundFee": "132",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "32",
+            "evaluated": 210,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "7.538853950742174032148199727131302148",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999993",
+                "netOut": "495646919",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "257798799",
+                "netOut": "253037019",
+                "tradeFee": "644497",
+                "protocolFee": "77339",
+                "fundFee": "25779",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1337019",
+                "netOut": "1316062",
+                "tradeFee": "3343",
+                "protocolFee": "401",
+                "fundFee": "133",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "33",
+            "evaluated": 214,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "7.771296154241216822623161174238053445",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999955",
+                "netOut": "495548219",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "258109916",
+                "netOut": "253212977",
+                "tradeFee": "645275",
+                "protocolFee": "77433",
+                "fundFee": "25811",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1259179",
+                "netOut": "1238804",
+                "tradeFee": "3148",
+                "protocolFee": "377",
+                "fundFee": "125",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "34",
+            "evaluated": 204,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "8.00396345806516781134826069323527864812",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "495449631",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "258312000",
+                "netOut": "253281684",
+                "tradeFee": "645780",
+                "protocolFee": "77493",
+                "fundFee": "25831",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1290204",
+                "netOut": "1268685",
+                "tradeFee": "3226",
+                "protocolFee": "387",
+                "fundFee": "129",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "35",
+            "evaluated": 204,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "8.236857156761009915663564419078279663",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "495351027",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "258485190",
+                "netOut": "253321877",
+                "tradeFee": "646213",
+                "protocolFee": "77545",
+                "fundFee": "25848",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1350312",
+                "netOut": "1327096",
+                "tradeFee": "3376",
+                "protocolFee": "405",
+                "fundFee": "135",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "36",
+            "evaluated": 187,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "8.469973638306645616189280278677837644",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "495252454",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "258796620",
+                "netOut": "253497283",
+                "tradeFee": "646992",
+                "protocolFee": "77639",
+                "fundFee": "25879",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1272796",
+                "netOut": "1250263",
+                "tradeFee": "3182",
+                "protocolFee": "381",
+                "fundFee": "127",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "37",
+            "evaluated": 187,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "8.703319366506872439436511018827455076",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "495153909",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "259068276",
+                "netOut": "253633391",
+                "tradeFee": "647671",
+                "protocolFee": "77720",
+                "fundFee": "25906",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1235170",
+                "netOut": "1212700",
+                "tradeFee": "3088",
+                "protocolFee": "370",
+                "fundFee": "123",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "38",
+            "evaluated": 187,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "8.936891367781186479379093177512079415",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "495055394",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "259221064",
+                "netOut": "253652905",
+                "tradeFee": "648053",
+                "protocolFee": "77766",
+                "fundFee": "25922",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1316300",
+                "netOut": "1291701",
+                "tradeFee": "3291",
+                "protocolFee": "394",
+                "fundFee": "131",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "39",
+            "evaluated": 187,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "9.170689283698273373117043097437743691",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "494956909",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "259489551",
+                "netOut": "253785416",
+                "tradeFee": "648724",
+                "protocolFee": "77846",
+                "fundFee": "25948",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1282286",
+                "netOut": "1257675",
+                "tradeFee": "3206",
+                "protocolFee": "384",
+                "fundFee": "128",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "40",
+            "evaluated": 195,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "9.404714929228788465574235519773074509",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999988",
+                "netOut": "494858441",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "259687173",
+                "netOut": "253848369",
+                "tradeFee": "649218",
+                "protocolFee": "77906",
+                "fundFee": "25968",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1319175",
+                "netOut": "1293190",
+                "tradeFee": "3298",
+                "protocolFee": "395",
+                "fundFee": "131",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "41",
+            "evaluated": 187,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "9.638968905654302027733686695943488791",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "494760026",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "260015091",
+                "netOut": "254038393",
+                "tradeFee": "650038",
+                "protocolFee": "78004",
+                "fundFee": "26001",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1226343",
+                "netOut": "1201581",
+                "tradeFee": "3066",
+                "protocolFee": "367",
+                "fundFee": "122",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "42",
+            "evaluated": 197,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "9.873450345585046915056885556652453361",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999966",
+                "netOut": "494661595",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "260098631",
+                "netOut": "253989447",
+                "tradeFee": "650247",
+                "protocolFee": "78029",
+                "fundFee": "26009",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1377467",
+                "netOut": "1348958",
+                "tradeFee": "3444",
+                "protocolFee": "413",
+                "fundFee": "137",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "43",
+            "evaluated": 197,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "10.108160666119962857306552935248296942",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999962",
+                "netOut": "494563223",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "260448997",
+                "netOut": "254200834",
+                "tradeFee": "651123",
+                "protocolFee": "78134",
+                "fundFee": "26044",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1262723",
+                "netOut": "1235943",
+                "tradeFee": "3157",
+                "protocolFee": "378",
+                "fundFee": "126",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "44",
+            "evaluated": 187,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "10.343098454553506590275495475397297823",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "494464922",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "260660358",
+                "netOut": "254276229",
+                "tradeFee": "651651",
+                "protocolFee": "78198",
+                "fundFee": "26066",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1286774",
+                "netOut": "1258849",
+                "tradeFee": "3217",
+                "protocolFee": "386",
+                "fundFee": "128",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "45",
+            "evaluated": 171,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "10.578266770517031205733559348821272482",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "494366612",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "260836798",
+                "netOut": "254317367",
+                "tradeFee": "652092",
+                "protocolFee": "78251",
+                "fundFee": "26083",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1345915",
+                "netOut": "1316021",
+                "tradeFee": "3365",
+                "protocolFee": "403",
+                "fundFee": "134",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "46",
+            "evaluated": 171,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "10.813664134648962192475446271510123776",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "494268332",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "261128539",
+                "netOut": "254470672",
+                "tradeFee": "652822",
+                "protocolFee": "78338",
+                "fundFee": "26112",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1290312",
+                "netOut": "1260996",
+                "tradeFee": "3226",
+                "protocolFee": "387",
+                "fundFee": "129",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "47",
+            "evaluated": 179,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "11.0492911187877179330021758099386845893",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "499999977",
+                "netOut": "494170059",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "261366334",
+                "netOut": "254571110",
+                "tradeFee": "653416",
+                "protocolFee": "78409",
+                "fundFee": "26136",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1288754",
+                "netOut": "1258831",
+                "tradeFee": "3222",
+                "protocolFee": "386",
+                "fundFee": "128",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "48",
+            "evaluated": 171,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "11.285148297485555915733153096819118941",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "494071860",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "261532351",
+                "netOut": "254601433",
+                "tradeFee": "653831",
+                "protocolFee": "78459",
+                "fundFee": "26153",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1358954",
+                "netOut": "1326707",
+                "tradeFee": "3398",
+                "protocolFee": "407",
+                "fundFee": "135",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "49",
+            "evaluated": 171,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "11.521235126686782130825076317452664129",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "493973668",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "261862684",
+                "netOut": "254791445",
+                "tradeFee": "654657",
+                "protocolFee": "78558",
+                "fundFee": "26186",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1265558",
+                "netOut": "1234887",
+                "tradeFee": "3164",
+                "protocolFee": "379",
+                "fundFee": "126",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "50",
+            "evaluated": 171,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "11.757554115729490659526078563207632552",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "493875505",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "262039041",
+                "netOut": "254831359",
+                "tradeFee": "655098",
+                "protocolFee": "78611",
+                "fundFee": "26203",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "1325932",
+                "netOut": "1293136",
+                "tradeFee": "3315",
+                "protocolFee": "397",
+                "fundFee": "132",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          }
+        ],
+        "stop": null
+      },
+      "shallowPressure": {
+        "terms": {
+          "target": "750000000",
+          "surplus": "7500000",
+          "expiresAtUnixSeconds": "1797322882",
+          "mode": "complete_only",
+          "caps": [
+            "500000000",
+            "200000000",
+            "500000000"
+          ],
+          "floors": [
+            {
+              "num": "34534551861181041",
+              "den": "36422211552152590"
+            },
+            {
+              "num": "31459354470241383",
+              "den": "33196982913339520"
+            },
+            {
+              "num": "33571886965621731",
+              "den": "35325409364303194"
+            }
+          ]
+        },
+        "completedWallets": "2",
+        "projectedNet": "1500000000",
+        "projectedSourceDebits": [
+          "1000000000",
+          "400000000",
+          "106328354"
+        ],
+        "projectedPools": [
+          {
+            "pool": "EbpvcFDBZVebXESoFEfVcDgkdisiKvcDiN8BFEEnxhas",
+            "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+            "sourceMint": "281yxpw2Zrsgb5WmP2ihXdqD9i9QcR7EyaAYvYMrikht",
+            "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+            "sourceTokenIndex": 0,
+            "sourceVault": "87JU5BbWFDh5gCTGPp8sPuwqmbvhdmwUzyPZDZighMHJ",
+            "settlementVault": "DgCbP6akLN7M2zkPikdfgSaWhB3oT3o8MbuGgH9ByRb3",
+            "observation": "3LUb7vL2cXGtuRYr7Qn5fZS2wCQTp65ehsbLgn1CyAgM",
+            "sourceBalance": "5001000000000",
+            "settlementBalance": "4999002699067",
+            "sourceAccrued": {
+              "protocol": "300000",
+              "fund": "100000",
+              "creator": "0"
+            },
+            "settlementAccrued": {
+              "protocol": "0",
+              "fund": "0",
+              "creator": "0"
+            },
+            "sourceReserve": "5000999600000",
+            "settlementReserve": "4999002699067",
+            "tradeFeeRate": "2500",
+            "protocolFeeRate": "120000",
+            "fundFeeRate": "40000",
+            "creatorFeeRate": "2500",
+            "creatorFeeShareRate": "0",
+            "enableCreatorFee": false,
+            "feeOn": 0,
+            "openTime": "1797319267",
+            "status": 0
+          },
+          {
+            "pool": "B2BrSTGSURMv1Wbz6JrwZvwx2Q68whrFfs8dBXc2ArK1",
+            "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+            "sourceMint": "7h69pFN8qFRfir5vg9ZRzLZinx666wn6EFn3baCHEau3",
+            "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+            "sourceTokenIndex": 0,
+            "sourceVault": "6TthxPnr9Z3fKBcPtxdY4mu7eckWkA34UR66t25jRdPU",
+            "settlementVault": "EH5jQGCJZaptPfRQfHewAULaZVLjm3hvi4Z1VEUcDz2M",
+            "observation": "77DP4DEjhqEZzE2LbxkRJ95YmTv6eEeuG7aDn8rZUhjZ",
+            "sourceBalance": "1000400000000",
+            "settlementBalance": "999601159222",
+            "sourceAccrued": {
+              "protocol": "120000",
+              "fund": "40000",
+              "creator": "0"
+            },
+            "settlementAccrued": {
+              "protocol": "0",
+              "fund": "0",
+              "creator": "0"
+            },
+            "sourceReserve": "1000399840000",
+            "settlementReserve": "999601159222",
+            "tradeFeeRate": "2500",
+            "protocolFeeRate": "120000",
+            "fundFeeRate": "40000",
+            "creatorFeeRate": "2500",
+            "creatorFeeShareRate": "0",
+            "enableCreatorFee": false,
+            "feeOn": 0,
+            "openTime": "1797319276",
+            "status": 0
+          },
+          {
+            "pool": "CWRXup9hKwa3quYURvYZkqhHdM7ZCY53roEmNp4K1qrh",
+            "ammConfig": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+            "sourceMint": "73vcV7zvjmbznxLoc7dCqUUr1g62FfxsNEB49gwdWb6P",
+            "settlementMint": "ACtrswSHAk3CN1i8CGzhGhAgMMHKnHSvB4eHMGT9A5CY",
+            "sourceTokenIndex": 0,
+            "sourceVault": "CsffPBNhHXK2ouREQeCrUeEMxkJJeqxq8hcDUu5tyq5e",
+            "settlementVault": "ArYgLWJAMt6djfqAX15mDHTmW8XiJ7kCUCVo8MhuMEA8",
+            "observation": "BqMLpefWiwAiqxEA9NqsN9m7at6ug4YNBCVr5f4MSkFo",
+            "sourceBalance": "5106328354",
+            "settlementBalance": "4896141711",
+            "sourceAccrued": {
+              "protocol": "31898",
+              "fund": "10632",
+              "creator": "0"
+            },
+            "settlementAccrued": {
+              "protocol": "0",
+              "fund": "0",
+              "creator": "0"
+            },
+            "sourceReserve": "5106285824",
+            "settlementReserve": "4896141711",
+            "tradeFeeRate": "2500",
+            "protocolFeeRate": "120000",
+            "fundFeeRate": "40000",
+            "creatorFeeRate": "2500",
+            "creatorFeeShareRate": "0",
+            "enableCreatorFee": false,
+            "feeOn": 0,
+            "openTime": "1797319281",
+            "status": 0
+          }
+        ],
+        "steps": [
+          {
+            "wallet": "1",
+            "evaluated": 87,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "1.0789542758101826891526734757482196599",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "498700254",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "200000000",
+                "netOut": "199460207",
+                "tradeFee": "500000",
+                "protocolFee": "60000",
+                "fundFee": "20000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "52513923",
+                "netOut": "51839539",
+                "tradeFee": "131285",
+                "protocolFee": "15754",
+                "fundFee": "5251",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          },
+          {
+            "wallet": "2",
+            "evaluated": 57,
+            "quotedNet": "750000000",
+            "benchmarkCostDecimal": "2.379956298212380304140226945853887809",
+            "fees": [
+              {
+                "sourceIndex": 0,
+                "amountIn": "500000000",
+                "netOut": "498600679",
+                "tradeFee": "1250000",
+                "protocolFee": "150000",
+                "fundFee": "50000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 1,
+                "amountIn": "200000000",
+                "netOut": "199380571",
+                "tradeFee": "500000",
+                "protocolFee": "60000",
+                "fundFee": "20000",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              },
+              {
+                "sourceIndex": 2,
+                "amountIn": "53814431",
+                "netOut": "52018750",
+                "tradeFee": "134537",
+                "protocolFee": "16144",
+                "fundFee": "5381",
+                "creatorFee": "0",
+                "creatorFeeSide": "source"
+              }
+            ]
+          }
+        ],
+        "stop": {
+          "wallet": "3",
+          "feasibility": "no_plan_found",
+          "searchTruncated": false,
+          "evaluated": 0,
+          "reasons": [
+            "Test C cannot sell its entire cap at the fixed floor with current liquidity, fees and rounding.",
+            "The observed limits, liquidity and floors leave a shortfall at the evaluated sale boundaries.",
+            "No qualifying plan was found in the bounded search."
+          ]
+        }
+      }
+    }
+  },
+  "treasury": {
+    "contextSlot": "533268653",
+    "grantTreasury": "88BRN5A4Zvd4xAGXbG2xm1Gd4GvvLEvjXkH73NGYCae9",
+    "relayer": "CNTDngRVh43mcESRyAutntHyYX8HxRqBhVJdyA45USLf",
+    "sourceBalances": [
+      "25000000000",
+      "25000000000",
+      "25000000000"
+    ],
+    "nativeLamports": "649101500",
+    "relayerLamports": "5329600",
+    "minimumRetainedPerWallet": "329600",
+    "remainingClaimCapacityByBalance": "50",
+    "fullyFunded": true
+  },
+  "transactions": [
+    {
+      "name": "mint-0",
+      "signature": "2ytXVeA4TTUBPJ9CpvkfVGzMgvE5GZX5wtBeAUqZpkQT6HizwHvNRmwYjvWeeHk4W7irgi5m47b84282EVjFz3vv",
+      "last_height": "520270582",
+      "cost": "12443375",
+      "state": "finalized",
+      "slot": "533264973"
+    },
+    {
+      "name": "supply-0",
+      "signature": "4z2VR53Caxy3Z2HcGSNCU7urpYFk9eUe73dbCab2mjuFrc14mf7e5tntj47GEXk6UPXMQUFzxdcQoSXa1btmz7vc",
+      "last_height": "520270604",
+      "cost": "2273425",
+      "state": "finalized",
+      "slot": "533265001"
+    },
+    {
+      "name": "mint-1",
+      "signature": "5tAMmVJbNwfMKuHcatXVN98cwbC76rd4tzYXMa3C5R37oGqdNJ8Ntkw7tombjEasogQ8iLUH7ZVgoU1536t6qfto",
+      "last_height": "520270634",
+      "cost": "12443375",
+      "state": "finalized",
+      "slot": "533265028"
+    },
+    {
+      "name": "supply-1",
+      "signature": "YviuoDBxWFZ1mefaXZvnsCfcKGeBfFqe2jwFx3TPDXoPDhVy8NXzMRQbsQBwJFBbq5FRANxgNiayxESZChRhTDi",
+      "last_height": "520270658",
+      "cost": "2273425",
+      "state": "finalized",
+      "slot": "533265057"
+    },
+    {
+      "name": "mint-2",
+      "signature": "2LkSYKhNQdwcP6D9sPvYfTUzpsBxXs5HK3iMqtKh6ir3YQXqafh1383FGkYt81ULYCF2Ptzd2WxKyrDKBSYvDtmH",
+      "last_height": "520270688",
+      "cost": "12443375",
+      "state": "finalized",
+      "slot": "533265082"
+    },
+    {
+      "name": "supply-2",
+      "signature": "2fX4952NQSWHA44XvDb8NYgh98ZB1Gpxyp4jfoFMYLReGgkDJ2fBSX2fNquDYNuw6U3N1NtCLuymvfxKbPRVKKVK",
+      "last_height": "520270712",
+      "cost": "2273425",
+      "state": "finalized",
+      "slot": "533265110"
+    },
+    {
+      "name": "mint-3",
+      "signature": "5iWis7v21XJBAgpst2Q6PfvCnrSXui425qBZvFd29agUezgdE66xgd3WsWuGMEYLNh8s3hmtGCRWEkGYSHpJWvK8",
+      "last_height": "520270740",
+      "cost": "12443375",
+      "state": "finalized",
+      "slot": "533265132"
+    },
+    {
+      "name": "supply-3",
+      "signature": "5ZezP5TjiL6AhvZrRZvjfi4abPnX41xyWP7jyA6Fxh2BPDu82wE1r5cgvQYyVvAU1ZWesQonumnFeSDsumHJT1yw",
+      "last_height": "520270763",
+      "cost": "764475",
+      "state": "finalized",
+      "slot": "533265160"
+    },
+    {
+      "name": "pool-0",
+      "signature": "4JXELY3SATYhfNcWPNyZLVQ9HtGrFMuKw5xJEykGpcCZW5V5U1Q1zZ8ZFFkjQVTkPG5mn1vW7PMGF98T6v94kZXM",
+      "last_height": "520270792",
+      "cost": "165606775",
+      "state": "finalized",
+      "slot": "533265182"
+    },
+    {
+      "name": "pool-1",
+      "signature": "57QCDCUikKbR4vnXvJg8vkm3DQmTeQBCr7K1YVegkACSwdS3yMHmML2zETxLLyxW6kjnmgRJk363UHodFGvsfiFh",
+      "last_height": "520270812",
+      "cost": "165606775",
+      "state": "finalized",
+      "slot": "533265215"
+    },
+    {
+      "name": "pool-2",
+      "signature": "5XDsDFGcz7zoesFDJYKeutMYJycaeHQYPex5tV77JhWZdEL9rN3eGRFUAhuPA1ecwQuNZTduPXEUY9MbjEcSS4zL",
+      "last_height": "520270842",
+      "cost": "165606775",
+      "state": "finalized",
+      "slot": "533265239"
+    },
+    {
+      "name": "prefund",
+      "signature": "38NvYT3TVWTHjob1eRhcQAPwgGa6zisiJabDLFzQPF88f6dpoREdskz3SXqKSTXbUDKWsY2SM8UzVxa9hLgAi2Hr",
+      "last_height": "520270876",
+      "cost": "654436100",
+      "state": "finalized",
+      "slot": "533265277"
+    },
+    {
+      "name": "revoke-0",
+      "signature": "3iyEjRSaptbjhfCjcnfwtnYyVvoqoGBArWtyrZ2XbkHaTraRDu8Nw2gjpWppzyjXdAvvxTfiCG55XA2LsSiSNtmo",
+      "last_height": "520270914",
+      "cost": "10000",
+      "state": "finalized",
+      "slot": "533265306"
+    },
+    {
+      "name": "revoke-1",
+      "signature": "3Xui2vgj4jRQe7eq1RJJpDvonfBdV9oVwPoPYvH77X91xLNVKyyr8BzhYAzermFxdgXwCBKCqw5jLpF875bVTCG7",
+      "last_height": "520270932",
+      "cost": "10000",
+      "state": "finalized",
+      "slot": "533265330"
+    },
+    {
+      "name": "revoke-2",
+      "signature": "26koz9TT1fPnKjbw8uPEPbWYp8DMdDEvpPEgmeerGN9CXtrjBqKEc6KtxHv9PTG4S2JrFsoKPKnsrVinUNrXf9HT",
+      "last_height": "520270956",
+      "cost": "10000",
+      "state": "finalized",
+      "slot": "533265354"
+    },
+    {
+      "name": "revoke-3",
+      "signature": "HTpkJWjNsUyMRCegfeuZCgAfAcfA64tqz4AAD6ZZAzk1KD61pNWSSHnCj17TyR6efJjB37KkDAMzxQbq25yJ67G",
+      "last_height": "520270980",
+      "cost": "10000",
+      "state": "finalized",
+      "slot": "533265378"
+    },
+    {
+      "name": "lookup-create",
+      "signature": "4VoNC525KPfLZjAGNzccmREa5shE77DnWm5U79mpmxm6tqpCZBUXs9jkwGYu22V2Uz76tTE2TygtwFnNqmjmmzhG",
+      "last_height": "520271004",
+      "cost": "478800",
+      "state": "finalized",
+      "slot": "533265402"
+    },
+    {
+      "name": "lookup-extend-0",
+      "signature": "5Wova8sXn6XXtTQudHQxAR5fHkjPBNiTtfRCJLKzjrG5g8Xp3vPqek3adKVeGwQJb9Mz6CfJraZYdDUFe9oxrBZ4",
+      "last_height": "520274035",
+      "cost": "1323400",
+      "state": "finalized",
+      "slot": "533268480"
+    },
+    {
+      "name": "lookup-extend-16",
+      "signature": "3GHYoeRJUnQxtdVTDine6njBLFWLbcKJtBn3JZajWQh3MqmLZFJDJEeGdCSvHmt1oYRvcnLyUBgrLNAvnHEiEHen",
+      "last_height": "520274246",
+      "cost": "581800",
+      "state": "finalized",
+      "slot": "533268687"
+    },
+    {
+      "name": "lookup-freeze",
+      "signature": "9YvFvxGKcZmNZsmYxFGuavPnWsBiiWsMmADK32Sr4EKT99J3eSpwL9rXygkbEEp3zvwYym5KzeXKLiKj74U5nTf",
+      "last_height": "520274273",
+      "cost": "5000",
+      "state": "finalized",
+      "slot": "533268711"
+    },
+    {
+      "name": "registry",
+      "signature": "4nkmuwU4XmvnfbuYppDY7tPEd5BcaLZ5M3vBF4bYCfVGxdti5sc8UuMpWjzhb14CjcySagfFCoV8V2dtvRUVzNmG",
+      "last_height": "520274297",
+      "cost": "2448675",
+      "state": "finalized",
+      "slot": "533268736"
+    }
+  ],
+  "budgetLimit": "1213492350",
+  "attestation": "N1y634MfNwKeAM/3J1PwnTTZ8eSQDTKNSEmecoHDB8muyUhB1MLx5I5jD9rLe27/WdzK1+mqd3reeQbAUNUOCQ=="
+}

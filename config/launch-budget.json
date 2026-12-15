@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+  "planner": "EjaH6cPNcir8DdSfNSpwszU1KB8hTQ1xSN5Zu8SyhDrL",
+  "relayer": "CNTDngRVh43mcESRyAutntHyYX8HxRqBhVJdyA45USLf",
+  "grantTreasury": "88BRN5A4Zvd4xAGXbG2xm1Gd4GvvLEvjXkH73NGYCae9",
+  "bootstrapAuthority": "2oMPkk45kNXmEgbmjyejvuNEuyhbf9KnPKse9b5M1RLB",
+  "mintAuthority": "Ax1v97ZBSmVvYEqqWCqfAyYEXxqJA2gtjEC2yhs3XQfK",
+  "liquidityAuthority": "AGD42JEyhLTZonjhEsLzgbsRuzzKagrriGgRhp76NHgr",
+  "upgradeAuthority": "3znPjQixLhoVLbdjTUSs1wpkMDtG2T1F5ueBvjYw8nBz",
+  "claimLimit": "50",
+  "sourceAmounts": [
+    "500000000",
+    "500000000",
+    "500000000"
+  ],
+  "lifecycleLamports": "6635025",
+  "grantLamports": "9952538",
+  "grantFeeAndRentLamports": "3022900",
+  "relayerBudgetLamports": "5000000",
+  "maxAttemptFeeLamports": "10000",
+  "grantBudgetLamports": "648771900",
+  "sourceBudgets": [
+    "25000000000",
+    "25000000000",
+    "25000000000"
+  ]
+}

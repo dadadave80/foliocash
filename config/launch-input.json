@@ -1,0 +1,18 @@
+{
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programAddress": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+  "programSha256": "14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851",
+  "upgradeAuthority": "3znPjQixLhoVLbdjTUSs1wpkMDtG2T1F5ueBvjYw8nBz",
+  "bootstrapAuthority": "2oMPkk45kNXmEgbmjyejvuNEuyhbf9KnPKse9b5M1RLB",
+  "mintAuthority": "Ax1v97ZBSmVvYEqqWCqfAyYEXxqJA2gtjEC2yhs3XQfK",
+  "liquidityAuthority": "AGD42JEyhLTZonjhEsLzgbsRuzzKagrriGgRhp76NHgr",
+  "grantTreasury": "88BRN5A4Zvd4xAGXbG2xm1Gd4GvvLEvjXkH73NGYCae9",
+  "relayer": "CNTDngRVh43mcESRyAutntHyYX8HxRqBhVJdyA45USLf",
+  "planner": "EjaH6cPNcir8DdSfNSpwszU1KB8hTQ1xSN5Zu8SyhDrL",
+  "testReserveOwner": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+  "claimLimit": "50",
+  "testReservePerSource": "5000000000",
+  "relayerBudgetLamports": "5000000",
+  "maxAttemptFeeLamports": "10000",
+  "ammConfigIndex": 0
+}
