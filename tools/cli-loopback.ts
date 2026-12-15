@@ -153,7 +153,11 @@ async function inspect(h: LocalValidator, journal: Journal, signature: string) {
   };
 }
 
-export async function exercise(h: LocalValidator, patientOnly = false) {
+export async function exercise(
+  h: LocalValidator,
+  patientOnly = false,
+  interrupt = false,
+) {
   assert.match(h.url, /^http:\/\/127\.0\.0\.1:\d+$/);
   assert(
     h.genesis &&
@@ -218,6 +222,7 @@ export async function exercise(h: LocalValidator, patientOnly = false) {
   const path = ["--program", program];
   const relayer = ["--fee-payer", payer];
   const sent = new Set<string>();
+  let blockedReads = 0;
   let ownerOnly = false,
     prices = 0,
     journal: Journal | undefined;
@@ -244,7 +249,13 @@ export async function exercise(h: LocalValidator, patientOnly = false) {
     assert.equal(url, h.url);
     assert.equal(init?.redirect, "error");
     const body = String(init?.body);
-    if (ownerOnly) assert(!forbidden.some((address) => body.includes(address)));
+    if (ownerOnly && forbidden.some((address) => body.includes(address))) {
+      if (interrupt && body.includes('"getMultipleAccounts"')) {
+        blockedReads++;
+        return new Response("Isolated market unavailable", { status: 503 });
+      }
+      assert.fail("Owner exit attempted to use the DEX");
+    }
     // The transport must never see the CLI send before durable reservation.
     if (journal && body.includes('"sendTransaction"')) {
       const encoded = JSON.parse(body).params[0];
@@ -299,16 +310,19 @@ export async function exercise(h: LocalValidator, patientOnly = false) {
   const prepareIntent = async (name: string, caps: string[]) => {
     ownerOnly = false;
     Object.assign(process.env, marketEnv);
-    const terms = await file(name, {
-      mode: name === "complete" ? "complete_only" : "patient",
-      target: name === "complete" ? "700000000" : "750000000",
-      surplus: "7500000",
-      durationSeconds: "3600",
-      caps,
-      floors: caps.map((c) =>
-        c === "0" ? { num: "0", den: "1" } : { num: "9", den: "10" },
-      ),
-    });
+    const terms =
+      name === "small-patient"
+        ? "examples/cli/patient-small.example.json"
+        : await file(name, {
+            mode: name === "complete" ? "complete_only" : "patient",
+            target: name === "complete" ? "700000000" : "750000000",
+            surplus: "7500000",
+            durationSeconds: "3600",
+            caps,
+            floors: caps.map((c) =>
+              c === "0" ? { num: "0", den: "1" } : { num: "9", den: "10" },
+            ),
+          });
     const intent = CreateMandateParamsSchema.parse(
       await cli([
         "prepare",
@@ -377,11 +391,72 @@ export async function exercise(h: LocalValidator, patientOnly = false) {
   };
   try {
     // Exercise the public demo command, including an actual fee-bearing replay.
-    const patient = await prepareIntent("patient", [
-      "500000000",
-      "500000000",
-      "0",
-    ]);
+    const patient =
+      patientOnly || interrupt
+        ? await prepareIntent("small-patient", [])
+        : await prepareIntent("patient", ["500000000", "500000000", "0"]);
+    if (interrupt) {
+      const interrupted = await cli(
+        [
+          "demo",
+          ...patient.args,
+          ...relayer,
+          ...write,
+          "--submit-stale-probe",
+          "--close-empty",
+        ],
+        {
+          report: (row) => {
+            const result = row as Result;
+            if (
+              result.action === "create" &&
+              ["confirmed", "finalized"].includes(result.stage)
+            )
+              offline();
+          },
+        },
+      );
+      assert(ownerOnly && blockedReads === 1 && Array.isArray(interrupted));
+      assert.deepEqual(
+        interrupted.map((row) => (row as Result).action),
+        ["create", "cancel", "recover", "recover", "recover", "demo"],
+      );
+      assert.equal((interrupted.at(-1) as Result).stage, "incomplete");
+      assert.equal(
+        ((interrupted.at(-1) as Result).details as { ownerReview: boolean })
+          .ownerReview,
+        false,
+      );
+      const exited = await status(patient.mandate);
+      assert.equal(exited.mandate.accounting.lifecycle, "cancelled");
+      assert.equal(exited.mandate.accounting.raised, "0");
+      assert.deepEqual(exited.mandate.accounting.spent, ["0", "0", "0"]);
+      assert.equal(exited.recipientBalance, "0");
+      assert.deepEqual(
+        exited.sources.map((s) => s.vaultBalance),
+        [null, null, null],
+      );
+      const rows = await verifyFinalizedRows();
+      assert.deepEqual(
+        rows.map((r) => r.action),
+        ["create", "cancel", "recover", "recover"],
+      );
+      assert(
+        rows.every(
+          (row) => row.payer === "owner" && row.successfulSwapCpis === 0,
+        ),
+      );
+      assert.deepEqual(
+        rows
+          .slice(2)
+          .map((row) => (row.evidence as { returned: string }).returned),
+        ["3000000", "3000000"],
+      );
+      console.log(
+        "LOCAL CLI lost market access after funding. It reported an incomplete demo, finalized cancellation and returned both 3-unit deposits without either sale signer or any payer fee.",
+      );
+      return { rows };
+    }
     const demo = await cli([
       "demo",
       ...patient.args,
@@ -422,6 +497,15 @@ export async function exercise(h: LocalValidator, patientOnly = false) {
         partial.sources.map((s) => s.vaultBalance),
         [null, null, null],
       );
+      assert.equal(partial.mandate.terms.target, "4000000");
+      assert(BigInt(partial.mandate.accounting.raised) >= 1000000n);
+      console.error(
+        "LOCAL CLI small Patient held Test C, sold",
+        partial.mandate.accounting.spent,
+        "and returned the remainder. Beneficiary received",
+        partial.recipientBalance,
+        "minor units.",
+      );
       return { rows };
     }
     const complete = await prepareIntent("complete", [
@@ -447,8 +531,8 @@ export async function exercise(h: LocalValidator, patientOnly = false) {
     );
     let dropped = "";
     const send = rpc.send.bind(rpc);
-    rpc.send = async (bytes) => {
-      dropped = await send(bytes);
+    rpc.send = async (bytes, beforeDispatch) => {
+      dropped = await send(bytes, beforeDispatch);
       throw Error("Test dropped the validator reply");
     };
     try {
@@ -627,13 +711,15 @@ export async function exercise(h: LocalValidator, patientOnly = false) {
 }
 
 if (import.meta.main) {
+  const interrupt = process.argv.includes("--interrupt-after-funding");
+  assert(!interrupt || !process.argv.includes("--record"));
   const evidence = await withLocalValidator(
     {
       ownerSourceAmount: 1000000000n,
       treasurySourceAmount: 7n,
       freezeTable: true,
     },
-    exercise,
+    (h) => exercise(h, false, interrupt),
   );
   if (process.argv.includes("--record"))
     await Bun.write(

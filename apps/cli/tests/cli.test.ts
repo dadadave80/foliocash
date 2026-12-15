@@ -3,7 +3,11 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PublicKey, SYSVAR_CLOCK_PUBKEY } from "@solana/web3.js";
+import {
+  ComputeBudgetProgram,
+  PublicKey,
+  SYSVAR_CLOCK_PUBKEY,
+} from "@solana/web3.js";
 import {
   SYSTEM_PROGRAM,
   TOKEN_PROGRAM,
@@ -16,6 +20,7 @@ import {
   deriveAta,
   encodeMandate,
   encodeRegistry,
+  isStaleRejection,
   verifySignedTransaction,
   sdk,
   type SignatureStatus,
@@ -111,6 +116,8 @@ function context(path?: string) {
     metaPatch: {} as Record<string, unknown>,
     wrongOwner: false,
     err: null as unknown,
+    replayLogs: [] as string[],
+    signedSimulations: 0,
     blockHeight: "301",
     finalizedHeight: undefined as string | undefined,
     heightCommitments: [] as string[],
@@ -177,16 +184,18 @@ function context(path?: string) {
       }
       throw Error("unexpected read: " + method);
     },
-    async simulate() {
+    async simulate(_bytes, options) {
+      if (options?.sigVerify) state.signedSimulations++;
       return {
         contextSlot: "100",
         unitsConsumed: "110000",
-        logs: [],
+        logs: state.replayLogs,
         err: state.err,
       };
     },
-    async send(bytes) {
+    async send(bytes, beforeDispatch) {
       const signature = await verifySignedTransaction(bytes);
+      beforeDispatch?.();
       const persisted = ctx.journal!.get(signature);
       expect(persisted.stage).toBe("submitted");
       expect(persisted.bytes).toEqual(bytes);
@@ -295,8 +304,24 @@ function context(path?: string) {
       };
       return signature;
     },
-    async sendStaleSequenceProbe() {
-      throw Error("unexpected replay");
+    async sendStaleSequenceProbe(bytes, programAddress, beforeDispatch) {
+      if (!state.replayLogs.length || programAddress !== r.programAddress)
+        throw Error("unexpected replay");
+      await verifySignedTransaction(bytes);
+      const index =
+        decodeTransaction(bytes).message.compiledInstructions.length - 1;
+      const simulation = await rpc.simulate(bytes, { sigVerify: true });
+      if (
+        !isStaleRejection(
+          programAddress,
+          index,
+          simulation.err,
+          simulation.logs,
+        )
+      )
+        throw Error("signed replay did not reproduce stale sequence");
+      beforeDispatch?.();
+      return rpc.send(bytes);
     },
   };
   const ctx: Context = {
@@ -1575,7 +1600,17 @@ test("the deliberate stale-sequence probe requires finalized program rejection a
   state.metaPatch.postTokenBalances = rows;
   state.metaPatch.logMessages = [];
   expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  state.metaPatch.logMessages = [
+    ...logMessages,
+    "Program " + r.programAddress + " success",
+  ];
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
   state.metaPatch.logMessages = logMessages;
+  state.metaPatch.innerInstructions = [
+    { index: "2", instructions: [{ programIdIndex: "3" }] },
+  ];
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  state.metaPatch.innerInstructions = [];
   state.status = null;
   expect(await reconcile(ctx, signature)).toMatchObject({
     stage: "failed",
@@ -1586,6 +1621,128 @@ test("the deliberate stale-sequence probe requires finalized program rejection a
     },
   });
   expect(journal.pending()).toHaveLength(0);
+  journal.close();
+});
+test("a simulated stale replay that expires on chain records only the actual finalized rejection", async () => {
+  const { ctx, m, state, sends, writeMandate } = context(temp());
+  m.accounting = {
+    lifecycle: "active",
+    raised: "250000000",
+    spent: ["260000000", "0", "0"],
+    sequence: "1",
+  };
+  writeMandate();
+  const program = "Program " + r.programAddress;
+  const budget = "Program " + ComputeBudgetProgram.programId.toBase58();
+  const failure = (code: string) => ({
+    InstructionError: ["2", { Custom: code }],
+  });
+  const trace = (code: string) => [
+    budget + " invoke [1]",
+    budget + " success",
+    budget + " invoke [1]",
+    budget + " success",
+    program + " invoke [1]",
+    program + " consumed 10137 of 399700 compute units",
+    program + " failed: custom program error: 0x" + BigInt(code).toString(16),
+  ];
+  ctx.args = option(
+    "stale-probe",
+    "--fee-payer",
+    payer.publicKey.toBase58(),
+    "--submit-stale-probe",
+    ...apply,
+  );
+  state.networkFee = "10000";
+  state.err = failure("6110");
+  state.replayLogs = trace("6110");
+  state.timeout = true;
+  state.historyMissing = true;
+  const sent = await transact(
+    ctx,
+    { kind: "stale-probe", registry: r, mandate: m, params: execute(1) },
+    "100",
+  );
+  expect(sent.stage).toBe("unknown");
+  expect(state.signedSimulations).toBe(1);
+  expect(sends).toHaveLength(1);
+  const signature = sent.signature!;
+  const journal = ctx.journal!;
+  const rows = executionRows(sends[0], m, true);
+  const preBalances = decodeTransaction(sends[0]).message.staticAccountKeys.map(
+    (_, i) => (i === 0 ? "1000000" : "754475"),
+  );
+  const postBalances = ["990000", ...preBalances.slice(1)];
+  const err = failure("6106"),
+    logMessages = trace("6106");
+  const evidence = {
+    err,
+    status: { Err: err },
+    fee: "10000",
+    preBalances,
+    postBalances,
+    preTokenBalances: rows,
+    postTokenBalances: rows,
+    logMessages,
+    innerInstructions: [],
+  };
+  state.historyMissing = false;
+  state.metaPatch = evidence;
+  state.status = { slot: "100", err, confirmationStatus: "confirmed" };
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  state.status.confirmationStatus = "finalized";
+  state.wrongBytes = true;
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  state.wrongBytes = false;
+  state.historySlot = "101";
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  state.historySlot = "100";
+  const changed = structuredClone(rows);
+  changed[0].uiTokenAmount.amount = "0";
+  for (const conflict of [
+    { status: { Err: failure("6110") } },
+    { err: failure("6110") },
+    { fee: "9999" },
+    { postBalances: ["990000", "754476", ...postBalances.slice(2)] },
+    { postTokenBalances: changed },
+    { preTokenBalances: [], postTokenBalances: [] },
+    { logMessages: null },
+    { logMessages: trace("6110") },
+    { logMessages: [...logMessages, "Log truncated"] },
+    { logMessages: [...logMessages, program + " success"] },
+    {
+      logMessages: [
+        ...logMessages.slice(0, 5),
+        "Program " + TOKEN_PROGRAM + " invoke [2]",
+        ...logMessages.slice(5),
+      ],
+    },
+    {
+      innerInstructions: [
+        { index: "2", instructions: [{ programIdIndex: "3" }] },
+      ],
+    },
+  ]) {
+    state.metaPatch = { ...evidence, ...conflict };
+    expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+    expect(journal.pending()).toHaveLength(1);
+  }
+  state.metaPatch = evidence;
+  m.accounting.raised = "250000001";
+  writeMandate();
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  m.accounting.raised = "250000000";
+  writeMandate();
+  const result = await reconcile(ctx, signature);
+  expect(result.stage).toBe("failed");
+  expect(result.evidence).toEqual({
+    error: "TRANSACTION_REJECTED",
+    transactionError: err,
+    feesLamports: "10000",
+  });
+  expect(journal.get(signature).evidence).toEqual(result.evidence);
+  expect(journal.pending()).toHaveLength(0);
+  expect(sends).toHaveLength(1);
   journal.close();
 });
 test("ambiguous deployment, foreign network and active recovery are rejected", async () => {

@@ -8,6 +8,7 @@ export function programInputs() {
     "tools/fetch-cpmm.sh",
     "tools/program-tests/validator.ts",
     "tools/cli-loopback.ts",
+    "examples/cli/patient-small.example.json",
     "tools/measure-setup.ts",
     "tools/price-probes.ts",
     "tools/program-tests/launch-copy.ts",

@@ -1,4 +1,5 @@
 import { SignatureSchema } from "@foliocash/contracts";
+import { finishDemo, expectedFailure, resolved } from "./demo";
 import { DevnetRpc, SdkError } from "@foliocash/sdk";
 import { cancel } from "./cancel";
 import { prepare, create, readIntent } from "./create";
@@ -6,12 +7,18 @@ import {
   check,
   CliError,
   exactAddress,
+  mandateAt,
   options,
   signer,
   env,
   type Context,
 } from "./common";
-import { execute, prepareDemoExecution, staleProbe } from "./execute";
+import {
+  execute,
+  prepareDemoExecution,
+  quoteIntent,
+  staleProbe,
+} from "./execute";
 import { Journal } from "./journal";
 import { recover } from "./recover";
 import { status } from "./status";
@@ -20,6 +27,7 @@ import { reconcile, type Result } from "./transaction";
 const help = `FolioCash independent client · Solana devnet only
 Run bun run cli -- COMMAND --network devnet [options]
 
+quote        --owner ADDRESS --terms FILE
 prepare      --owner ADDRESS --planner ADDRESS [--recipient ADDRESS] --terms FILE
 create       --intent FILE
 status       --mandate ADDRESS [--program ADDRESS]
@@ -35,10 +43,7 @@ Commands only read or simulate unless --apply --budget-lamports N is supplied.
 The replay probe intentionally fails and can cost a devnet fee.
 Use file-based devnet signers. See examples/cli/README.md.`;
 
-function resolved(result: Result) {
-  return result.stage === "confirmed" || result.stage === "finalized";
-}
-
+// The unsigned demo keeps creation simulation independent of provider access.
 async function demo(ctx: Context) {
   const intent = await readIntent(ctx);
   const payer = exactAddress(ctx.args["fee-payer"], "fee-payer");
@@ -53,34 +58,27 @@ async function demo(ctx: Context) {
     signer(ctx, "planner", intent.planner),
     signer(ctx, "payer", payer),
   ]);
-  const pricing = await prepareDemoExecution(ctx);
-  const activated = await create(ctx, intent, pricing.validateFunding),
-    results = [activated];
-  if (!resolved(activated)) return results;
-  ctx.report?.(activated);
+  const pricing = await prepareDemoExecution(ctx, intent);
+  const activated = await create(ctx, intent, pricing.validateFunding);
   const address = activated.mandate;
-  const trade = await pricing.execute(address);
-  results.push(trade);
-  ctx.report?.(trade);
-  if (!resolved(trade)) return results;
-  if (ctx.args["submit-stale-probe"]) {
-    const replay = await staleProbe(
-      ctx,
-      SignatureSchema.parse(trade.signature),
-    );
-    results.push(replay);
-    ctx.report?.(replay);
-    if (!expectedFailure(replay)) return results;
-  }
-  const after = await status(ctx, address);
-  if (after.mandate.accounting.lifecycle === "active") {
-    const cancelled = await cancel(ctx, address);
-    results.push(cancelled);
-    ctx.report?.(cancelled);
-    if (!resolved(cancelled)) return results;
-  }
-  results.push(...(await recover(ctx, address, "all")));
-  return results;
+  // Owner exit needs only the already verified program pin, even if all
+  // market settings and both sale signers disappear after funding.
+  ctx.args.program = pricing.program;
+  const journal = ctx.journal;
+  check(journal, "Open the independent CLI journal.");
+  return finishDemo(activated, pricing.program, intent.terms.target, {
+    sell: (slot) => pricing.execute(address, slot),
+    probe: ctx.args["submit-stale-probe"]
+      ? (signature) => staleProbe(ctx, signature)
+      : undefined,
+    finalized: (signature) => journal.get(signature).stage === "finalized",
+    pending: () => journal.hasPendingMandate(address),
+    active: async (slot) =>
+      (await mandateAt(ctx, address, slot)).accounting.lifecycle === "active",
+    cancel: (slot) => cancel(ctx, address, slot),
+    recover: (slot) => recover(ctx, address, "all", slot),
+    report: ctx.report,
+  });
 }
 
 export async function run(ctx: Context) {
@@ -91,6 +89,8 @@ export async function run(ctx: Context) {
   }
   await ctx.rpc.assertDevnet();
   switch (args.command) {
+    case "quote":
+      return quoteIntent(ctx);
     case "prepare":
       return prepare(ctx);
     case "create":
@@ -120,16 +120,7 @@ export async function run(ctx: Context) {
   }
 }
 
-function expectedFailure(row: Result) {
-  return (
-    row.action === "stale-probe" &&
-    row.stage === "failed" &&
-    row.evidence &&
-    typeof row.evidence === "object" &&
-    "expectedRejection" in row.evidence &&
-    row.evidence.expectedRejection === "StaleSequence"
-  );
-}
+// Simulations and explicitly proven stale rejections are legitimate outcomes.
 function incomplete(value: unknown) {
   if (
     !value ||

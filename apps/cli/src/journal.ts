@@ -140,6 +140,25 @@ export class Journal {
       )
       .all();
   }
+  hasPendingMandate(address: string) {
+    return !!this.#db
+      .query(
+        "SELECT 1 FROM cli_actions WHERE instr(op, '/' || ? || '/') > 0 AND stage IN ('prepared','submitted','unknown') LIMIT 1",
+      )
+      .get(address);
+  }
+  reservedFor(payer: string) {
+    const rows = this.#db
+      .query<
+        { reservedLamports: string },
+        [string]
+      >("SELECT reservedLamports FROM cli_actions WHERE feePayer=? AND stage IN ('prepared','submitted','unknown')")
+      .all(payer);
+    return rows.reduce(
+      (sum, row) => sum + BigInt(U64Schema.parse(row.reservedLamports)),
+      0n,
+    );
+  }
   unresolved(action: Action) {
     return this.#db
       .query<
@@ -179,16 +198,7 @@ export class Journal {
         "Reconcile the existing transaction first. Signature " +
           prior?.signature,
       );
-      const pending = this.#db
-        .query<
-          { reservedLamports: string },
-          [string]
-        >("SELECT reservedLamports FROM cli_actions WHERE feePayer=? AND stage IN ('prepared','submitted','unknown')")
-        .all(p.feePayer);
-      const reserved = pending.reduce(
-        (sum, row) => sum + BigInt(U64Schema.parse(row.reservedLamports)),
-        liquid,
-      );
+      const reserved = this.reservedFor(p.feePayer) + liquid;
       check(
         reserved <= balance,
         "Insufficient devnet SOL after pending reservations.",
@@ -211,13 +221,20 @@ export class Journal {
     });
     insert.immediate();
   }
-  broadcast(signature: string) {
-    const r = this.#db
-      .query(
-        "UPDATE cli_actions SET stage='submitted', firstBroadcastAt=COALESCE(firstBroadcastAt,?) WHERE signature=? AND stage IN ('prepared','submitted','unknown')",
-      )
-      .run(Date.now(), signature);
-    check(r.changes === 1, "Transaction has already been resolved.");
+  broadcast(signature: string, validateFresh?: () => void) {
+    this.#db
+      .transaction(() => {
+        const r = this.#db
+          .query(
+            "UPDATE cli_actions SET stage='submitted', firstBroadcastAt=COALESCE(firstBroadcastAt,?) WHERE signature=? AND stage IN ('prepared','submitted','unknown')",
+          )
+          .run(Date.now(), signature);
+        check(r.changes === 1, "Transaction has already been resolved.");
+        // Check inside the write lock. If the queue or writer was slow, roll
+        // back the send marker and keep the exact never-sent identity.
+        validateFresh?.();
+      })
+      .immediate();
   }
   unknown(signature: string) {
     this.#db

@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import { HeliusPacer, pacerFor } from "../src/rpc-pacing";
 import { base58, base64 } from "@scure/base";
 import {
   ATA_PROGRAM,
@@ -18,6 +19,7 @@ import {
 } from "./fixtures";
 import {
   DevnetRpc,
+  SdkError,
   isTransactionFailure,
   verifyDeployment,
   parseRpcJson,
@@ -369,6 +371,190 @@ test("status and simulation remain provisional; only devnet and exact signed byt
   );
 });
 
+function signedCancel() {
+  const tx = buildTransaction({
+    feePayer: m.owner,
+    blockhash,
+    instructions: [sdk.buildCancelInstruction(m)],
+  });
+  const unsigned = tx.serialize();
+  tx.sign([owner]);
+  return { unsigned, bytes: tx.serialize() };
+}
+const refused = {
+  code: "INVALID_ARGUMENT",
+  message: "Transaction dispatch blocked by the local guard.",
+};
+
+test("the dispatch guard runs once after pacing, in the same turn as the original signed payload", async () => {
+  const { bytes } = signedCancel();
+  const original = base64.encode(bytes);
+  const signature = await verifySignedTransaction(bytes);
+  const events: string[] = [];
+  let now = 0;
+  const pacer = new HeliusPacer(
+    () => now,
+    async (delay) => {
+      events.push("wait");
+      now += delay;
+    },
+  );
+  const pacing = spyOn(
+    pacerFor("devnet.helius-rpc.com")!,
+    "run",
+  ).mockImplementation((method, timeout, start) =>
+    pacer.run(method, timeout, start),
+  );
+  try {
+    const client = new DevnetRpc("https://devnet.helius-rpc.com/test", {
+      fetch: async (_, init) => {
+        const { method, params, id } = JSON.parse(String(init.body));
+        events.push(method);
+        if (method === "getGenesisHash")
+          return jsonReply(JSON.stringify(DEVNET_GENESIS_HASH), id);
+        expect(params).toEqual([
+          original,
+          {
+            encoding: "base64",
+            skipPreflight: false,
+            preflightCommitment: "confirmed",
+            maxRetries: 0,
+          },
+        ]);
+        expect(init.redirect).toBe("error");
+        expect(init.signal?.aborted).toBe(false);
+        return jsonReply(JSON.stringify(signature), id);
+      },
+    });
+    const copy = Uint8Array.from(bytes);
+    const guard = (): undefined => {
+      events.push("guard");
+      copy.fill(0);
+      queueMicrotask(() => events.push("next turn"));
+    };
+    expect(await client.send(copy, guard)).toBe(signature);
+    expect(events).toEqual([
+      "getGenesisHash",
+      "wait",
+      "guard",
+      "sendTransaction",
+      "next turn",
+    ]);
+    events.length = 0;
+    await expect(client.send(bytes, guard)).rejects.toThrow("pacing limit");
+    expect(events).toEqual(["wait", "getGenesisHash"]);
+    events.length = 0;
+    now = 2_000;
+    await expect(
+      client.send(bytes, () => {
+        events.push("guard");
+        if (now > 2_000) throw Error("Expired while queued");
+      }),
+    ).rejects.toMatchObject(refused);
+    expect(events).toEqual(["getGenesisHash", "wait", "guard"]);
+  } finally {
+    pacing.mockRestore();
+  }
+});
+
+test("signature verification and a successful devnet check must precede the guard", async () => {
+  const { unsigned, bytes } = signedCancel();
+  const events: string[] = [];
+  let mode = "foreign";
+  let fresh = true;
+  const client = rpc(async (_, init) => {
+    const { method, id } = JSON.parse(String(init.body));
+    events.push(method);
+    await Promise.resolve();
+    fresh = false;
+    if (mode === "malformed")
+      return jsonReply(JSON.stringify(DEVNET_GENESIS_HASH), "wrong-id");
+    return jsonReply(
+      JSON.stringify(mode === "foreign" ? key("foreign") : DEVNET_GENESIS_HASH),
+      id,
+    );
+  });
+  const guard = (): undefined => {
+    events.push("guard");
+    if (!fresh) throw Error("Expired while checking genesis");
+  };
+  await expect(client.send(unsigned, guard)).rejects.toMatchObject({
+    code: "BAD_SIGNATURE",
+  });
+  expect(events).toEqual([]);
+  await expect(client.send(bytes, guard)).rejects.toMatchObject({
+    code: "WRONG_CLUSTER",
+  });
+  mode = "malformed";
+  await expect(client.send(bytes, guard)).rejects.toMatchObject({
+    code: "MALFORMED_RPC",
+  });
+  expect(events).toEqual(["getGenesisHash", "getGenesisHash"]);
+  mode = "delayed";
+  fresh = true;
+  events.length = 0;
+  await expect(client.send(bytes, guard)).rejects.toMatchObject(refused);
+  expect(events).toEqual(["getGenesisHash", "guard"]);
+});
+
+test("a thrown, malformed or asynchronous guard never sends or exposes caller data", async () => {
+  const { bytes } = signedCancel();
+  const methods: string[] = [];
+  const client = rpc(async (_, init) => {
+    const { method, id } = JSON.parse(String(init.body));
+    methods.push(method);
+    return jsonReply(JSON.stringify(DEVNET_GENESIS_HASH), id);
+  });
+  const invalid = [
+    null,
+    false,
+    {},
+    () => false,
+    () => true,
+    () => null,
+    () => {
+      throw new SdkError("RPC_REJECTED", "private marker");
+    },
+    async () => undefined,
+    async () => {
+      throw Error("private marker");
+    },
+  ];
+  for (const guard of invalid)
+    await expect(client.send(bytes, guard as never)).rejects.toMatchObject(
+      refused,
+    );
+  expect(methods).toEqual(invalid.map(() => "getGenesisHash"));
+});
+
+test("a lost or malformed send response never invokes the guard or fetch a second time", async () => {
+  const { bytes } = signedCancel();
+  for (const lost of [true, false]) {
+    const events: string[] = [];
+    const client = rpc(async (url, init) => {
+      const { method, id } = JSON.parse(String(init.body));
+      events.push(method);
+      if (method === "getGenesisHash")
+        return jsonReply(JSON.stringify(DEVNET_GENESIS_HASH), id);
+      if (lost) throw Error("lost " + url);
+      return jsonReply(JSON.stringify("different-signature"), id);
+    });
+    await expect(
+      client.send(bytes, () => {
+        events.push("guard");
+      }),
+    ).rejects.toMatchObject(
+      lost
+        ? {
+            code: "RPC_UNAVAILABLE",
+            message: "RPC unavailable or malformed response",
+          }
+        : { code: "MALFORMED_RPC" },
+    );
+    expect(events).toEqual(["getGenesisHash", "guard", "sendTransaction"]);
+  }
+});
+
 test("requested post-simulation accounts preserve their order, exact lamports and null entries", async () => {
   const tx = buildTransaction({
     feePayer: m.owner,
@@ -414,6 +600,7 @@ test("dedicated negative probe requires an advanced active mandate and a signed 
     blockhash,
     instructions: [sdk.buildExecuteBatchInstruction(r, m, execute(1))],
   });
+  const unsigned = tx.serialize();
   tx.sign([payer, planner]);
   const bytes = tx.serialize(),
     signature = await verifySignedTransaction(bytes);
@@ -427,8 +614,17 @@ test("dedicated negative probe requires an advanced active mandate and a signed 
   ];
   let sends = 0;
   let finalized = false;
+  let switchAfterSimulation = false;
+  const events: string[] = [];
   const client = rpc(async (_, init) => {
     const { method, params, id } = JSON.parse(String(init.body));
+    events.push(method);
+    if (
+      method === "getGenesisHash" &&
+      switchAfterSimulation &&
+      events.at(-2) === "simulateTransaction"
+    )
+      return jsonReply(JSON.stringify(key("foreign")), id);
     if (method === "getGenesisHash")
       return jsonReply(JSON.stringify(DEVNET_GENESIS_HASH), id);
     if (method === "getAccountInfo") {
@@ -475,10 +671,41 @@ test("dedicated negative probe requires an advanced active mandate and a signed 
   expect(await client.sendStaleSequenceProbe(bytes, m.programAddress)).toBe(
     signature,
   );
-  logs.splice(1, 0, "Program " + r.cpmmProgram + " invoke [2]");
+  const probe = (guard: () => undefined, raw = bytes) =>
+    client.sendStaleSequenceProbe(raw, m.programAddress, guard);
+  const guard = (): undefined => {
+    events.push("guard");
+  };
+  const checks = [
+    "getGenesisHash",
+    "getAccountInfo",
+    "simulateTransaction",
+    "getGenesisHash",
+  ];
+  events.length = 0;
+  await expect(probe(guard, unsigned)).rejects.toMatchObject({
+    code: "BAD_SIGNATURE",
+  });
+  expect(events).toEqual([]);
+  switchAfterSimulation = true;
+  await expect(probe(guard)).rejects.toMatchObject({ code: "WRONG_CLUSTER" });
+  expect(events).toEqual(checks);
+  switchAfterSimulation = false;
+  events.length = 0;
   await expect(
-    client.sendStaleSequenceProbe(bytes, m.programAddress),
-  ).rejects.toThrow();
+    probe(() => {
+      guard();
+      throw Error("private marker");
+    }),
+  ).rejects.toMatchObject(refused);
+  expect(events).toEqual([...checks, "guard"]);
+  events.length = 0;
+  expect(await probe(guard)).toBe(signature);
+  expect(events).toEqual([...checks, "guard", "sendTransaction"]);
+  events.length = 0;
+  logs.splice(1, 0, "Program " + r.cpmmProgram + " invoke [2]");
+  await expect(probe(guard)).rejects.toThrow();
+  expect(events).toEqual(checks.slice(0, 3));
   logs.splice(1, 1);
   advanced.accounting.sequence = "0";
   await expect(
@@ -496,5 +723,5 @@ test("dedicated negative probe requires an advanced active mandate and a signed 
   await expect(
     client.sendStaleSequenceProbe(cancel.serialize(), m.programAddress),
   ).rejects.toThrow();
-  expect(sends).toBe(1);
+  expect(sends).toBe(2);
 });

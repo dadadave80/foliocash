@@ -11,7 +11,12 @@ import {
 import { sdk } from "@foliocash/sdk";
 
 export type Action =
-  | { kind: "create"; registry: RegistryView; intent: CreateMandateParams }
+  | {
+      kind: "create";
+      registry: RegistryView;
+      intent: CreateMandateParams;
+      demo?: true;
+    }
   | {
       kind: "execute";
       registry: RegistryView;

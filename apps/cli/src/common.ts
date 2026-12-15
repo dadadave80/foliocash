@@ -26,6 +26,7 @@ export function check(test: unknown, message: string): asserts test {
 }
 
 export const commands = [
+  "quote",
   "prepare",
   "create",
   "status",
@@ -73,6 +74,7 @@ export function options(argv: string[]) {
     "Pass --network devnet explicitly. Other networks are unsupported.",
   );
   const allowed: Record<Command, string[]> = {
+    quote: ["owner", "terms"],
     prepare: ["owner", "planner", "recipient", "terms"],
     create: ["intent"],
     status: ["mandate", "program"],
@@ -87,6 +89,7 @@ export function options(argv: string[]) {
   const write =
     command !== "pending" &&
     command !== "prepare" &&
+    command !== "quote" &&
     command !== "status" &&
     (command !== "reconcile" || values.rebroadcast);
   const names = new Set([
@@ -130,6 +133,7 @@ export type Context = {
   args: Options;
   rpc: CliRpc;
   journal?: Journal;
+  demoLimits?: { networkFee: bigint; ataRent: bigint; walletRent: bigint };
   remaining: bigint;
   readKey?: (name: KeyRole) => Promise<Keypair>;
   pollLimit?: number;
@@ -200,8 +204,15 @@ async function config() {
     ),
   );
 }
+export async function loadDeployment(ctx: Context) {
+  const deployment = await config();
+  return {
+    registry: await verifyDeployment(ctx.rpc, deployment),
+    appPlanner: deployment.planner,
+  };
+}
 export async function loadRegistry(ctx: Context) {
-  return verifyDeployment(ctx.rpc, await config());
+  return (await loadDeployment(ctx)).registry;
 }
 export async function mandateAt(
   ctx: Context,
@@ -231,9 +242,10 @@ export async function registryFor(
   verifyMandate(m, r);
   return r;
 }
-export async function chainClock(rpc: CliRpc) {
+export async function chainClock(rpc: CliRpc, minContextSlot?: string) {
   const a = await rpc.getAccount(SYSVAR_CLOCK_PUBKEY.toBase58(), {
     commitment: "confirmed",
+    minContextSlot,
   });
   check(
     a &&
@@ -245,7 +257,9 @@ export async function chainClock(rpc: CliRpc) {
   );
   const v = new DataView(a.data.buffer, a.data.byteOffset, a.data.byteLength);
   check(
-    v.getBigUint64(0, true).toString() === a.contextSlot,
+    v.getBigUint64(0, true).toString() === a.contextSlot &&
+      (minContextSlot === undefined ||
+        BigInt(a.contextSlot) >= BigInt(minContextSlot)),
     "Clock slot mismatch.",
   );
   return { slot: a.contextSlot, unix: v.getBigInt64(32, true) };

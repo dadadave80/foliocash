@@ -1,7 +1,11 @@
 import {
   SignatureSchema,
+  MIN_UNATTENDED_RECEIPT,
   U64Schema,
+  type CandidatePlan,
+  type CreateMandateParams,
   type ExecuteBatchParams,
+  type MandateTerms,
   type RegistryView,
 } from "@foliocash/contracts";
 import { readMandate } from "@foliocash/sdk";
@@ -10,18 +14,21 @@ import {
   chainClock,
   CliError,
   env,
+  exactAddress,
   jsonFile,
+  loadDeployment,
   loadRegistry,
   type Context,
 } from "./common";
+import { readTerms } from "./create";
 import { finalizedExecution, transact } from "./transaction";
 
-// Only economic execution and its funded demo depend on this provider.
+// Keep provider and planner dependencies off owner-only recovery paths.
 async function loadPricing(ctx: Context) {
   const { CoinGeckoClient, parseBenchmarks } = await import(
     "@foliocash/planner"
   );
-  const registry = await loadRegistry(ctx);
+  const { registry, appPlanner } = await loadDeployment(ctx);
   const launch = parseBenchmarks(
     await jsonFile(env("FOLIOCASH_BENCHMARKS_PATH"), "benchmark manifest"),
     registry.sources.map((s) => s.mint),
@@ -29,21 +36,104 @@ async function loadPricing(ctx: Context) {
   const client = CoinGeckoClient.fromEnvironment(process.env);
   return {
     registry,
+    appPlanner,
     launch,
     client,
     accessSource: process.env.COINGECKO_ACCESS_SOURCE,
   };
 }
 
-export async function prepareDemoExecution(ctx: Context) {
-  const { checkReferences, PlannerError } = await import("@foliocash/planner");
+// The scheduler threshold applies to the actual selected batch. The full
+// plan may clear it even when its first leg on its own would fall short.
+export function firstPatientSale(
+  terms: MandateTerms,
+  chosen: CandidatePlan | null,
+  raised = "0",
+) {
+  const first = chosen?.legs[0];
+  if (
+    terms.mode !== "patient" ||
+    !first ||
+    BigInt(first.minOut) < MIN_UNATTENDED_RECEIPT ||
+    BigInt(first.minOut) + BigInt(raised) >= BigInt(terms.target)
+  )
+    return null;
+  return first;
+}
+
+async function preview(
+  ctx: Context,
+  pricing: Awaited<ReturnType<typeof loadPricing>>,
+  owner: string,
+  fixedTerms?: MandateTerms,
+) {
+  const { loadSnapshot, plan, chooseForExecution, assertFresh } = await import(
+    "@foliocash/planner"
+  );
+  const { registry, client, launch } = pricing;
+  const references = await client.observations(launch);
+  const market = await loadSnapshot({
+    rpc: ctx.rpc,
+    registry,
+    owner,
+    references,
+  });
+  const terms =
+    fixedTerms ?? (await readTerms(ctx, BigInt(market.unixTimestamp)));
+  const comparison = plan(market, terms);
+  const firstSale = firstPatientSale(terms, chooseForExecution(comparison));
+  assertFresh(market);
+  return { market, terms, comparison, firstSale };
+}
+
+export async function quoteIntent(ctx: Context) {
+  const owner = exactAddress(ctx.args.owner, "owner");
+  const pricing = await loadPricing(ctx);
+  const { market, terms, comparison, firstSale } = await preview(
+    ctx,
+    pricing,
+    owner,
+  );
+  return {
+    network: "devnet",
+    stage: "quoted" as const,
+    owner,
+    terms,
+    balances: market.balances,
+    references: market.references,
+    snapshot: market.snapshot,
+    pools: market.pools,
+    comparison,
+    firstSale,
+  };
+}
+
+export async function prepareDemoExecution(
+  ctx: Context,
+  intent: CreateMandateParams,
+) {
+  const { assertFresh, PlannerError } = await import("@foliocash/planner");
   try {
     const pricing = await loadPricing(ctx);
-    const { client, launch, registry } = pricing;
-    const references = await client.observations(launch);
+    const { client, registry, appPlanner } = pricing;
+    check(
+      intent.planner !== appPlanner && ctx.args["fee-payer"] !== appPlanner,
+      "The demo needs an independent planner and fee payer outside the app.",
+    );
+    const { market, firstSale } = await preview(
+      ctx,
+      pricing,
+      intent.owner,
+      intent.terms,
+    );
+    check(
+      firstSale,
+      "Demo paused before funding. No qualifying first Patient sale of at least one Test USD below the target. Review the quote.",
+    );
     // The demo may need another observation after the funding confirmation.
     client.requireCredit();
     return {
+      program: registry.programAddress,
       validateFunding(current: RegistryView) {
         check(
           current.programAddress === registry.programAddress &&
@@ -53,23 +143,25 @@ export async function prepareDemoExecution(ctx: Context) {
         );
         try {
           client.requireCredit();
-          checkReferences(
-            references,
-            current.sources.map((s) => s.mint),
+          assertFresh(market);
+          check(
+            BigInt(intent.terms.expiresAtUnixSeconds) >
+              BigInt(Math.floor(Date.now() / 1000)),
+            "Expired terms.",
           );
         } catch {
           throw new CliError(
-            "Demo paused before signing. Check for stale prices or expired CoinGecko access.",
+            "Demo paused before funding. Check for stale accounts, prices, expired terms or expired CoinGecko access.",
           );
         }
       },
-      execute: (address: string) =>
-        executeWithPricing(ctx, address, true, pricing),
+      execute: (address: string, minContextSlot: string) =>
+        executeWithPricing(ctx, address, true, pricing, minContextSlot),
     };
   } catch (error) {
     if (error instanceof PlannerError)
       throw new CliError(
-        "Demo paused before funding. Check the benchmark mapping, CoinGecko access and fresh prices.",
+        "Demo paused before funding. Check the benchmark mapping, CoinGecko access, available accounts and fresh prices.",
       );
     throw error;
   }
@@ -98,6 +190,7 @@ async function executeWithPricing(
     client,
     accessSource,
   }: Awaited<ReturnType<typeof loadPricing>>,
+  minContextSlot?: string,
 ) {
   const {
     isSponsoredAccess,
@@ -115,6 +208,7 @@ async function executeWithPricing(
     registry,
     references,
     mandateAddress: address,
+    minContextSlot,
   });
   const mandate = market.mandate;
   check(mandate, "Mandate unavailable in the verified snapshot.");
@@ -127,10 +221,8 @@ async function executeWithPricing(
   );
   if (partialPrefix)
     check(
-      mandate.terms.mode === "patient" &&
-        BigInt(chosen.legs[0].minOut) + BigInt(mandate.accounting.raised) <
-          BigInt(mandate.terms.target),
-      "The partial demonstration requires a Patient mandate and a first leg below the target.",
+      firstPatientSale(mandate.terms, chosen, mandate.accounting.raised),
+      "The partial demonstration requires a Patient first sale of at least one Test USD below the remaining target.",
     );
   const params: ExecuteBatchParams = {
     expectedSequence: mandate.accounting.sequence,

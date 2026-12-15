@@ -9,12 +9,17 @@ import {
 } from "./common";
 import { transact, type Result } from "./transaction";
 
-export async function recover(ctx: Context, address: string, source: string) {
+export async function recover(
+  ctx: Context,
+  address: string,
+  source: string,
+  minContextSlot?: string,
+) {
   check(
     ["0", "1", "2", "all"].includes(source),
     "Choose --source 0, 1, 2 or all.",
   );
-  const clock = await chainClock(ctx.rpc);
+  const clock = await chainClock(ctx.rpc, minContextSlot);
   const mandate = await mandateAt(ctx, address, clock.slot);
   check(
     mandate.accounting.lifecycle !== "active" ||

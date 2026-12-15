@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
+import { ComputeBudgetProgram } from "@solana/web3.js";
 import {
+  PROGRAM_ERRORS,
   SOURCE_INDICES,
   TOKEN_PROGRAM,
   U64Schema,
@@ -284,6 +286,57 @@ function consistentAccounting(
         debits.reduce((sum, v) => sum + v, 0n) >= later;
 }
 
+// A signed replay may expire after simulation. Require a complete top-level
+// FolioCash rejection trace for either outcome, with no competing CPI error.
+function probeFailureCode(
+  meta: Record<string, unknown>,
+  program: string,
+  index: number,
+) {
+  const error = "Incomplete or contradictory replay rejection evidence.";
+  const detail = object(meta.err).InstructionError;
+  check(Array.isArray(detail) && detail[0] === String(index), error);
+  const code = object(detail[1]).Custom;
+  check(typeof code === "string" && Object.hasOwn(PROGRAM_ERRORS, code), error);
+  const { logMessages: logs, innerInstructions } = meta;
+  check(
+    Array.isArray(logs) &&
+      logs.every(
+        (line) => typeof line === "string" && !line.includes("Log truncated"),
+      ) &&
+      (innerInstructions == null ||
+        (Array.isArray(innerInstructions) && innerInstructions.length === 0)),
+    error,
+  );
+  const budget = "Program " + ComputeBudgetProgram.programId.toBase58();
+  let cursor = 0;
+  while (logs[cursor] === budget + " invoke [1]") {
+    check(
+      cursor < 2 * index && logs[cursor + 1] === budget + " success",
+      error,
+    );
+    cursor += 2;
+  }
+  const frame = "Program " + program;
+  check(
+    logs[cursor] === frame + " invoke [1]" &&
+      logs.at(-1) ===
+        frame +
+          " failed: custom program error: 0x" +
+          BigInt(code).toString(16) &&
+      logs
+        .slice(cursor + 1, -1)
+        .every(
+          (line) =>
+            line.startsWith("Program log: ") ||
+            (line.startsWith(frame + " consumed ") &&
+              /^Program \S+ consumed \d+ of \d+ compute units$/.test(line)),
+        ),
+    error,
+  );
+  return code;
+}
+
 export async function confirmEffects(
   rpc: EvidenceRpc,
   entry: Entry,
@@ -342,18 +395,13 @@ export async function confirmEffects(
   );
   const keys = message.staticAccountKeys.map((k) => k.toBase58());
   if (action.kind === "stale-probe") {
+    const index = message.compiledInstructions.length - 1;
+    const code = probeFailureCode(meta, latest.programAddress, index);
     check(
-      status.err !== null &&
-        isStaleRejection(
-          latest.programAddress,
-          message.compiledInstructions.length - 1,
-          meta.err,
-          meta.logMessages,
-        ),
-      "Expected an onchain stale sequence rejection.",
-    );
-    check(
-      sameBytes(encodeMandate(latest), encodeMandate(action.mandate)),
+      latest.accounting.lifecycle === "active" &&
+        BigInt(latest.accounting.sequence) >
+          BigInt(action.params.expectedSequence) &&
+        sameBytes(encodeMandate(latest), encodeMandate(action.mandate)),
       "Mandate changed during the stale-sequence probe. Review the transaction manually.",
     );
     const unchanged = (address: string, mint: string, owner: string) => {
@@ -371,6 +419,21 @@ export async function confirmEffects(
       unchanged(s.sourceVault, s.mint, r.cpmmAuthority);
       unchanged(s.settlementVault, r.settlementMint, r.cpmmAuthority);
     }
+    if (code !== "6110")
+      return {
+        error: "TRANSACTION_REJECTED",
+        transactionError: status.err,
+        feesLamports,
+      };
+    check(
+      isStaleRejection(
+        latest.programAddress,
+        index,
+        meta.err,
+        meta.logMessages,
+      ),
+      "Expected an onchain stale sequence rejection.",
+    );
     return {
       expectedRejection: "StaleSequence",
       transactionError: status.err,

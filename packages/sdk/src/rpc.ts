@@ -43,6 +43,24 @@ export type LatestBlockhash = {
 };
 export type RpcOptions = { fetch?: RpcFetch; timeoutMs?: number };
 
+// A caller may throw an error containing private state. Never relay its text,
+// even when the thrown value is itself an SdkError.
+function checkDispatch(beforeDispatch: () => undefined) {
+  try {
+    const result: unknown = beforeDispatch();
+    if (result === undefined) return;
+    // JavaScript callers can supply async functions despite the signature.
+    // Suppress an unhandled rejection without waiting or permitting a send.
+    if (result instanceof Promise) void result.catch(() => undefined);
+  } catch {
+    // Report every refusal identically.
+  }
+  throw new SdkError(
+    "INVALID_ARGUMENT",
+    "Transaction dispatch blocked by the local guard.",
+  );
+}
+
 export function record(x: unknown): Record<string, unknown> {
   invariant(
     typeof x === "object" && x !== null && !Array.isArray(x),
@@ -182,18 +200,27 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
     );
   }
 
-  async #post(method: string, params: readonly unknown[]): Promise<unknown> {
+  async #post(
+    method: string,
+    params: readonly unknown[],
+    beforeDispatch?: () => undefined,
+  ): Promise<unknown> {
     const id = String(++this.#id);
     try {
       const body = stringify({ jsonrpc: "2.0", id, method, params });
-      const start = (remainingMs: number) =>
-        this.#fetch(this.#url, {
+      const start = (remainingMs: number) => {
+        const init: RequestInit = {
           method: "POST",
           redirect: "error",
           headers: { "content-type": "application/json" },
           body,
           signal: AbortSignal.timeout(remainingMs),
-        });
+        };
+        // Pacing can delay the start. No await may separate this last check
+        // from dispatch of the already serialized, verified transaction.
+        if (beforeDispatch !== undefined) checkDispatch(beforeDispatch);
+        return this.#fetch(this.#url, init);
+      };
       const response = await (this.#pacer
         ? this.#pacer.run(method, this.#timeout, start)
         : start(this.#timeout));
@@ -396,20 +423,28 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
         unitsConsumed == null ? null : U64Schema.parse(unitsConsumed),
     };
   }
-  /** Caller durably records exact signed bytes, signature and validity before invoking this. */
-  async send(bytes: Uint8Array): Promise<string> {
+  /**
+   * Persist the signed identity and validity before calling. The optional
+   * guard must synchronously return undefined to permit the HTTP request.
+   */
+  async send(
+    bytes: Uint8Array,
+    beforeDispatch?: () => undefined,
+  ): Promise<string> {
     const raw = new Uint8Array(bytes),
       signature = await verifySignedTransaction(raw);
-    return this.#broadcast(raw, signature, false);
+    return this.#broadcast(raw, signature, false, beforeDispatch);
   }
 
   /**
    * Negative devnet replay test only. A fee can be charged even on failure.
    * There is deliberately no generic option to bypass preflight.
+   * The same synchronous dispatch guard runs after the final devnet check.
    */
   async sendStaleSequenceProbe(
     bytes: Uint8Array,
     programAddress: string,
+    beforeDispatch?: () => undefined,
   ): Promise<string> {
     const raw = new Uint8Array(bytes);
     const signature = await verifySignedTransaction(raw);
@@ -467,24 +502,29 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
       "INVALID_ARGUMENT",
       "Expected a simulated FolioCash stale sequence rejection",
     );
-    return this.#broadcast(raw, signature, true);
+    return this.#broadcast(raw, signature, true, beforeDispatch);
   }
 
   async #broadcast(
     raw: Uint8Array,
     signature: string,
     skipPreflight: boolean,
+    beforeDispatch?: () => undefined,
   ): Promise<string> {
     await this.assertDevnet();
-    const result = await this.#post("sendTransaction", [
-      base64.encode(raw),
-      {
-        encoding: "base64",
-        skipPreflight,
-        preflightCommitment: "confirmed",
-        maxRetries: 0,
-      },
-    ]);
+    const result = await this.#post(
+      "sendTransaction",
+      [
+        base64.encode(raw),
+        {
+          encoding: "base64",
+          skipPreflight,
+          preflightCommitment: "confirmed",
+          maxRetries: 0,
+        },
+      ],
+      beforeDispatch,
+    );
     invariant(
       result === signature,
       "MALFORMED_RPC",

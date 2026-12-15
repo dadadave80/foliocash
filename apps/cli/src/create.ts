@@ -17,8 +17,7 @@ import {
 } from "./common";
 import { transact } from "./transaction";
 
-/** Resolve relative duration once, then review and sign the identical absolute terms. */
-export async function prepare(ctx: Context): Promise<CreateMandateParams> {
+export async function readTerms(ctx: Context, unix: bigint) {
   const raw = await jsonFile(ctx.args.terms, "--terms");
   check(
     raw &&
@@ -30,6 +29,14 @@ export async function prepare(ctx: Context): Promise<CreateMandateParams> {
   const { durationSeconds, ...terms } = raw;
   const duration = BigInt(U64Schema.parse(durationSeconds));
   check(duration > 0n, "Choose a positive duration.");
+  return MandateTermsSchema.parse({
+    ...terms,
+    expiresAtUnixSeconds: String(unix + duration),
+  });
+}
+
+/** Resolve relative duration once, then review and sign the identical absolute terms. */
+export async function prepare(ctx: Context): Promise<CreateMandateParams> {
   const owner = exactAddress(ctx.args.owner, "owner");
   const { unix } = await chainClock(ctx.rpc);
   return CreateMandateParamsSchema.parse({
@@ -37,10 +44,7 @@ export async function prepare(ctx: Context): Promise<CreateMandateParams> {
     planner: exactAddress(ctx.args.planner, "planner"),
     recipient: ctx.args.recipient ?? owner,
     nonceHex: randomBytes(16).toString("hex"),
-    terms: MandateTermsSchema.parse({
-      ...terms,
-      expiresAtUnixSeconds: String(unix + duration),
-    }),
+    terms: await readTerms(ctx, unix),
   });
 }
 
@@ -76,7 +80,15 @@ export async function create(
         prior.owner === "11111111111111111111111111111111"),
     "This mandate already exists. Inspect status or reconcile the original transaction.",
   );
-  return transact(ctx, { kind: "create", registry, intent }, slot, () =>
-    validateFunding?.(registry),
+  return transact(
+    ctx,
+    {
+      kind: "create",
+      registry,
+      intent,
+      ...(validateFunding ? { demo: true as const } : {}),
+    },
+    slot,
+    validateFunding ? () => validateFunding(registry) : undefined,
   );
 }

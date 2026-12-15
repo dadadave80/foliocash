@@ -57,7 +57,7 @@
     "test:bootstrap:validator": "bun --no-env-file tools/bootstrap-loopback.ts",
     "test:deployment:validator": "bun --no-env-file tools/deployment-loopback.ts",
     "test:restore:validator": "bun --no-env-file tools/restore-loopback.ts",
-    "test:cli:validator": "bun --no-env-file tools/cli-loopback.ts",
+    "test:cli:validator": "bun --no-env-file tools/cli-loopback.ts --interrupt-after-funding && bun --no-env-file tools/cli-loopback.ts",
     "worker:init": "bun apps/worker/src/main.ts --initialize",
     "backup:db": "bun tools/backup-db.ts",
     "restore:audit": "bun tools/reconcile-restore.ts",
