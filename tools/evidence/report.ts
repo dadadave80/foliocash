@@ -323,6 +323,7 @@ export async function validatePackage() {
     json("artifacts/devnet/cli.json"),
     manifest.costs,
   ).record;
+  const recordedExecution = json("artifacts/devnet/execution.json");
   const execution = z
     .looseObject({
       registryHash: hash,
@@ -330,12 +331,12 @@ export async function validatePackage() {
       reservedLamports: positive,
       executable: z.object({ address: AddressSchema }),
     })
-    .parse(json("artifacts/devnet/execution.json"));
+    .parse(recordedExecution);
   const campaign = checkGateCases(execution);
   const rehearsal = json("artifacts/launch-rehearsal-local.json");
   observedFills(
     rehearsal,
-    execution,
+    recordedExecution,
     json("artifacts/devnet/owner-exits.json"),
     await launchPins(),
   );
