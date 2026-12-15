@@ -34,7 +34,9 @@ All four classic SPL assets have six decimals. The starter amount is 500 of each
 | FCTC | 5,000 | 25,000 | 5,000 | 35,000 |
 | FCTUSD | 6,005,000 across the three pools | 0 | 0 | 6,005,000 |
 
-The [local rehearsal](../artifacts/bootstrap-local.json) used ephemeral identities, isolated ledger costs, synthetic fee configuration and price inputs. It verified all 21 finalized messages, payer debits, authority revocations and subsequent audit after a burn. The public probe and rehearsal reflect different rent schedules. Neither authorizes a launch. Review [market capacity](market-capacity.md) independently.
+The [operator rehearsal](program-tests.md#interrupted-upload) interrupted and resumed a fixture upload. It verified one finalized transfer, 72 finalized upload messages, the buffer refund and the executable. A separate test payer covered the higher local rent.
+
+The [local market rehearsal](../artifacts/bootstrap-local.json) used ephemeral identities, isolated ledger costs, synthetic fee configuration and price inputs. It verified all 21 finalized messages, payer debits, authority revocations and subsequent audit after a burn. The public probe and rehearsal reflect different rent schedules. Neither authorizes a launch. Review [market capacity](market-capacity.md) independently.
 
 ## Prepare a release without signing
 

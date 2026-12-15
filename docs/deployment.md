@@ -15,7 +15,7 @@ bun install --frozen-lockfile --ignore-scripts
 bun run typecheck
 bun run test:ops
 actionlint .github/workflows/*.yml
-shellcheck tools/operations/*.sh
+shellcheck -x tools/*.sh tools/operations/*.sh
 bun run build
 bun run test:containers
 bun run check:budget
@@ -149,7 +149,7 @@ Run `bun run check:budget` or `bun run check:budget -- --input /private/review/h
 
 Use [GitHub protected environments](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments) on the protected default branch. Require a human reviewer, prevent self-review and restrict deployment branches. If the available account cannot enforce these protections at zero additional spend, keep live workflows disabled. Follow [GitHub's secure workflow guidance](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions). Review workflow, installer and deployment-tool changes as privileged code.
 
-- **CI** runs on pull requests, merge groups, main pushes and explicit requests. It uses read-only checkout without persisted credentials, pinned actions and reviewed tool hashes. The program job obtains the pinned public CPMM binary with a read-only devnet request. It then checks the serialized deployment builder against the native loader at two rent rates. Hash drift or unavailable dependencies fail the job. The proof job runs the pinned extraction installer and checks the translated core. No service credentials are available to these jobs.
+- **CI** runs on pull requests, merge groups, main pushes and explicit requests. It uses read-only checkout without persisted credentials, pinned actions and reviewed tool hashes. The program job obtains pinned public CPMM and metadata binaries using read-only devnet requests. It checks the deployment builder against the native loader at two rent rates, then runs [seven validator suites](program-tests.md#reproduce) in a temporary loopback network namespace. Hash drift or unavailable dependencies fail the job. The proof job runs the pinned extraction installer and checks the translated core. No service credentials are available to these jobs.
 - **Trusted devnet reads** requires the reviewed commit, explicit quota approval and `devnet-readonly` environment. Configure secrets `SOLANA_RPC_URL` and `COINGECKO_PRO_API_KEY`, plus variables `FOLIOCASH_PROGRAM_ID`, `FOLIOCASH_BOOTSTRAP_AUTHORITY`, `FOLIOCASH_UPGRADE_AUTHORITY` and `FOLIOCASH_TEST_RESERVE_OWNER`. For a confirmed sponsor key, also set the environment variable `COINGECKO_ACCESS_SOURCE` to `long-tail-2026`. It checks the release executable and launch identities, verifies live references and observes both planner modes. The separately approved operator-run transaction gates still require finalized evidence.
 - **Approved Railway Free deployment** reruns CI and the trusted devnet checks, then requires `railway-free` protection. The only secret is the scoped `RAILWAY_TOKEN`. Configure variables `RAILWAY_PROJECT_ID`, `RAILWAY_ENVIRONMENT_ID`, `RAILWAY_WEB_SERVICE_ID`, `RAILWAY_WORKER_SERVICE_ID`, `RAILWAY_VOLUME_ID`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_PRIVY_APP_ID`, optional `NEXT_PUBLIC_PRIVY_CLIENT_ID` and `FOLIOCASH_HOSTING_EVIDENCE_SHA256`. Verify public settings match web service build inputs. Supply the full reviewed commit and both approvals plus the verified backup receipt's `backup_sha256` and `backup_utc` inputs. The export must be younger than 24 hours. Review its contents and provenance privately.
 

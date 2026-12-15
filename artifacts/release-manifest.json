@@ -3,7 +3,7 @@
   "status": "blocked",
   "network": "devnet",
   "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-  "sourceCommit": "0e724c43bda0778150a66830d38e605595810ae4",
+  "sourceCommit": "d87b039499cb1cebbd38dab220f69ab8ca3e3fb5",
   "additionalInfrastructureSpendUsd": "0",
   "localProgram": {
     "sha256": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
@@ -14,7 +14,7 @@
   "proof": {
     "label": "Lean-checked properties of the translated Rust accounting core.",
     "route": "translated_core",
-    "sourceCommit": "0bf3e12180d322e62a88cf49925ac3a7115d2ee3",
+    "sourceCommit": "6f216a310cd75ae67a82a20fd86c6e61db47f406",
     "theorems": 64,
     "inputs": 52
   },
