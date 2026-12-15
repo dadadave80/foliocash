@@ -140,6 +140,9 @@ export function deploymentEvidence(input: unknown) {
         bufferClosed: yes,
         interruptedAfter: z.tuple([signature, signature]),
         submissions: z.int().positive(),
+        transportAttempts: z.int().positive(),
+        droppedThenDelivered: signature,
+        expiredUndelivered: signature,
         accountRent: positive,
         bufferRent: positive,
         networkFees: positive,
@@ -153,6 +156,7 @@ export function deploymentEvidence(input: unknown) {
               debitLamports: positive,
               bytes,
               signatures: z.int().positive(),
+              attempts: z.int().min(1).max(4),
             }),
           )
           .min(3),
@@ -198,11 +202,18 @@ export function deploymentEvidence(input: unknown) {
   );
   assert.equal(u.rows.length, Math.ceil(u.executableBytes / 960) + 2);
   assert.equal(u.submissions, u.rows.length);
+  assert.equal(
+    u.transportAttempts,
+    u.rows.reduce((n, r) => n + r.attempts, 0),
+  );
+  assert.equal(u.rows[3]?.name, "write-1920");
+  assert.equal(u.rows[3].signature, u.droppedThenDelivered);
+  assert(u.rows[3].attempts >= 2);
   assert.deepEqual(
     u.interruptedAfter,
     u.rows.slice(0, 2).map((r) => r.signature),
   );
-  identities([f, ...u.rows]);
+  identities([f, ...u.rows, { signature: u.expiredUndelivered }]);
   let previous = BigInt(f.slot),
     total = 0n,
     fees = 0n;
@@ -373,6 +384,7 @@ export function programEvidence(input: unknown) {
   const d = local
     .extend({
       localProgramSha256: hash,
+      validatorSha256: hash,
       devnetCpmmSha256: z.literal(CPMM_SHA256),
       observedAt: z.iso.datetime(),
       program: z.object({
@@ -406,6 +418,7 @@ export function programEvidence(input: unknown) {
       }),
       gateSelfTest: z.object({
         localProgramSha256: hash,
+        validatorSha256: hash,
         devnetCpmmSha256: z.literal(CPMM_SHA256),
         genesis: address.refine((g) => g !== DEVNET_GENESIS_HASH),
         readOnlyAudit: yes,
@@ -436,6 +449,11 @@ export function programEvidence(input: unknown) {
     .parse(input);
   assert.equal(d.program.sha256, d.localProgramSha256);
   assert.equal(d.program.sha256, d.gateSelfTest.localProgramSha256);
+  assert.equal(d.program.toolchain.validatorSha256, d.validatorSha256);
+  assert.equal(
+    d.program.toolchain.validatorSha256,
+    d.gateSelfTest.validatorSha256,
+  );
   assert.deepEqual(Object.keys(d.mollusk.suites).sort(), [
     "accounts",
     "capacity",

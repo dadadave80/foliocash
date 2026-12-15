@@ -15,6 +15,7 @@ export function programInputs() {
     "tools/program-tests/rehearsal.ts",
     "tools/capture-rehearsal.ts",
     "tools/program-tests/loopback.ts",
+    "tools/program-tests/validator-binary.ts",
     "tools/program-tests/fixtures.ts",
     "tools/program-tests/validator-gates.ts",
     "tools/program-tests/gate-input.ts",

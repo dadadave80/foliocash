@@ -36,6 +36,7 @@ import {
 } from "@foliocash/sdk";
 import { fixture, type FixtureOptions } from "./fixtures";
 import { CPMM_SHA256 } from "./gate-evidence";
+import { validatorBinary } from "./validator-binary";
 
 export type LoopbackOptions = FixtureOptions & { freezeTable?: boolean };
 
@@ -98,9 +99,10 @@ async function createHarness(options: LoopbackOptions, tmp: string) {
     plannerId = planner.publicKey.toBase58();
   const port = randomInt(20000, 39000);
   const url = "http://127.0.0.1:" + port;
+  const validator = await validatorBinary();
   const child = Bun.spawn(
     [
-      "solana-test-validator",
+      validator.path,
       "--log",
       "--ledger",
       join(tmp, "ledger"),
@@ -415,6 +417,7 @@ async function createHarness(options: LoopbackOptions, tmp: string) {
       tmp,
       programHash,
       cpmmHash,
+      validatorSha256: validator.sha256,
     };
   }
   async function shutdown() {

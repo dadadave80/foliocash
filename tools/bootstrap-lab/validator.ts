@@ -15,6 +15,7 @@ import {
 } from "@foliocash/contracts";
 import { type DevnetRpc } from "@foliocash/sdk";
 import { connectLocalValidator } from "../program-tests/loopback";
+import { validatorBinary } from "../program-tests/validator-binary";
 import { CPMM_SHA256, verifyCpmm } from "../program-tests/gate-evidence";
 import { verifyProgram } from "../../apps/worker/src/launch";
 import { InputSchema } from "../bootstrap/input";
@@ -226,7 +227,10 @@ async function connect(
     metadataHash,
   };
 }
-export type Lab = Awaited<ReturnType<typeof connect>> & { tmp: string };
+export type Lab = Awaited<ReturnType<typeof connect>> & {
+  tmp: string;
+  validatorSha256: string;
+};
 export async function withBootstrapValidator<T>(run: (lab: Lab) => Promise<T>) {
   const tmp = await mkdtemp(join(tmpdir(), "foliocash-bootstrap-"));
   try {
@@ -234,9 +238,10 @@ export async function withBootstrapValidator<T>(run: (lab: Lab) => Promise<T>) {
     const { x } = lab,
       port = randomInt(41000, 44750),
       url = "http://127.0.0.1:" + port;
+    const validator = await validatorBinary();
     const child = Bun.spawn(
       [
-        "solana-test-validator",
+        validator.path,
         "--log",
         "--config",
         join(tmp, "isolated.yml"),
@@ -282,7 +287,11 @@ export async function withBootstrapValidator<T>(run: (lab: Lab) => Promise<T>) {
     const stdout = new Response(child.stdout).text(),
       stderr = new Response(child.stderr).text();
     try {
-      return await run({ ...(await connect(url, child, lab)), tmp });
+      return await run({
+        ...(await connect(url, child, lab)),
+        tmp,
+        validatorSha256: validator.sha256,
+      });
     } catch (e) {
       if (child.exitCode !== null)
         console.error((await stdout).slice(-800), (await stderr).slice(-1400));

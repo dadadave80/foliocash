@@ -148,6 +148,9 @@ async function checkUpload(h: Lab) {
     opening &&
       BigInt(opening.lamports) >= BigInt(quote.summary.requiredWorkingLamports),
   );
+  let activeJournal: BootstrapJournal | undefined;
+  let violation: Error | undefined;
+  let lastObservation = "unseen";
   const upload = async (
     mode: "initial" | "resume",
     expiredSignature?: string,
@@ -155,6 +158,7 @@ async function checkUpload(h: Lab) {
     const current =
       mode === "initial" ? quote : await quoteUpload(rpc, roles, bytes);
     const journal = new BootstrapJournal(path, identity, max, mode);
+    activeJournal = journal;
     try {
       return await performUpload({
         rpc,
@@ -174,39 +178,117 @@ async function checkUpload(h: Lab) {
             }
           : undefined,
       });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.startsWith("Outcome unknown.")
+      ) {
+        console.log("LOCAL upload paused", {
+          step: quote.steps[sent.length - 1]?.name,
+          attempts: sizes.at(-1)?.attempts,
+          observation: lastObservation,
+        });
+      }
+      throw violation ?? error;
     } finally {
+      activeJournal = undefined;
       journal.close();
     }
   };
   const audit = () => auditUpload(rpc, path, identity, max, roles, bytes);
   const sent: string[] = [];
-  const sizes: { bytes: number; signatures: number }[] = [];
+  const sizes: { bytes: number; signatures: number; attempts: number }[] = [];
   const send = rpc.send,
     status = rpc.getSignatureStatus;
+  let previous: Buffer | undefined, dropped: string | undefined;
+  const observed = new Set<string>();
+  // The operator treats send errors as transport failures. Propagate test
+  // failures via the next status read so they cannot disappear into that catch.
+  const checkedStatus = async (sig: string) => {
+    if (violation) throw violation;
+    const state = await status.call(rpc, sig);
+    if (state) observed.add(sig);
+    if (sig === sent.at(-1))
+      lastObservation = state?.confirmationStatus ?? "unseen";
+    return state;
+  };
   rpc.send = async (raw) => {
-    const signature = await verifySignedTransaction(raw);
-    // Operator reconciles transport errors. Record even a rejected duplicate
-    // so the final history comparison detects every attempted submission.
-    sent.push(signature);
-    assert.equal(new Set(sent).size, sent.length);
-    sizes.push({
-      bytes: raw.length,
-      signatures: decodeTransaction(raw).signatures.length,
-    });
+    try {
+      if (violation) throw violation;
+      const signature = await verifySignedTransaction(raw);
+      const repeat = sent.at(-1) === signature;
+      const step = quote.steps[sent.length - (repeat ? 1 : 0)];
+      const row = activeJournal?.get(step.name);
+      assert(
+        row && row.state === "submitted" && row.signature === signature,
+        "Unjournaled upload",
+      );
+      assert(
+        Buffer.from(row.bytes).equals(raw),
+        "Upload bytes differ from journal",
+      );
+      assert(
+        !observed.has(signature),
+        "Resubmitted after a status observation",
+      );
+      if (repeat) {
+        const entry = sizes.at(-1)!;
+        assert(previous?.equals(raw), "Upload bytes changed in transit");
+        assert(entry.attempts < 4, "Upload exceeded its original retry bound");
+        entry.attempts++;
+      } else {
+        assert(
+          !sent.includes(signature),
+          "A previous upload was replayed out of order",
+        );
+        previous = Buffer.from(raw);
+        sent.push(signature);
+        sizes.push({
+          bytes: raw.length,
+          signatures: decodeTransaction(raw).signatures.length,
+          attempts: 1,
+        });
+        lastObservation = "unseen";
+        if (step.name === "write-1920") {
+          // Acknowledge without delivering. Only the operator's existing
+          // resend of the same signed packet can reach the actual validator.
+          dropped = signature;
+          return signature;
+        }
+      }
+    } catch (error) {
+      violation =
+        error instanceof Error ? error : Error("Invalid upload attempt");
+      throw violation;
+    }
     return send.call(rpc, raw);
   };
   const interruption = Error(
     "Interrupt after first signed write was submitted",
   );
-  rpc.getSignatureStatus = async (sig) => {
-    if (sent.length === 2) throw interruption;
-    return status.call(rpc, sig);
+  rpc.getSignatureStatus = checkedStatus;
+  const request = rpc.request;
+  rpc.request = async (method, params) => {
+    const result = await request.call(rpc, method, params);
+    // Interrupt before recording the finalized write. Both the ordinary
+    // and missing-status paths fetch this receipt. A lost packet with no
+    // receipt must still be eligible for the operator's normal resend.
+    if (
+      method === "getTransaction" &&
+      sent.length === 2 &&
+      params?.[0] === sent[1] &&
+      result
+    ) {
+      assert.equal(activeJournal?.get("write-0")?.state, "submitted");
+      throw interruption;
+    }
+    return result;
   };
   try {
     try {
       await assert.rejects(upload("initial"), (e) => e === interruption);
     } finally {
-      rpc.getSignatureStatus = status;
+      rpc.request = request;
     }
     assert.equal(sent.length, 2);
     for (let i = 0; i < 150; i++) {
@@ -232,17 +314,31 @@ async function checkUpload(h: Lab) {
     const broadcast = rpc.send;
     let discarded: string | undefined;
     rpc.send = async (raw) => {
-      discarded = await verifySignedTransaction(raw);
+      try {
+        if (violation) throw violation;
+        assert.equal(discarded, undefined, "Discarded more than one write");
+        const signature = await verifySignedTransaction(raw);
+        const row = activeJournal?.get("write-960");
+        assert(row && row.state === "submitted" && row.signature === signature);
+        assert(Buffer.from(row.bytes).equals(raw));
+        assert(!sent.includes(signature) && !observed.has(signature));
+        discarded = signature;
+      } catch (error) {
+        violation =
+          error instanceof Error ? error : Error("Invalid discarded write");
+        throw violation;
+      }
       throw interruption;
     };
     rpc.getSignatureStatus = async (sig) => {
+      if (violation) throw violation;
       if (discarded && sig === discarded) throw interruption;
-      return status.call(rpc, sig);
+      return checkedStatus(sig);
     };
     try {
       await assert.rejects(upload("resume"), (e) => e === interruption);
     } finally {
-      rpc.getSignatureStatus = status;
+      rpc.getSignatureStatus = checkedStatus;
       rpc.send = broadcast;
     }
     const lost = await audit();
@@ -267,12 +363,26 @@ async function checkUpload(h: Lab) {
     await assert.rejects(upload("resume"), /Expired, unresolved/);
     assert.equal(sent.length, 2);
     const last = await upload("resume", discarded);
+    if (violation) throw violation;
     const final = await audit();
     assert(last && final.status === "finalized");
     assert.equal(final.activation.signature, last.signature);
     assert.equal(final.activation.slot, last.slot);
     assert.equal(final.verified.length, quote.summary.transactions);
     assert(!sent.includes(discarded));
+    assert.equal(new Set(sent).size, sent.length);
+    assert(dropped && dropped === sent[3]);
+    assert.equal(final.verified[3].name, "write-1920");
+    assert.equal(final.verified[3].signature, dropped);
+    assert(sizes[3].attempts >= 2);
+    const transportAttempts = sizes.reduce((n, s) => n + s.attempts, 0);
+    console.log(
+      "LOCAL recovered acknowledged packet loss at write-1920 using identical signed bytes.",
+      transportAttempts,
+      "calls across",
+      sent.length,
+      "finalized identities.",
+    );
     assert.deepEqual(final.expiredWrites, [
       { name: "write-960", signature: discarded, replacement: sent[2] },
     ]);
@@ -327,6 +437,9 @@ async function checkUpload(h: Lab) {
       bufferClosed: drained === null,
       interruptedAfter: partial.verified.map((r) => r.signature),
       submissions: sent.length,
+      transportAttempts,
+      droppedThenDelivered: dropped,
+      expiredUndelivered: discarded,
       accountRent: quote.summary.accountRent,
       bufferRent: quote.summary.temporaryBufferRent,
       networkFees: quote.summary.quotedFeesLamports,
@@ -335,6 +448,7 @@ async function checkUpload(h: Lab) {
     };
   } finally {
     rpc.send = send;
+    rpc.getSignatureStatus = status;
   }
 }
 
@@ -342,11 +456,6 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args[0] === "--") args.shift();
   assert(args.length === 0 || (args.length === 1 && args[0] === "--record"));
-  const validator = Bun.which("solana-test-validator");
-  assert(validator);
-  const validatorSha256 = createHash("sha256")
-    .update(await Bun.file(validator).bytes())
-    .digest("hex");
   const evidence = await withBootstrapValidator(async (h) => {
     assert(h.genesis && h.genesis !== DEVNET_GENESIS_HASH);
     assert.equal(await h.rpc.request("getGenesisHash"), h.genesis);
@@ -358,7 +467,7 @@ if (import.meta.main) {
       checkedAt: new Date().toISOString(),
       genesis: h.genesis,
       programHash: h.x.programSha256,
-      validatorSha256,
+      validatorSha256: h.validatorSha256,
       funding,
       upload,
     };

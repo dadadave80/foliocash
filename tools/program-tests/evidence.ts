@@ -1,4 +1,5 @@
 import { programInputs } from "./inputs";
+import { validatorBinary } from "./validator-binary";
 /** Assemble a local evidence snapshot from completed test logs, never a live gate. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -21,9 +22,11 @@ const build = z
   })
   .parse(await Bun.file("target/test-program/fixture/build.json").json());
 const expectedCpmm = CPMM_SHA256;
+const validator = await validatorBinary();
 const gates = z
   .looseObject({
     localProgramSha256: z.literal(sha256),
+    validatorSha256: z.literal(validator.sha256),
     devnetCpmmSha256: z.literal(expectedCpmm),
     genesis: z.string(),
     observedAt: z.iso.datetime(),
@@ -65,6 +68,7 @@ for (const r of gates.rows)
 const report = z
   .looseObject({
     localProgramSha256: z.literal(sha256),
+    validatorSha256: z.literal(validator.sha256),
     devnetCpmmSha256: z.literal(expectedCpmm),
     genesis: z.string(),
     observedAt: z.iso.datetime(),
@@ -151,10 +155,8 @@ const program = {
     ),
     // This installation emits a different src suffix even on consecutive
     // --version calls. Use the actual executable digest for reproducibility.
-    validator: version("solana-test-validator", "--version").split(" (")[0],
-    validatorSha256: digest(
-      await readFile(Bun.which("solana-test-validator")!),
-    ),
+    validator: version(validator.path, "--version").split(" (")[0],
+    validatorSha256: validator.sha256,
   },
   sourceSha256: hashes,
 };

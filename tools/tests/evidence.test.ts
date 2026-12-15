@@ -122,6 +122,15 @@ test("the retained browser report requires over ten minutes of stale inputs and 
 test("operator evidence binds one transfer, the interrupted prefix, activation and the buffer refund", () => {
   const { upload } = deploymentEvidence(deployment);
   expect(upload.rows.length).toBe(72);
+  expect(upload.transportAttempts).toBeGreaterThan(upload.submissions);
+  expect(upload.transportAttempts).toBe(
+    upload.rows.reduce((n, r) => n + r.attempts, 0),
+  );
+  expect(upload.rows[3].signature).toBe(upload.droppedThenDelivered);
+  expect(upload.rows[3].attempts).toBeGreaterThanOrEqual(2);
+  expect(upload.rows.map((r) => r.signature)).not.toContain(
+    upload.expiredUndelivered,
+  );
   expect(upload.rows.reduce((n, t) => n + t.signatures, 0)).toBe(74);
   expect(upload.rows.map((t) => t.bytes).reduce((a, b) => Math.max(a, b))).toBe(
     1232,
@@ -137,6 +146,18 @@ test("operator evidence binds one transfer, the interrupted prefix, activation a
     (d) => (d.funding.grantAfterLamports = "1"),
     (d) => d.upload.interruptedAfter.reverse(),
     (d) => d.upload.submissions++,
+    (d) => d.upload.transportAttempts++,
+    (d) => Reflect.deleteProperty(d.upload.rows[2], "attempts"),
+    (d) => (d.upload.expiredUndelivered = d.upload.rows[2].signature),
+    (d) => (d.upload.droppedThenDelivered = d.upload.rows[2].signature),
+    ...[0, 1, 5].map((attempts) => (d: Report) => {
+      d.upload.transportAttempts += attempts - d.upload.rows[3].attempts;
+      d.upload.rows[3].attempts = attempts;
+    }),
+    (d) => {
+      d.upload.transportAttempts -= d.upload.rows[2].attempts;
+      d.upload.rows[2].attempts = 0;
+    },
     (d) => (d.upload.programData = d.upload.roles.buffer),
     (d) => d.upload.programDataBytes++,
     (d) => (d.upload.rows[2].signature = d.funding.signature),
@@ -174,6 +195,10 @@ test("local history checks reject failed receipts, affected rollback state, a mi
   programEvidence(program);
   for (const mutate of [
     (d: typeof program) => (d.genesis = DEVNET_GENESIS_HASH),
+    (d: typeof program) => (d.validatorSha256 = "1".repeat(64)),
+    (d: typeof program) => (d.gateSelfTest.validatorSha256 = "2".repeat(64)),
+    (d: typeof program) =>
+      Reflect.deleteProperty(d.gateSelfTest, "validatorSha256"),
     (d: typeof program) =>
       (d.program.toolchain.validatorSha256 = "0".repeat(64)),
     (d: typeof program) =>

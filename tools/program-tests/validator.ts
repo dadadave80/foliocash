@@ -473,6 +473,7 @@ await withLocalValidator(
                 }
               : undefined,
             genesis,
+            validatorSha256: h.validatorSha256,
             localProgramSha256: programHash,
             devnetCpmmSha256: cpmmHash,
             observedAt: new Date().toISOString(),
@@ -602,6 +603,7 @@ await withLocalValidator(
       scope:
         "Isolated loopback validator only. Synthetic genesis accounts, ephemeral test keys and pinned program binaries. No devnet transaction.",
       genesis,
+      validatorSha256: h.validatorSha256,
       localProgramSha256: programHash,
       devnetCpmmSha256: cpmmHash,
       observedAt: new Date().toISOString(),

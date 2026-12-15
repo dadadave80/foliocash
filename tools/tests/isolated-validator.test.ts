@@ -1,4 +1,40 @@
 import { expect, test } from "bun:test";
+import { checkValidatorNetwork } from "../program-tests/validator-binary";
+
+test("raw validators require a loopback-only host or the reviewed macOS binary", () => {
+  const pin =
+    "9989750b06ec4bc077c099cc248b380c4d0115116588407b1290efcd165a231a";
+  const stock =
+    "91da8536b11ef145f59469bca4ea95d6416f33f0db695a91726576303cd01e7e";
+  const ipv4 = { address: "127.0.0.1", internal: true };
+  const ipv6 = { address: "::1", internal: true };
+  const lan = { address: "192.0.2.1", internal: false };
+  const connected = { lo0: [ipv4, ipv6], en0: [lan] };
+  expect(() => checkValidatorNetwork("darwin", pin, connected)).not.toThrow();
+  expect(() => checkValidatorNetwork("linux", pin, connected)).toThrow();
+  expect(() => checkValidatorNetwork("darwin", stock, connected)).toThrow();
+  expect(() =>
+    checkValidatorNetwork("linux", stock, { lo: [ipv4, ipv6] }),
+  ).not.toThrow();
+  expect(() =>
+    checkValidatorNetwork("darwin", stock, { lo0: [ipv4] }),
+  ).not.toThrow();
+  for (const changed of [
+    {},
+    { lo: undefined },
+    { lo: [] },
+    { lo: [ipv6] },
+    { lo: [ipv4, lan] },
+    { lo: [ipv4, { ...lan, internal: true }] },
+    { lo: [{ ...ipv4, internal: false }] },
+    { lo: [ipv4], eth0: [] },
+    { eth0: [ipv4] },
+  ]) {
+    expect(() => checkValidatorNetwork("linux", stock, changed)).toThrow(
+      "before startup",
+    );
+  }
+});
 
 const path = "tools/operations/isolated-validator.sh";
 const host = "net:[4026531992]";
