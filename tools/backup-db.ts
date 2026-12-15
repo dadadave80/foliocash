@@ -109,7 +109,8 @@ export function backupDestination(env: Record<string, string | undefined>) {
     secretAccessKey,
     sessionToken: "",
     queueSize: 1,
-    retry: 1,
+    // Preserve uncertain results for explicit readback before another attempt.
+    retry: 0,
   });
   return {
     target: bucket,

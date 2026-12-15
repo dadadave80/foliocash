@@ -131,6 +131,25 @@ test("a single bounded S3 listing recognizes a complete launch independent of ke
   expect(queries).toEqual(Array(3).fill({ prefix: listPrefix, maxKeys: 501 }));
 });
 
+test("the explicit empty first-page cursor does not waive the single-page and contiguous checks", async () => {
+  let response = { ...page(["0"]), continuationToken: "" };
+  mockList(async () => response);
+  const store = attemptStore(railway, deployment);
+  expect(await store.highest()).toBe(0);
+  for (const invalid of [
+    { continuationToken: " " },
+    { continuationToken: "previous" },
+    { nextContinuationToken: "" },
+    { nextContinuationToken: "more" },
+    { isTruncated: true },
+    { keyCount: 0 },
+    { ...page(["0", "2"]) },
+  ]) {
+    response = { ...page(["0"]), continuationToken: "", ...invalid };
+    await expect(store.highest()).rejects.toThrow("listing");
+  }
+});
+
 test("S3 listing rejects foreign keys, holes, duplicates, noncanonical indexes and truncation", async () => {
   let response = page(["0"]);
   mockList(async () => response);

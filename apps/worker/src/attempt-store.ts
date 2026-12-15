@@ -294,7 +294,10 @@ function remote(
         ((handoff || page.name !== undefined) && page.name !== bucket) ||
         ((handoff || page.maxKeys !== undefined) &&
           page.maxKeys !== capacity) ||
-        page.continuationToken !== undefined ||
+        // Railway echoes an empty input cursor even on the first page.
+        // Never accept a nonempty cursor or any pointer to another page.
+        (page.continuationToken !== undefined &&
+          page.continuationToken !== "") ||
         page.nextContinuationToken !== undefined ||
         page.startAfter !== undefined ||
         page.delimiter !== undefined ||

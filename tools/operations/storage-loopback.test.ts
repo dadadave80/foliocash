@@ -56,6 +56,7 @@ function redirectStorage(port: number) {
       settings.FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY,
     );
     expect(options.sessionToken).toBe("");
+    expect(options.retry).toBe(0);
     return new Real({
       ...options,
       endpoint: "http://127.0.0.1:" + port,
@@ -122,7 +123,10 @@ test("private readiness uses only a fresh synthetic prefix and cannot replace a 
         simulation = scope;
         calls.push("list");
         return new Response(
-          listing(value ? [scope + "0"] : [], false, () => 64, scope),
+          listing(value ? [scope + "0"] : [], false, () => 64, scope).replace(
+            "</ListBucketResult>",
+            "<ContinuationToken></ContinuationToken></ListBucketResult>",
+          ),
           { headers: { "content-type": "application/xml" } },
         );
       }
@@ -131,7 +135,10 @@ test("private readiness uses only a fresh synthetic prefix and cannot replace a 
           calls.push("get");
           return value
             ? new Response(value)
-            : new Response(null, { status: 404 });
+            : new Response(
+                `<Error><Code>NoSuchKey</Code><Key>${path}</Key><BucketName>${bucket}</BucketName><Resource>/${path}</Resource></Error>`,
+                { status: 404, headers: { "content-type": "application/xml" } },
+              );
         }
         if (
           request.method === "PUT" &&
@@ -281,6 +288,10 @@ test("off-volume handoff requires a complete empty listing and absent sentinel",
       empty.replace(
         "</ListBucketResult>",
         "<NextContinuationToken>later</NextContinuationToken></ListBucketResult>",
+      ),
+      empty.replace(
+        "</ListBucketResult>",
+        "<ContinuationToken>previous</ContinuationToken></ListBucketResult>",
       ),
       empty.replace("</ListBucketResult>", "<Contents/>"),
       listing([], true),
