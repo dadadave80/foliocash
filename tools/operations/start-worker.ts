@@ -69,9 +69,19 @@ if (import.meta.main) {
         "preflight",
         "backup:db",
         "restore:db",
+        "handoff:install",
         "restore:audit",
       ].includes(command) ||
       ((command.startsWith("worker") || command === "preflight") && args.length)
+    )
+      throw Error();
+    if (
+      command === "handoff:install" &&
+      Object.entries(inputs).some(
+        ([encoded, path]) =>
+          path !== "FOLIOCASH_BACKUP_KEY_PATH" &&
+          (process.env[encoded] || process.env[path]),
+      )
     )
       throw Error();
     materializeKeys("/run/foliocash", process.env);

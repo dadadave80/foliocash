@@ -27,7 +27,7 @@ import {
   verifySignedTransaction,
   type LatestBlockhash,
 } from "@foliocash/sdk";
-import { EvidenceStore, openDatabase } from "./db";
+import { EvidenceStore, openDatabase, RETIRED } from "./db";
 import {
   ATTEMPT_LEDGER,
   AttemptLedger,
@@ -155,6 +155,13 @@ export class Jobs extends EvidenceStore {
     this.db.close();
   }
   assertWritable() {
+    if (this.read(RETIRED) !== undefined)
+      throw new ServiceError(
+        503,
+        "RESTORE_HOLD",
+        "This journal was permanently retired.",
+        false,
+      );
     if (this.read("restoreHold") !== undefined)
       throw new ServiceError(
         503,

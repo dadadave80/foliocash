@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import { runStorageProbe } from "./probe-storage";
+import { stageHandoff } from "../stage-handoff";
+import { installHandoff } from "../install-handoff";
 import { dirname, join } from "node:path";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,9 +20,14 @@ import { deploymentId } from "../../apps/worker/src/db";
 import { Jobs } from "../../apps/worker/src/jobs";
 import { grantTx } from "../../apps/worker/src/grants";
 import { attemptStore } from "../../apps/worker/src/attempt-store";
-import { inspectUnusedJournal } from "../../apps/worker/src/attempt-ledger";
 import { backupIfDue } from "../backup-db";
 import { restoreDatabase } from "../restore-db";
+import { reviewHandoff, applyHandoff } from "./journal-handoff";
+import {
+  HANDOFF_ORIGIN,
+  inspectUnusedJournal,
+  openingMarker,
+} from "../../apps/worker/src/attempt-ledger";
 
 // Run on its own inside the CI loopback namespace. Only synthetic settings
 // and a disposable SQLite journal are used. This cannot attest a real bucket.
@@ -66,7 +75,12 @@ function redirectStorage(port: number) {
   };
 }
 
-function listing(names: string[], truncated = false, size = (_: string) => 64) {
+function listing(
+  names: string[],
+  truncated = false,
+  size = (_: string) => 64,
+  scope = prefix,
+) {
   const records = names
     .map(
       (name) =>
@@ -75,11 +89,96 @@ function listing(names: string[], truncated = false, size = (_: string) => 64) {
     .join("");
   return `<?xml version="1.0" encoding="UTF-8"?>
 <ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">
-  <Name>${bucket}</Name><Prefix>${prefix}</Prefix>
+  <Name>${bucket}</Name><Prefix>${scope}</Prefix>
   <KeyCount>${names.length}</KeyCount><MaxKeys>501</MaxKeys>
   <IsTruncated>${truncated}</IsTruncated>${records}
 </ListBucketResult>`;
 }
+
+test("private readiness uses only a fresh synthetic prefix and cannot replace a marker", async () => {
+  let simulation: string | undefined, value: string | undefined;
+  const calls: string[] = [];
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    maxRequestBodySize: 64,
+    async fetch(request) {
+      const url = new URL(request.url);
+      if (!url.pathname.startsWith("/" + bucket + "/"))
+        return new Response(null, { status: 400 });
+      const path = url.pathname.slice(bucket.length + 2);
+      if (
+        !path &&
+        request.method === "GET" &&
+        url.searchParams.get("list-type") === "2"
+      ) {
+        const scope = url.searchParams.get("prefix") ?? "";
+        if (
+          !/^foliocash\/attempts\/v1\/[a-f0-9]{64}\/$/.test(scope) ||
+          scope === prefix ||
+          (simulation && simulation !== scope)
+        )
+          return new Response(null, { status: 403 });
+        simulation = scope;
+        calls.push("list");
+        return new Response(
+          listing(value ? [scope + "0"] : [], false, () => 64, scope),
+          { headers: { "content-type": "application/xml" } },
+        );
+      }
+      if (simulation && path === simulation + "0") {
+        if (request.method === "GET") {
+          calls.push("get");
+          return value
+            ? new Response(value)
+            : new Response(null, { status: 404 });
+        }
+        if (
+          request.method === "PUT" &&
+          request.headers.get("if-none-match") === "*"
+        ) {
+          const body = await request.text();
+          if (!/^[0-9a-f]{64}$/.test(body) || body === value)
+            return new Response(null, { status: 400 });
+          if (value) {
+            calls.push("conflict");
+            return new Response(null, { status: 412 });
+          }
+          value = body;
+          calls.push("create");
+          return new Response(null, { status: 200 });
+        }
+      }
+      return new Response(null, { status: 403 });
+    },
+  });
+  let restore: (() => void) | undefined;
+  try {
+    restore = redirectStorage(server.port!);
+    const env = { ...settings, NODE_ENV: "test" };
+    const review = await runStorageProbe(["--review"], env);
+    expect(calls).toEqual([]);
+    const result = await runStorageProbe(
+      ["--probe-private-store", "--target-sha256", review.targetSha256],
+      env,
+    );
+    expect(result.status).toBe("verified");
+    expect(calls).toEqual([
+      "list",
+      "get",
+      "create",
+      "get",
+      "list",
+      "conflict",
+      "list",
+      "get",
+    ]);
+    expect(value?.length).toBe(64);
+  } finally {
+    server.stop(true);
+    restore?.();
+  }
+}, 20000);
 
 test("local handoff verifies an empty prefix without initializing it", async () => {
   const dir = mkdtempSync(join(tmpdir(), "folio-handoff-"));
@@ -207,6 +306,241 @@ test("off-volume handoff requires a complete empty listing and absent sentinel",
   } finally {
     server.stop(true);
     restore?.();
+  }
+}, 20000);
+
+test("handoff authenticates a lost marker reply and resumes with one conditional conflict through Bun S3", async () => {
+  const { jobs, file } = db(),
+    root = dirname(file),
+    keyPath = join(root, "handoff-key");
+  const key = randomBytes(32);
+  writeFileSync(keyPath, key, { flag: "wx", mode: 0o600 });
+  const source = attemptStore({ FOLIOCASH_BACKUP_DIR: root }, deployment);
+  await jobs.connectAttempts(source, key, "initialize");
+  const name = prefix + "0";
+  let expectedObject: string | undefined, ciphertext: Buffer | undefined;
+  let mutateOnRead: (() => void) | undefined;
+  let archivePuts = 0,
+    corrupt = false,
+    unknown = true;
+  let stored: string | undefined,
+    puts = 0,
+    conflicts = 0,
+    unexpected = 0;
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    maxRequestBodySize: 1_048_576,
+    async fetch(request) {
+      const path = new URL(request.url);
+      if (
+        expectedObject &&
+        path.pathname === "/" + bucket + "/" + expectedObject
+      ) {
+        if (
+          request.method === "PUT" &&
+          request.headers.get("if-none-match") === "*"
+        ) {
+          archivePuts++;
+          if (ciphertext) return new Response(null, { status: 412 });
+          ciphertext = Buffer.from(await request.arrayBuffer());
+          return new Response(null, { status: unknown ? 502 : 200 });
+        }
+        if (request.method === "GET" && ciphertext) {
+          const bytes = Buffer.from(ciphertext);
+          if (corrupt) bytes[46] ^= 1;
+          return new Response(bytes);
+        }
+      }
+      if (
+        path.pathname === "/" + bucket + "/" &&
+        request.method === "GET" &&
+        path.searchParams.get("prefix") === prefix &&
+        path.searchParams.get("max-keys") === "501"
+      ) {
+        return new Response(listing(stored ? [name] : []), {
+          headers: { "content-type": "application/xml" },
+        });
+      }
+      if (path.pathname === "/" + bucket + "/" + name) {
+        if (request.method === "GET") mutateOnRead?.();
+        if (request.method === "GET")
+          return stored
+            ? new Response(stored)
+            : new Response(
+                "<Error><Code>NoSuchKey</Code><Key>" + name + "</Key></Error>",
+                { status: 404 },
+              );
+        if (
+          request.method === "PUT" &&
+          request.headers.get("if-none-match") === "*"
+        ) {
+          if (stored) {
+            conflicts++;
+            return new Response(
+              "<Error><Code>PreconditionFailed</Code></Error>",
+              { status: 412 },
+            );
+          }
+          stored = await request.text();
+          puts++;
+          // The server committed the object. The first client sees only a gateway failure.
+          return new Response(null, { status: 502 });
+        }
+      }
+      unexpected++;
+      return new Response(null, { status: 400 });
+    },
+  });
+  let restore: (() => void) | undefined;
+  try {
+    restore = redirectStorage(server.port!);
+    const target = attemptStore(settings, deployment);
+    const input = {
+      source,
+      target,
+      budget: b,
+      databasePath: file,
+      keyPath,
+      output: join(root, "transfer.fcb"),
+      verifyOpening: async () => ({
+        contextSlot: "75",
+        claims: b.claimLimit,
+        attemptBudgetLamports: b.relayerBudgetLamports,
+      }),
+    };
+    const proposal = await reviewHandoff(input);
+    expect(puts).toBe(0);
+    await expect(
+      applyHandoff(input, proposal.approvalSha256),
+    ).rejects.toThrow();
+    expect(puts).toBe(1);
+    expect(() => jobs.assertWritable()).toThrow("retired");
+    const result = await applyHandoff(input, proposal.approvalSha256);
+    expectedObject =
+      "foliocash/handoffs/v1/" +
+      deployment +
+      "/" +
+      result.archiveSha256 +
+      ".fcb";
+    const args = [
+      "--approval-sha256",
+      proposal.approvalSha256,
+      "--archive-sha256",
+      result.archiveSha256!,
+    ];
+    const workstation = {
+      ...settings,
+      FOLIOCASH_BACKUP_KEY_PATH: keyPath,
+      NODE_ENV: "test",
+    };
+    const stage = (pin = args) =>
+      stageHandoff(["--archive", input.output, ...pin], workstation, b);
+    const onVolume = join(root, "installed.sqlite");
+    const worker = {
+      ...settings,
+      DATABASE_PATH: onVolume,
+      FOLIOCASH_BACKUP_KEY_PATH: keyPath,
+    };
+    const guard = () => "controlled fixture volume";
+    const install = (pin = args) => installHandoff(pin, worker, b, guard);
+    const changed = args.with(1, "0".repeat(64));
+    await expect(stage(changed)).rejects.toThrow();
+    await expect(stage(args.with(3, "0".repeat(64)))).rejects.toThrow();
+    expect(archivePuts).toBe(0);
+    await expect(stage()).rejects.toThrow("UNCONFIRMED");
+    expect(archivePuts).toBe(1);
+    expect(ciphertext!.toString("ascii", 0, 8)).toBe("FOLIOCB1");
+    unknown = false;
+    corrupt = true;
+    await expect(stage()).rejects.toThrow("HANDOFF_DOWNLOAD_FAILED");
+    await expect(install()).rejects.toThrow("HANDOFF_DOWNLOAD_FAILED");
+    expect(existsSync(onVolume)).toBeFalse();
+    corrupt = false;
+    expect((await stage()).status).toBe("encrypted_readback_verified");
+    expect(archivePuts).toBe(3);
+    await expect(install(changed)).rejects.toThrow("INVALID_ORIGINAL_HANDOFF");
+    const authentic = stored;
+    stored = "9".repeat(64);
+    await expect(install()).rejects.toThrow("HANDOFF_MARKER_CHANGED");
+    expect(existsSync(onVolume)).toBeFalse();
+    stored = authentic;
+    const sidecar = join(root, "sidecar.sqlite");
+    writeFileSync(sidecar + "-wal", "foreign", { flag: "wx", mode: 0o600 });
+    await expect(
+      installHandoff(args, { ...worker, DATABASE_PATH: sidecar }, b, guard),
+    ).rejects.toThrow("DESTINATION_IN_USE");
+    expect(existsSync(sidecar)).toBeFalse();
+    let checks = 0;
+    await expect(
+      installHandoff(args, worker, b, () =>
+        ++checks < 3 ? "original" : "replacement",
+      ),
+    ).rejects.toThrow("VOLUME_CHANGED");
+    expect(existsSync(onVolume)).toBeFalse();
+    for (const ext of ["", "-wal"]) {
+      let changed = false;
+      mutateOnRead = () => {
+        const folder = readdirSync(root).find((entry) =>
+          entry.startsWith(".folio-install-"),
+        );
+        if (folder) {
+          writeFileSync(
+            join(root, folder, "held.sqlite" + ext),
+            "changed during object read",
+            { mode: 0o600 },
+          );
+          changed = true;
+        }
+      };
+      await expect(install()).rejects.toThrow("HANDOFF_DATABASE_CHANGED");
+      expect(changed).toBeTrue();
+      expect(existsSync(onVolume)).toBeFalse();
+    }
+    mutateOnRead = undefined;
+    expect((await install()).status).toBe("installed_held");
+    await expect(install()).rejects.toThrow("DESTINATION_IN_USE");
+    const sealed = new Jobs(onVolume, b);
+    try {
+      expect(() => sealed.assertWritable()).toThrow("reconciliation");
+      expect(sealed.read("restoreHold")).toMatchObject({
+        archiveSha256: result.archiveSha256,
+      });
+      expect(sealed.read(HANDOFF_ORIGIN)).toMatch(/^[a-f0-9]{64}$/);
+    } finally {
+      sealed.close();
+    }
+    const destination = join(root, "target.sqlite");
+    const verified = await restoreDatabase({
+      archive: input.output,
+      destination,
+      keyPath,
+      budget: b,
+    });
+    expect(verified.archiveSha256).toBe(result.archiveSha256);
+    const transferred = new Jobs(destination, b);
+    try {
+      expect(() => transferred.assertWritable()).toThrow("reconciliation");
+      expect(stored).toBe(
+        openingMarker(
+          key,
+          target.scope,
+          transferred.read<string>(HANDOFF_ORIGIN),
+        ),
+      );
+      expect(stored).not.toBe(openingMarker(key, target.scope));
+    } finally {
+      transferred.close();
+    }
+    expect({ puts, conflicts, unexpected }).toEqual({
+      puts: 1,
+      conflicts: 1,
+      unexpected: 0,
+    });
+  } finally {
+    server.stop(true);
+    restore?.();
+    key.fill(0);
   }
 }, 20000);
 

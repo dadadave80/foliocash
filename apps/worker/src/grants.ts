@@ -243,6 +243,7 @@ export async function prepareGrant(
   }
   if (debit !== fee + credit + deposits)
     throw Error("Unexplained simulated grant debit");
+  jobs.assertWritable();
   tx.sign([treasury]);
   return jobs.prepare(id, tx.serialize(), validity, message);
 }

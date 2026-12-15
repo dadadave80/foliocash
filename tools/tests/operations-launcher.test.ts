@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
+import { installationSettings, installationTarget } from "../install-handoff";
 import {
   lstatSync,
   mkdtempSync,
@@ -11,6 +12,59 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { materializeKeys } from "../operations/start-worker";
+
+test("only the reviewed non-root worker and persistent mount may install a held handoff", () => {
+  const env = {
+    NODE_ENV: "production",
+    DATABASE_PATH: "/data/worker/journal.sqlite",
+    RAILWAY_SERVICE_NAME: "worker",
+    RAILWAY_PROJECT_ID: randomUUID(),
+    RAILWAY_SERVICE_ID: randomUUID(),
+    RAILWAY_ENVIRONMENT_ID: randomUUID(),
+    RAILWAY_VOLUME_NAME: "worker-data",
+    RAILWAY_VOLUME_MOUNT_PATH: "/data",
+  };
+  const expected = installationTarget(
+    env.RAILWAY_PROJECT_ID,
+    env.RAILWAY_ENVIRONMENT_ID,
+    env.RAILWAY_SERVICE_ID,
+    env.RAILWAY_VOLUME_NAME,
+  );
+  const mount = "122 91 8:1 / /data rw,nosuid shared:20 - ext4 /dev/sda1 rw";
+  expect(installationSettings(env, mount, 1000, expected)).toBe(mount);
+  for (const view of [
+    "",
+    "x x x x /data rw",
+    mount + "\n" + mount,
+    mount + "\n" + mount.replace("/data", "/data/worker"),
+    mount.replace("/data", "/other"),
+    mount.replace("rw", "ro"),
+    ...["tmpfs", "overlay", "ramfs", "proc"].map((fs) =>
+      mount.replace("ext4", fs),
+    ),
+  ]) {
+    expect(() => installationSettings(env, view, 1000, expected)).toThrow();
+  }
+  for (const overrides of [
+    { NODE_ENV: "test" },
+    { RAILWAY_SERVICE_NAME: "web" },
+    { RAILWAY_SERVICE_ID: randomUUID() },
+    { RAILWAY_PROJECT_ID: randomUUID() },
+    { RAILWAY_VOLUME_NAME: "different" },
+    { RAILWAY_VOLUME_MOUNT_PATH: "/other" },
+    { FOLIOCASH_BACKUP_DIR: "/tmp" },
+    { FOLIOCASH_GRANT_TREASURY_KEY_B64: "present" },
+    { PLANNER_KEYPAIR_PATH: "present" },
+    { DATABASE_PATH: "/data/other.sqlite" },
+  ])
+    expect(() =>
+      installationSettings({ ...env, ...overrides }, mount, 1000, expected),
+    ).toThrow();
+  expect(() => installationSettings(env, mount, 0, expected)).toThrow();
+  expect(() =>
+    installationSettings(env, mount, 1000, "0".repeat(64)),
+  ).toThrow();
+});
 
 test("only the worker receives ephemeral owner-only paths and no encoded key values survive in its environment", () => {
   const dir = mkdtempSync(join(tmpdir(), "folio-launch-"));

@@ -23,6 +23,8 @@
 !tools/bootstrap/funding.ts
 !tools/backup-db.ts
 !tools/restore-db.ts
+!tools/install-handoff.ts
+!tools/operations/handoff-archive.ts
 !tools/reconcile-restore.ts
 !config/devnet.schema.json
 !config/devnet.json

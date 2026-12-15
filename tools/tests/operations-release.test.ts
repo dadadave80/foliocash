@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { providerJson } from "../operations/railway-policy";
 import {
   lstatSync,
   mkdirSync,
@@ -178,6 +179,164 @@ test("a rollout must still be the only active, running revision before and after
   }
 });
 
+test("all supplied Railway views must agree on one serving location per service and no command overrides", () => {
+  const allowed = project();
+  const sample = { proxies: [] };
+  for (const d of [
+    allowed.worker.node.latestDeployment,
+    allowed.worker.node.activeDeployments[0],
+  ]) {
+    Object.assign(d.meta.serviceManifest.deploy, {
+      multiRegionConfig: { west: { numReplicas: 1 } },
+      preDeployCommand: [],
+    });
+  }
+  Object.assign(allowed.worker.node, { region: "west" });
+  Object.assign(allowed.web.node, { region: "east" });
+  verifyTarget(target, allowed.response, sample);
+  type Shape = ReturnType<typeof project>;
+  for (const mutate of [
+    (p: Shape) =>
+      Object.assign(p.worker.node, {
+        multiRegionConfig: {
+          west: { numReplicas: 1 },
+          east: { numReplicas: 1 },
+        },
+      }),
+    (p: Shape) =>
+      Object.assign(p.worker.node, {
+        multiRegionConfig: { east: { numReplicas: 2 } },
+      }),
+    (p: Shape) =>
+      Object.assign(p.worker.node, { multiRegionConfig: { east: null } }),
+    (p: Shape) => Object.assign(p.web.node, { region: "west" }),
+    (p: Shape) =>
+      Object.assign(
+        p.worker.node.activeDeployments[0].meta.serviceManifest.deploy,
+        { multiRegionConfig: { west: { numReplicas: 1 } } },
+      ),
+    (p: Shape) =>
+      Object.assign(p.worker.node, { preDeployCommand: ["custom"] }),
+    (p: Shape) => Object.assign(p.web.node, { buildCommand: "custom" }),
+    (p: Shape) =>
+      Object.assign(
+        p.worker.node.latestDeployment.meta.serviceManifest.deploy,
+        { startCommand: "custom" },
+      ),
+    (p: Shape) =>
+      Object.assign(p.worker.node.activeDeployments[0].meta.serviceManifest, {
+        build: { buildCommand: "custom" },
+      }),
+    (p: Shape) =>
+      Object.assign(
+        p.worker.node.activeDeployments[0].meta.serviceManifest.deploy,
+        { preDeployCommand: ["custom"] },
+      ),
+    (p: Shape) =>
+      Object.assign(
+        p.worker.node.activeDeployments[0].meta.serviceManifest.deploy,
+        { cronSchedule: "* * * * *" },
+      ),
+    (p: Shape) =>
+      Object.assign(p.worker.node.latestDeployment, { id: randomUUID() }),
+    (p: Shape) =>
+      Object.assign(p.worker.node.activeDeployments[0].instances[0], {
+        id: randomUUID(),
+      }),
+    (p: Shape) =>
+      Object.assign(p.response, { errors: [{ message: "partial" }] }),
+    (p: Shape) =>
+      Object.assign(p.env.serviceInstances, {
+        pageInfo: { hasNextPage: true },
+      }),
+    (p: Shape) => Object.assign(p.env.volumeInstances, { totalCount: 2 }),
+    (p: Shape) =>
+      Object.assign(p.response, {
+        services: {
+          edges: [p.web, p.worker].map(({ node }) => ({
+            node: {
+              id: node.serviceId,
+              name: node.serviceName,
+              region: "west",
+            },
+          })),
+        },
+      }),
+    (p: Shape) =>
+      Object.assign(p.response, {
+        volumes: { edges: [{ node: { id: randomUUID() } }] },
+      }),
+  ]) {
+    const p = project();
+    mutate(p);
+    expect(() => verifyTarget(target, p.response, sample)).toThrow();
+  }
+});
+
+test("a conflicting project summary, in-flight rollout or duplicate provider key blocks a replacement", () => {
+  const baseline = project();
+  const { worker, web } = baseline;
+  const services = [worker, web].map(({ node }) => ({
+    node: { id: node.serviceId, name: node.serviceName },
+  }));
+  const response = { ...baseline.response, services: { edges: services } };
+  const submitted = { web: web.node.latestDeployment.id };
+  verifyTarget(target, response, { proxies: [] }, submitted);
+  for (const summary of [
+    { tcpProxies: [{}] },
+    {
+      domains: {
+        customDomains: [],
+        serviceDomains: [{ domain: "exposed.example" }],
+      },
+    },
+    { latestDeployment: { ...worker.node.latestDeployment, id: randomUUID() } },
+    { activeDeployments: [] },
+    { errors: [{}] },
+  ]) {
+    const raw = structuredClone(response);
+    Object.assign(raw.services.edges[0].node, summary);
+    expect(() =>
+      verifyTarget(target, raw, { proxies: [] }, submitted),
+    ).toThrow();
+  }
+  for (const change of [
+    { latestDeployment: null },
+    { activeDeployments: [] },
+    {
+      latestDeployment: { ...worker.node.latestDeployment, status: "BUILDING" },
+      activeDeployments: [],
+    },
+    { latestDeployment: null, activeDeployments: [] },
+  ]) {
+    const raw = structuredClone(response);
+    Object.assign(
+      raw.environments.edges[0].node.serviceInstances.edges[1].node,
+      change,
+    );
+    expect(() =>
+      verifyTarget(target, raw, { proxies: [] }, submitted),
+    ).toThrow();
+  }
+  for (const d of [
+    worker.node.latestDeployment,
+    worker.node.activeDeployments[0],
+  ]) {
+    d.instances.push({ id: randomUUID(), status: "INITIALIZING" });
+  }
+  expect(() =>
+    verifyTarget(target, response, { proxies: [] }, submitted),
+  ).toThrow();
+  for (const json of [
+    '{"proxies":[1],"proxies":[]}',
+    '{"meta":{"numReplicas":2,"numReplicas":1}}',
+    '{"deploymentId":"one","deploymentId":"two"}',
+  ])
+    expect(() => providerJson(json)).toThrow();
+  const success = { id: randomUUID(), status: "SUCCESS" };
+  expect(() => deploymentState(success.id, [success, success])).toThrow();
+});
+
 test("public TCP inventory must be explicit, empty and consistent even when the worker has no public HTTP domains", () => {
   const { worker, response } = project();
   const proxy = {
@@ -336,6 +495,8 @@ test("release allowlist excludes credentials and journals, binds exact source an
       "tools/bootstrap/funding.ts",
       "tools/backup-db.ts",
       "tools/restore-db.ts",
+      "tools/install-handoff.ts",
+      "tools/operations/handoff-archive.ts",
       "tools/reconcile-restore.ts",
       "tools/operations/start-worker.ts",
       "tools/operations/backup.ts",
@@ -355,6 +516,8 @@ test("release allowlist excludes credentials and journals, binds exact source an
       "apps/web/app/.env.local",
       ".local/worker.sqlite",
       "tools/operations/release.ts",
+      "tools/stage-handoff.ts",
+      "tools/operations/journal-handoff.ts",
       "apps/web/tests/fake.ts",
       "artifacts/private.fcb",
       "apps/worker/src/tests/fake.ts",
@@ -391,6 +554,13 @@ test("release allowlist excludes credentials and journals, binds exact source an
     expect(files.web.has("apps/worker/src/main.ts")).toBeFalse();
     expect(files.web.has("tools/reconcile-restore.ts")).toBeFalse();
     expect(files.worker.has("tools/reconcile-restore.ts")).toBeTrue();
+    for (const path of [
+      "tools/install-handoff.ts",
+      "tools/operations/handoff-archive.ts",
+    ]) {
+      expect(files.worker.has(path)).toBeTrue();
+      expect(files.web.has(path)).toBeFalse();
+    }
     expect(files.worker.has("artifacts/proof-status.json")).toBeFalse();
     const a = deploymentFingerprint(target, files);
     expect(

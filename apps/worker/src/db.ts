@@ -81,6 +81,12 @@ export function deploymentId(budget: LaunchBudget) {
   return digest(JSON.stringify(LaunchBudgetSchema.parse(budget)));
 }
 
+// This launch already has a journal and a marker. Empty signing history on
+// another volume cannot prove that a previously signed message never existed.
+export const provisionedLaunch =
+  "b8267ae6cbf6df2df2f4d0ca32b30ea5efb3fec4497887f329c373df71010862";
+export const RETIRED = "handoffRetired";
+
 export function checkDatabaseFile(file: string) {
   if (!file.endsWith(".sqlite"))
     throw Error("Select a worker .sqlite file on durable storage");
@@ -107,6 +113,8 @@ export function openDatabase(
   if (!file.endsWith(".sqlite"))
     throw Error("Select a worker .sqlite file on durable storage");
   if (mode === "initialize") {
+    if (identity === provisionedLaunch)
+      throw Error("Launch already provisioned. Restore its original history.");
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     closeSync(openSync(file, "wx", 0o600));
   }

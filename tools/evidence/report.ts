@@ -2,6 +2,8 @@ import { checkPreflight } from "./opening";
 import { setupEvidence } from "./setup";
 import { checkDemoFile } from "../verify-cli-journey";
 import { rehearsalEvidence } from "./rehearsal";
+import { observedFills } from "./observed-fills";
+import { launchPins } from "../program-tests/launch-copy";
 export { checkPreflight } from "./opening";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -116,8 +118,16 @@ export const localReferences = {
     "cli-local",
     "devnet/execution",
     "devnet/cli",
+    "devnet/owner-exits",
   ],
-  G5: ["preflight", "bootstrap-local", "program-local"],
+  G5: [
+    "preflight",
+    "bootstrap-local",
+    "program-local",
+    "launch-rehearsal-local",
+    "devnet/execution",
+    "devnet/owner-exits",
+  ],
   G6: [
     "worker-local",
     "service-local",
@@ -322,6 +332,13 @@ export async function validatePackage() {
     })
     .parse(json("artifacts/devnet/execution.json"));
   const campaign = checkGateCases(execution);
+  const rehearsal = json("artifacts/launch-rehearsal-local.json");
+  observedFills(
+    rehearsal,
+    execution,
+    json("artifacts/devnet/owner-exits.json"),
+    await launchPins(),
+  );
   ensure(
     demo.registryHash === manifest.registryHash &&
       execution.registryHash === manifest.registryHash &&
@@ -348,7 +365,7 @@ export async function validatePackage() {
   });
   probe.parse(json("artifacts/public-devnet-probe.json"));
   const program = programEvidence(json("artifacts/program-local.json"));
-  await rehearsalEvidence(json("artifacts/launch-rehearsal-local.json"));
+  await rehearsalEvidence(rehearsal);
   matchFiles(program.program.sourceSha256);
   ensure(
     program.program.sha256 === release.localProgram.sha256 &&

@@ -23,6 +23,7 @@ import {
   verifySignedTransaction,
 } from "@foliocash/sdk";
 import { readLaunch } from "@foliocash/service-auth";
+import { RETIRED } from "../apps/worker/src/db";
 import { Jobs, type Job } from "../apps/worker/src/jobs";
 import { grantTx, verifyGrant } from "../apps/worker/src/grants";
 import { attemptTx } from "../apps/worker/src/relayer";
@@ -59,6 +60,7 @@ const auditPause = (code: string): never => {
 class RestoreError extends Error {}
 
 function checkHold(jobs: Jobs, archive: string) {
+  if (jobs.read(RETIRED) !== undefined) auditPause("RETIRED_JOURNAL");
   const held = holdSchema.parse(jobs.read("restoreHold"));
   if (held.archiveSha256 !== HashSchema.parse(archive))
     auditPause("DIFFERENT_ARCHIVE");

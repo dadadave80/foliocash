@@ -68,7 +68,7 @@ export function privateDirectory(path: string) {
   return dir;
 }
 
-export function readKey(path: string) {
+export function readKey(path: string, expected?: Uint8Array) {
   outsideRepository(path);
   const fd = openSync(
     path,
@@ -79,7 +79,12 @@ export function readKey(path: string) {
     assertPrivate(stat);
     if (stat.size !== 32 || stat.nlink !== 1)
       throw Error("Use a dedicated 32-byte raw backup key");
-    return readFileSync(fd);
+    const key = readFileSync(fd);
+    if (key.length !== 32 || (expected && !key.equals(expected))) {
+      key.fill(0);
+      throw Error("Backup key changed");
+    }
+    return key;
   } finally {
     closeSync(fd);
   }
@@ -131,6 +136,7 @@ function verifyStandalone(
   file: string,
   budget: LaunchBudget,
   archiveSha256?: string,
+  inspectBeforeHold?: (db: Database) => void,
 ) {
   const db = new Database(file, {
     create: false,
@@ -148,6 +154,9 @@ function verifyStandalone(
     db.exec("PRAGMA synchronous=FULL");
     validate(db, budget);
     if (archiveSha256) {
+      // A transfer needs to verify the authenticated original quarantine
+      // before the ordinary restore replaces it with the archive-bound hold.
+      inspectBeforeHold?.(db);
       new EvidenceStore(db).checkpoint("restoreHold", {
         restoredAt: Date.now(),
         archiveSha256,
@@ -172,12 +181,16 @@ export type Snapshot = {
   now?: number;
 };
 
-export async function encryptSnapshot(input: Snapshot, archive: string) {
+export async function encryptSnapshot(
+  input: Snapshot,
+  archive: string,
+  expectedKey?: Uint8Array,
+) {
   const now = input.now ?? Date.now();
   if (!Number.isSafeInteger(now) || now < 0)
     throw Error("Invalid snapshot time");
   assertPrivate(lstatSync(input.databasePath));
-  const key = readKey(input.keyPath);
+  const key = readKey(input.keyPath, expectedKey);
   const temp = mkdtempSync(join(tmpdir(), "folio-snapshot-"));
   try {
     const snapshot = join(temp, "worker.sqlite");
@@ -232,8 +245,10 @@ export async function decryptSnapshot(
   file: string,
   keyPath: string,
   budget: LaunchBudget,
+  expectedKey?: Uint8Array,
+  inspectBeforeHold?: (db: Database) => void,
 ) {
-  const key = readKey(keyPath);
+  const key = readKey(keyPath, expectedKey);
   const fd = openSync(
     archive,
     constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
@@ -279,7 +294,7 @@ export async function decryptSnapshot(
       createWriteStream(file, { flags: "wx", mode: 0o600 }),
     );
     const archiveSha256 = hash.update(tag).digest("hex");
-    verifyStandalone(file, budget, archiveSha256);
+    verifyStandalone(file, budget, archiveSha256, inspectBeforeHold);
     return {
       lastBackupAt: Number(header.readBigUInt64BE(magic.length)),
       bytes: stat.size,

@@ -31,6 +31,7 @@ import { ensure, file, json, sha, sha1, sourceFingerprint } from "./files";
 import { checkGateCases } from "./local";
 import { JourneyEvidenceSchema, verifyJourneys } from "./journey";
 import { DemoRecord, verifyDemo } from "../verify-cli-journey";
+import { verifyOwnerExits } from "../verify-owner-exits";
 import { verifyPlannerReport } from "./planner";
 import { type Release } from "./report";
 
@@ -73,6 +74,7 @@ const review = z.strictObject({
   journeyFileSha256: hash,
   plannerFileSha256: hash,
   executionFileSha256: hash,
+  ownerExitsFileSha256: hash,
   hostFileSha256: hash,
   preflightFileSha256: hash,
   releaseFileSha256: hash,
@@ -333,6 +335,7 @@ export async function verifyLive(release: Release) {
   );
   for (const [path, digest] of [
     ["devnet/execution", reviewed.executionFileSha256],
+    ["devnet/owner-exits", reviewed.ownerExitsFileSha256],
     ["devnet/journeys", reviewed.journeyFileSha256],
     ["devnet/planner", reviewed.plannerFileSha256],
     ["hosting-gate", reviewed.hostFileSha256],
@@ -344,6 +347,9 @@ export async function verifyLive(release: Release) {
       "MANUAL_REVIEW_MISMATCH",
     );
   const dates = [
+    z
+      .object({ observedAt: z.iso.datetime() })
+      .parse(json("artifacts/devnet/owner-exits.json")).observedAt,
     z
       .object({ observedAt: z.iso.datetime() })
       .parse(json("artifacts/devnet/execution.json")).observedAt,
@@ -439,6 +445,14 @@ export async function verifyLive(release: Release) {
       );
     else ensure(result.meta.err === null, "FAILED_SETUP");
   }
+  await verifyOwnerExits(
+    rpc,
+    config,
+    budget,
+    launch.report.costs,
+    json("artifacts/devnet/execution.json"),
+    json("artifacts/devnet/owner-exits.json"),
+  );
   await verifyDemo(process.env.SOLANA_RPC_URL ?? "", demo);
   await verifyJourneys(journeys, rpc, config, budget);
   await verifyPublic(release, config);

@@ -1,0 +1,223 @@
+{
+  "version": 1,
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+  "programAddress": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+  "observedAt": "2026-12-15T10:59:30.969Z",
+  "contextSlot": "533319820",
+  "mandates": [
+    {
+      "mandate": {
+        "owner": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+        "planner": "DGRpiR74U89sH4svyvedGtXPGQHxtJyB34zcXKF6YgV6",
+        "recipient": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+        "nonceHex": "049149b99b210690607c095229f8792e",
+        "terms": {
+          "target": "10000000",
+          "surplus": "100000",
+          "expiresAtUnixSeconds": "1797333007",
+          "mode": "patient",
+          "caps": [
+            "3000000",
+            "2000000",
+            "2000000"
+          ],
+          "floors": [
+            {
+              "num": "19",
+              "den": "20"
+            },
+            {
+              "num": "19",
+              "den": "20"
+            },
+            {
+              "num": "19",
+              "den": "20"
+            }
+          ]
+        },
+        "address": "7LKweCrpvWNYKD8YFbKEnThLgAGJJTzeCGLirvX2ahTk",
+        "programAddress": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+        "bump": 255,
+        "recipientAta": "A7hQVTNaaxn2DXfbkJP8rdCseEugEefubtvQai13ZCWH",
+        "registryAddress": "5xfD3PvxqT4uF2Lygfybs7mBNjQazSqZrMhC3M4ePoZe",
+        "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+        "accounting": {
+          "raised": "1994999",
+          "spent": [
+            "2000000",
+            "0",
+            "0"
+          ],
+          "sequence": "1",
+          "lifecycle": "cancelled"
+        }
+      },
+      "cancellation": {
+        "signature": "4AxgLm6TqgDPoL4hMRDM9oK3kpUMw14ap256iA11JGowipWojUXVLehB5raVVDe8FBxdYLHCJbhcufBMm2h7xsSQ",
+        "slot": "533312215"
+      },
+      "recoveries": [
+        {
+          "signature": "veFzUL6tmFfzSyt3XECrpXz3zfZcaRWKm1gvYeGg8uLRjkA8bhMpds4K7e7eXrH99mxuaNpjyjVxQK3ie1RSV5F",
+          "slot": "533312273",
+          "sourceIndex": 0,
+          "returned": "1000000"
+        },
+        {
+          "signature": "28XR5qA7R8U53rySy1N5q1STZ7z4SyNKo4y8NfE7faQoTndqJRFZYpFkx9Hsn2JncjiP782AKWMYWzZuCHQHuTiW",
+          "slot": "533312294",
+          "sourceIndex": 1,
+          "returned": "2000000"
+        },
+        {
+          "signature": "3uvYx5ZDni87uZUq5ioPssE5yKCeBNH9akC7zN4bgRBtcnPmbibw4yERay3wZkMhSLrHn4oouBZZebgUe9bjvKye",
+          "slot": "533312315",
+          "sourceIndex": 2,
+          "returned": "2000000"
+        }
+      ]
+    },
+    {
+      "mandate": {
+        "owner": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+        "planner": "DGRpiR74U89sH4svyvedGtXPGQHxtJyB34zcXKF6YgV6",
+        "recipient": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+        "nonceHex": "a1cf5a4a040394e1c5bca5ff6cffe24b",
+        "terms": {
+          "target": "10000000",
+          "surplus": "100000",
+          "expiresAtUnixSeconds": "1797333012",
+          "mode": "complete_only",
+          "caps": [
+            "4100000",
+            "4100000",
+            "2100000"
+          ],
+          "floors": [
+            {
+              "num": "19",
+              "den": "20"
+            },
+            {
+              "num": "19",
+              "den": "20"
+            },
+            {
+              "num": "19",
+              "den": "20"
+            }
+          ]
+        },
+        "address": "TtTrgsQy2WUvDFLFtcdWVFXewhrmVBWjnEJJYS31AP4",
+        "programAddress": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+        "bump": 254,
+        "recipientAta": "A7hQVTNaaxn2DXfbkJP8rdCseEugEefubtvQai13ZCWH",
+        "registryAddress": "5xfD3PvxqT4uF2Lygfybs7mBNjQazSqZrMhC3M4ePoZe",
+        "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+        "accounting": {
+          "raised": "10024016",
+          "spent": [
+            "4000000",
+            "4000000",
+            "2050000"
+          ],
+          "sequence": "1",
+          "lifecycle": "completed"
+        }
+      },
+      "cancellation": null,
+      "recoveries": [
+        {
+          "signature": "ct5UYjyvRoxwr4j5ARkMwGHaeYgSjqAMUHNWqX1DhWEVM7wsuUgxqojGeTJdCrdBfgg6NHu1BNs6LhYiX59HEMh",
+          "slot": "533312381",
+          "sourceIndex": 0,
+          "returned": "100000"
+        },
+        {
+          "signature": "4bC34Mx7dW7sqkZ6hUBnH8kYCG4LPUin68Qh45D1H7wjMcFgoeTpCKyzSpnRLqBUt1nnozNg3PKj9VKjK7gLxM3X",
+          "slot": "533312401",
+          "sourceIndex": 1,
+          "returned": "100000"
+        },
+        {
+          "signature": "4r81YLG18ck4VbmfGNdUS68D2uR2bXG4ctBNthW8xFKvkvB4wvSQdijgi7yE6LN9Zu6SnPNFsjoWy3eeZQonQ8vd",
+          "slot": "533312420",
+          "sourceIndex": 2,
+          "returned": "50000"
+        }
+      ]
+    },
+    {
+      "mandate": {
+        "owner": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+        "planner": "DGRpiR74U89sH4svyvedGtXPGQHxtJyB34zcXKF6YgV6",
+        "recipient": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+        "nonceHex": "3dcb806330452c1f4f046dd562508852",
+        "terms": {
+          "target": "4000000",
+          "surplus": "40000",
+          "expiresAtUnixSeconds": "1797333017",
+          "mode": "patient",
+          "caps": [
+            "2100000",
+            "1600000",
+            "1100000"
+          ],
+          "floors": [
+            {
+              "num": "19",
+              "den": "20"
+            },
+            {
+              "num": "19",
+              "den": "20"
+            },
+            {
+              "num": "19",
+              "den": "20"
+            }
+          ]
+        },
+        "address": "DBNpbTsz2ZnSHrxvSq2BVcku8v6jE9vNLoi2384i9A8j",
+        "programAddress": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+        "bump": 254,
+        "recipientAta": "A7hQVTNaaxn2DXfbkJP8rdCseEugEefubtvQai13ZCWH",
+        "registryAddress": "5xfD3PvxqT4uF2Lygfybs7mBNjQazSqZrMhC3M4ePoZe",
+        "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+        "accounting": {
+          "raised": "4013907",
+          "spent": [
+            "2025000",
+            "1000000",
+            "1000000"
+          ],
+          "sequence": "2",
+          "lifecycle": "completed"
+        }
+      },
+      "cancellation": null,
+      "recoveries": [
+        {
+          "signature": "1v4Py2oqWsQk2PngwnBuEzru7SCnf7itUm6XUydjqEruSTMAMokxjVkTozvRHLkVFmGJLiv2Ww5DNDHk7726mUa",
+          "slot": "533312485",
+          "sourceIndex": 0,
+          "returned": "75000"
+        },
+        {
+          "signature": "41XxnYPiRFawNhiBo2WQygYpfAydmEBewko9pBEcJKy9AudZwpT3u6bhhXfHEW4oEC9tyG3rijfSoESNVizzy1uB",
+          "slot": "533312506",
+          "sourceIndex": 1,
+          "returned": "600000"
+        },
+        {
+          "signature": "2wPPJi7kcYpns6Zut6K5sWp7TRdx1zz5PD7LHej7fK9u8siZb9RUTbrcYzjRunMGW4eLz22dtxbscCtuDdCtzVYR",
+          "slot": "533312526",
+          "sourceIndex": 2,
+          "returned": "100000"
+        }
+      ]
+    }
+  ]
+}

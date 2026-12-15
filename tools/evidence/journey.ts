@@ -420,7 +420,7 @@ async function setup(t: History, f: Flow, m: MandateView, r: RegistryView) {
     }
   }
   checkCustodyEffects(t, deposits);
-  return { protectedHolding, inventory };
+  return { protectedHolding, inventory, cash };
 }
 async function recover(
   t: History,
@@ -456,6 +456,7 @@ async function recover(
       t.nativeDelta(m.owner) === rent - deposited - BigInt(t.meta.fee),
     "vault closure or rent mismatch",
   );
+  return wallet.existed;
 }
 async function replay(
   rpc: DevnetRpc,
@@ -465,6 +466,7 @@ async function replay(
   b: LaunchBudget,
   demo: boolean,
   openingInventory: bigint[],
+  read: (ref: Ref) => Promise<History> = (ref) => history(rpc, ref),
 ) {
   const cli = "relayer" in f;
   const feeLimit = cli
@@ -479,7 +481,7 @@ async function replay(
   const inventory = [...openingInventory];
   let fees = 0n;
   for (const claimed of f.fills) {
-    const t = await history(rpc, claimed);
+    const t = await read(claimed);
     const ix = t.message.compiledInstructions.at(-1);
     check(
       ix &&
@@ -567,7 +569,7 @@ async function replay(
       accounting.lifecycle === "active",
       "unexpected cancellation after completion",
     );
-    const t = await history(rpc, f.cancellation);
+    const t = await read(f.cancellation);
     await ownerMessage(t, m, buildCancelInstruction(m), cli);
     checkCustodyEffects(t, []);
     check(
@@ -590,7 +592,12 @@ async function replay(
   return fees;
 }
 
-async function terminal(rpc: DevnetRpc, f: Flow, r: RegistryView) {
+async function terminal(
+  rpc: DevnetRpc,
+  f: Flow,
+  r: RegistryView,
+  probe?: { contextSlot: string; mandateRent: bigint },
+) {
   const records = [
     ...("grant" in f ? [f.grant] : []),
     f.setup,
@@ -604,7 +611,9 @@ async function terminal(rpc: DevnetRpc, f: Flow, r: RegistryView) {
     ),
     "transactions out of order",
   );
-  const minContextSlot = records.at(-1)!.slot;
+  const last = records.at(-1)!.slot;
+  const minContextSlot = probe?.contextSlot ?? last;
+  check(BigInt(minContextSlot) >= BigInt(last), "premature terminal snapshot");
   const { accounts, contextSlot } = await rpc.getMultipleAccounts(
     [f.mandate, ...r.sources.map((s) => deriveAta(f.mandate, s.mint))],
     { commitment: "finalized", minContextSlot },
@@ -613,6 +622,7 @@ async function terminal(rpc: DevnetRpc, f: Flow, r: RegistryView) {
     accounts.length === 4 &&
       accounts[0] &&
       accounts[0].contextSlot === contextSlot &&
+      (!probe || BigInt(accounts[0].lamports) === probe.mandateRent) &&
       BigInt(contextSlot) >= BigInt(minContextSlot) &&
       accounts.slice(1).every((a) => a === null),
     "stale history or open source vault",
@@ -631,6 +641,53 @@ async function terminal(rpc: DevnetRpc, f: Flow, r: RegistryView) {
     "missing or repeated source recovery",
   );
   return m;
+}
+
+/** The owner is also the beneficiary of the manual gates. Use the CLI's
+ * exact messages and custody checks without treating this as a CLI demo.
+ * Return the same verified reads for the campaign's separate exact fee audit. */
+export async function replayProbeCustody(
+  rpc: DevnetRpc,
+  r: RegistryView,
+  b: LaunchBudget,
+  raw: unknown,
+  probe: {
+    expected: MandateView;
+    contextSlot: string;
+    mandateRent: bigint;
+    createsPayout: boolean;
+  },
+) {
+  const f = cli.parse(raw);
+  const m = await terminal(rpc, f, r, probe);
+  check(
+    isDeepStrictEqual(m, probe.expected) &&
+      m.recipient === m.owner &&
+      distinct([m.owner, m.planner, f.relayer]),
+    "incorrect probe terminal state or roles",
+  );
+  for (const role of [m.owner, m.planner, f.relayer]) assertOwner(role, r, b);
+  const records = new Map<string, History>();
+  const read = async (ref: Ref) => {
+    check(!records.has(ref.signature), "duplicate probe transaction");
+    const t = await history(rpc, ref);
+    records.set(ref.signature, t);
+    return t;
+  };
+  const { inventory, cash } = await setup(await read(f.setup), f, m, r);
+  check(
+    cash.existed === !probe.createsPayout &&
+      cash.before === 0n &&
+      inventory.every((v, i) => v === BigInt(m.terms.caps[i])),
+    "unexpected probe opening inventory",
+  );
+  await replay(rpc, f, m, r, b, false, inventory, read);
+  for (const rec of f.recoveries)
+    check(
+      await recover(await read(rec), rec, m, r, true),
+      "probe return did not credit the existing owner account",
+    );
+  return records;
 }
 
 export async function verifyJourneys(
@@ -653,6 +710,30 @@ export async function verifyCliJourney(
   return verifyRecord(CliJourneyEvidenceSchema.parse(raw), rpc, config, budget);
 }
 
+export async function finalizedJourneyRegistry(
+  rpc: DevnetRpc,
+  config: DevnetConfig,
+  minContextSlot?: string,
+) {
+  // Explicitly reject test harnesses whose assertDevnet accepts a local genesis.
+  check(
+    (await rpc.request("getGenesisHash")) === DEVNET_GENESIS_HASH,
+    "unexpected chain",
+  );
+  return verifyDeployment(
+    {
+      assertDevnet: () => rpc.assertDevnet(),
+      getMultipleAccounts: (addresses, opts) =>
+        rpc.getMultipleAccounts(addresses, {
+          ...opts,
+          commitment: "finalized",
+          ...(minContextSlot ? { minContextSlot } : {}),
+        }),
+    },
+    config,
+  );
+}
+
 async function verifyRecord(
   record: Input | z.infer<typeof CliJourneyEvidenceSchema>,
   rpc: DevnetRpc,
@@ -667,22 +748,7 @@ async function verifyRecord(
       b.planner === config.planner,
     "wrong launch",
   );
-  // Explicitly reject test harnesses whose assertDevnet accepts a local genesis.
-  check(
-    (await rpc.request("getGenesisHash")) === DEVNET_GENESIS_HASH,
-    "unexpected chain",
-  );
-  const r = await verifyDeployment(
-    {
-      assertDevnet: () => rpc.assertDevnet(),
-      getMultipleAccounts: (addresses, opts) =>
-        rpc.getMultipleAccounts(addresses, {
-          ...opts,
-          commitment: "finalized",
-        }),
-    },
-    config,
-  );
+  const r = await finalizedJourneyRegistry(rpc, config);
   const full = "patient" in record;
   const flows: Flow[] = full
     ? [record.patient, record.completeOnly, record.cli]

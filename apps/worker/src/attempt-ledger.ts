@@ -10,6 +10,8 @@ import {
   checkDatabaseFile,
   deploymentId,
   EvidenceStore,
+  provisionedLaunch,
+  RETIRED,
   verifyIntegrity,
 } from "./db";
 import type { Jobs } from "./jobs";
@@ -24,6 +26,7 @@ const state = z.strictObject({
   high: z.int().min(0).max(limit),
 });
 export const ATTEMPT_LEDGER = "attemptLedger";
+export const HANDOFF_ORIGIN = "handoffOrigin";
 export function attemptMessageKey(message: Uint8Array) {
   return (
     "attempt-message:" + createHash("sha256").update(message).digest("hex")
@@ -33,17 +36,30 @@ export function signingPosition(jobs: EvidenceStore) {
   return state.parse(jobs.read(ATTEMPT_LEDGER));
 }
 
-function signingKey(key: Uint8Array, scope: string) {
+function signingKey(key: Uint8Array, scope: string, origin?: unknown) {
   if (key.length !== 32) throw Error("A private backup key is required");
-  return createHmac("sha256", key)
-    .update("FolioCash:attempts:v1:" + HashSchema.parse(scope))
-    .digest();
+  const hmac = createHmac("sha256", key).update(
+    "FolioCash:attempts:v1:" + HashSchema.parse(scope),
+  );
+  // Only a handoff copy has this binding. A target already initialized
+  // with the same key cannot be mistaken for an interrupted transfer.
+  if (origin !== undefined) hmac.update(":handoff:" + HashSchema.parse(origin));
+  return hmac.digest();
 }
 
 function marker(key: Buffer, index: number) {
   return createHmac("sha256", key)
     .update("index:" + index)
     .digest("hex");
+}
+
+export function openingMarker(key: Uint8Array, scope: string, origin?: string) {
+  const derived = signingKey(key, scope, origin);
+  try {
+    return marker(derived, 0);
+  } finally {
+    derived.fill(0);
+  }
 }
 
 // Opening coverage is checked with the worker stopped. Never initialize,
@@ -70,12 +86,13 @@ export async function inspectUnusedJournal(
         .query("SELECT 1 FROM deployment WHERE single=1 AND identity=?")
         .get(deploymentId(budget)) ||
       db.query("SELECT 1 FROM jobs LIMIT 1").get() ||
+      saved.read(RETIRED) !== undefined ||
       saved.read("restoreHold") !== undefined ||
       high !== 0 ||
       scope !== store.scope
     )
       throw Error("Expected unused worker journal for this launch");
-    const derived = signingKey(key, scope);
+    const derived = signingKey(key, scope, saved.read(HANDOFF_ORIGIN));
     try {
       if (
         (await store.get(0)) !== marker(derived, 0) ||
@@ -125,7 +142,19 @@ export class AttemptLedger {
   ) {
     jobs.assertWritable();
     const scope = HashSchema.parse(store.scope);
-    const derived = signingKey(key, scope);
+    const origin = jobs.read(HANDOFF_ORIGIN);
+    // A local volume and its witness directory could be rolled back
+    // together. This launch must never start on those two old copies.
+    if (
+      deploymentId(jobs.budget) === provisionedLaunch &&
+      (!("offVolume" in store) ||
+        store.offVolume !== true ||
+        !HashSchema.safeParse(origin).success)
+    )
+      throw Error("This launch requires its off-volume handoff");
+    if (mode === "initialize" && origin !== undefined)
+      throw Error("A transferred journal requires its original marker");
+    const derived = signingKey(key, scope, origin);
     const ledger = new AttemptLedger(jobs, store, derived);
     let high = 0;
     if (mode === "initialize") {
@@ -167,6 +196,7 @@ export class AttemptLedger {
         jobs.assertWritable();
         const current = jobs.read(ATTEMPT_LEDGER);
         if (
+          jobs.read(HANDOFF_ORIGIN) !== origin ||
           (current && signingPosition(jobs).high > high) ||
           jobs.usage("attempt").signed > BigInt(high)
         )

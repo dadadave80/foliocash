@@ -256,6 +256,7 @@ const evidenceFiles = [
   "transaction-capacity",
   "devnet/setup",
   "devnet/cli",
+  "devnet/owner-exits",
   "proof-status",
   "release-manifest",
   "acceptance",

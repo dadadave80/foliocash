@@ -44,6 +44,25 @@ printf '%s' "$opening" | bun --no-env-file -e '
   assert.ok(gates.find(g => g.gate === "worker_signers").missing.includes("PLANNER_KEYPAIR_PATH"));
   console.log("Opening preflight exited blocked without settings, before worker startup");
 '
+# Verify the worker image carries the held-archive reader only. With
+# neither a volume nor a reviewed service identity it must refuse to install.
+docker run --rm --network none --cap-drop=ALL --security-opt=no-new-privileges \
+  --entrypoint bun "$worker:test" --no-env-file -e '
+    import assert from "node:assert/strict";
+    import { existsSync } from "node:fs";
+    import { installHandoff } from "./tools/install-handoff";
+    assert.equal(typeof installHandoff,"function");
+    for (const path of ["./tools/stage-handoff.ts","./tools/handoff-journal.ts",
+                        "./tools/operations/journal-handoff.ts","./tools/operations/probe-storage.ts"])
+      assert.equal(existsSync(path),false);
+  '
+blocked=0
+handoff=$(docker run --rm --network none --cap-drop=ALL --security-opt=no-new-privileges \
+  "$worker:test" handoff:install --target-sha256 "$(printf '%064d' 1)" \
+  --approval-sha256 "$(printf '%064d' 2)" --archive-sha256 "$(printf '%064d' 3)" 2>&1) || blocked=$?
+test "$blocked" = 1
+grep -q 'Installation unconfirmed' <<<"$handoff"
+echo "Held archive installer present, workstation transfer tools absent, unmounted installation blocked"
 docker network create --internal "$net" >/dev/null
 created+=(network)
 docker volume create "$volume" >/dev/null

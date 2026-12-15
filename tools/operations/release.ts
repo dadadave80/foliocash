@@ -20,6 +20,13 @@ import {
 } from "@foliocash/contracts";
 import { checkBudget } from "../check-budget";
 import { privateDirectory } from "./backup";
+import {
+  consistentPlacement,
+  providerJson,
+  noCommands,
+  noErrors,
+  placement,
+} from "./railway-policy";
 
 type Role = "web" | "worker";
 type Payload = Map<string, Buffer>;
@@ -83,6 +90,8 @@ export function payload(root: string, role: Role): Payload {
       "tools/bootstrap/funding.ts",
       "tools/backup-db.ts",
       "tools/restore-db.ts",
+      "tools/install-handoff.ts",
+      "tools/operations/handoff-archive.ts",
       "tools/reconcile-restore.ts",
       "tools/operations/backup.ts",
       "tools/operations/start-worker.ts",
@@ -154,7 +163,20 @@ export function deploymentFingerprint(
 
 const edges = <T extends z.ZodType>(node: T) =>
   z
-    .object({ edges: z.array(z.object({ node: z.unknown() })) })
+    .object({
+      ...noErrors,
+      edges: z.array(z.object({ ...noErrors, node: z.unknown() })),
+      totalCount: z.int().nonnegative().optional(),
+      pageInfo: z
+        .object({
+          hasNextPage: z.literal(false),
+          hasPreviousPage: z.literal(false).optional(),
+        })
+        .optional(),
+    })
+    .refine(
+      (v) => v.totalCount === undefined || v.totalCount === v.edges.length,
+    )
     .transform((v) => v.edges.map((x) => node.parse(x.node)));
 const domain = z.object({ domain: z.string() });
 // railway 5.81.1 lists non-deleted public TCP proxies separately from domains.
@@ -162,30 +184,32 @@ const domain = z.object({ domain: z.string() });
 const noPublicTcp = z.strictObject({ proxies: z.tuple([]) });
 // Railway's legacy numReplicas is per region. Also validate the effective
 // multi-region configuration and the instances in the serving deployment.
-const manifest = z.object({
-  numReplicas: z.literal(1).nullish(),
-  multiRegionConfig: z
-    .record(z.string(), z.object({ numReplicas: z.literal(1) }).nullable())
-    .nullish()
-    .refine(
-      (value) => !value || Object.values(value).filter(Boolean).length <= 1,
-    ),
-});
 const deployment = z.object({
+  ...noErrors,
+  ...noCommands,
   id: uuid,
   status: z.string(),
   deploymentStopped: z.boolean(),
   instances: z.array(z.object({ id: z.string().min(1), status: z.string() })),
   meta: z
     .object({
-      serviceManifest: z.object({ deploy: manifest.nullish() }).nullish(),
+      ...noCommands,
+      serviceManifest: z
+        .object({
+          ...noCommands,
+          deploy: placement.nullish(),
+          build: z.object(noCommands).nullish(),
+        })
+        .nullish(),
     })
     .nullable(),
 });
-const service = z.object({
+const source = z.object({ repo: z.null(), image: z.null() }).nullable();
+const service = placement.extend({
+  ...noErrors,
   serviceId: uuid,
   serviceName: z.string(),
-  source: z.object({ repo: z.null(), image: z.null() }).nullable(),
+  source,
   latestDeployment: deployment.nullable(),
   activeDeployments: z.array(deployment).max(1),
   environmentId: uuid,
@@ -194,12 +218,14 @@ const service = z.object({
   startCommand: z.null(),
   tcpProxies: z.array(z.unknown()).optional(),
   domains: z.object({
+    ...noErrors,
     serviceDomains: z.array(domain),
     customDomains: z.array(domain),
     tcpProxies: z.array(z.unknown()).optional(),
   }),
 });
 const volume = z.object({
+  ...noErrors,
   serviceId: uuid,
   environmentId: uuid,
   mountPath: z.literal("/data"),
@@ -208,10 +234,24 @@ const volume = z.object({
   volume: z.object({ id: uuid }),
 });
 const Project = z.object({
+  ...noErrors,
+  services: edges(
+    placement.extend({
+      id: uuid,
+      name: z.string(),
+      source: source.optional(),
+      domains: service.shape.domains.optional(),
+      tcpProxies: z.tuple([]).optional(),
+      latestDeployment: deployment.optional(),
+      activeDeployments: z.tuple([deployment]).optional(),
+    }),
+  ).optional(),
+  volumes: edges(z.object({ id: uuid })).optional(),
   id: uuid,
   deletedAt: z.null(),
   environments: edges(
     z.object({
+      ...noErrors,
       id: uuid,
       deletedAt: z.null(),
       canAccess: z.literal(true),
@@ -253,22 +293,50 @@ export function verifyTarget(
       worker.environmentId === env.id,
     "UNREVIEWED_SERVICES",
   );
+  if (project.services)
+    check(
+      project.services.length === 2 &&
+        [web, worker].every((s) =>
+          project.services!.some(
+            (v) => v.id === s.serviceId && v.name === s.serviceName,
+          ),
+        ),
+      "UNREVIEWED_PROJECT_SERVICES",
+    );
+  if (project.volumes)
+    check(
+      project.volumes.length === 1 &&
+        project.volumes[0].id === target.RAILWAY_VOLUME_ID,
+      "UNREVIEWED_PROJECT_VOLUMES",
+    );
   for (const role of ["web", "worker"] as const) {
     const s = role === "web" ? web : worker;
     const latest = s.latestDeployment;
     const [active] = s.activeDeployments;
-    for (const d of [latest, active]) {
-      if (d)
-        check(
-          d.instances.filter((i) => i.status === "RUNNING").length <= 1,
-          "REPLICATED_SERVICE",
-        );
-    }
-    const expected = submitted[role];
-    if (!expected) continue;
+    const summary = project.services?.find((v) => v.id === s.serviceId);
     check(
-      latest?.id === expected && active?.id === expected,
+      consistentPlacement(
+        s,
+        summary ?? {},
+        latest?.meta?.serviceManifest?.deploy ?? {},
+        active?.meta?.serviceManifest?.deploy ?? {},
+      ),
+      "INCONSISTENT_REGION",
+    );
+    // A production release replaces two known, running services. Initial
+    // provisioning and maintenance use separate, non-deploying checks.
+    const expected = submitted[role] ?? latest?.id;
+    check(
+      expected && latest?.id === expected && active?.id === expected,
       "SUPERSEDED_DEPLOYMENT",
+    );
+    check(
+      (!summary?.domains || isDeepStrictEqual(summary.domains, s.domains)) &&
+        (!summary?.latestDeployment ||
+          isDeepStrictEqual(summary.latestDeployment, latest)) &&
+        (!summary?.activeDeployments ||
+          isDeepStrictEqual(summary.activeDeployments, s.activeDeployments)),
+      "INCONSISTENT_PROJECT_SUMMARY",
     );
     for (const d of [latest, active]) {
       check(
@@ -338,7 +406,8 @@ export function inspectTarget(
 
 export function deploymentState(expected: string, response: unknown) {
   const list = z
-    .array(z.object({ id: uuid, status: z.string() }))
+    .array(z.object({ ...noErrors, id: uuid, status: z.string() }))
+    .refine((v) => new Set(v.map((d) => d.id)).size === v.length)
     .parse(response);
   const found = list.find((x) => x.id === expected);
   if (!found) return "waiting";
@@ -381,7 +450,7 @@ function railway(args: string[], token: string) {
   });
   check(!result.error && result.status === 0, "CLI_FAILED");
   // Never echo stdout/stderr. Service metadata and provider errors may be sensitive.
-  return JSON.parse(result.stdout);
+  return providerJson(result.stdout);
 }
 
 export function stagePayload(dir: string, files: Payload) {
@@ -498,7 +567,7 @@ async function release() {
         token,
       );
       deployment = z
-        .object({ deploymentId: uuid })
+        .object({ ...noErrors, deploymentId: uuid })
         .parse(response).deploymentId;
     } finally {
       rmSync(dir, { recursive: true, force: true });
