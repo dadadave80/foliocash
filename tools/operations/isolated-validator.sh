@@ -12,8 +12,10 @@ check_validator_namespace() {
     [[ $links == "1: lo: "* && $links != *$'\n'* && $ipv4 == *" inet 127.0.0.1/8 "* ]]
 }
 
-run_validator_suites() {
+run_isolated_suites() {
   local suite
+  echo "Isolated storage test"
+  bun --no-env-file test ./tools/operations/storage-loopback.test.ts || return "$?"
   for suite in test:validator test:deployment:validator test:bootstrap:validator test:worker:validator \
     test:services:validator test:browser:validator test:cli:validator test:restore:validator; do
     echo "Isolated validator suite $suite"
@@ -33,7 +35,7 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
       }
     [[ $(bun --version) == 1.4.5 ]]
     [[ $(solana-test-validator --version) == "solana-test-validator 4.5.0 "* ]]
-    run_validator_suites
+    run_isolated_suites
     exit 0
   fi
   if [[ $# != 0 || $EUID == 0 || ${GITHUB_ACTIONS:-} != true ||

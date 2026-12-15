@@ -57,7 +57,8 @@ test("the offline check requires a new network namespace, only active loopback a
   }
 });
 
-test("the harness orders all eight offline suites and stops at the original failure", () => {
+test("the harness runs isolated storage and all eight validator suites, stopping at the original failure", () => {
+  const storage = "./tools/operations/storage-loopback.test.ts";
   const suites = [
     "test:validator",
     "test:deployment:validator",
@@ -74,21 +75,33 @@ test("the harness orders all eight offline suites and stops at the original fail
       `source "$1"
       failure=$2
       bun() {
-        [[ $# == 3 && $1 == --no-env-file && $2 == run ]] || return 111
+        [[ $# == 3 && $1 == --no-env-file ]] || return 111
+        if [[ $3 == "${storage}" ]]; then
+          [[ $2 == test ]] || return 112
+        else
+          [[ $2 == run ]] || return 113
+        fi
         [[ $3 != "$failure" ]] || return 27
+        echo "ran $3"
       }
-      run_validator_suites`,
+      run_isolated_suites`,
       "test",
       path,
       stopAt,
     ]);
   const all = invoke("");
   expect(all.exitCode).toBe(0);
-  const calls = suites.map((s) => "Isolated validator suite " + s + "\n");
-  expect(all.stdout.toString()).toBe(calls.join(""));
-  for (const [i, suite] of suites.entries()) {
+  const ordered = [storage, ...suites];
+  const completed = (output: Buffer) =>
+    output
+      .toString()
+      .split("\n")
+      .filter((s) => s.startsWith("ran "))
+      .map((s) => s.slice(4));
+  expect(completed(all.stdout)).toEqual(ordered);
+  for (const [i, suite] of ordered.entries()) {
     const fail = invoke(suite);
     expect(fail.exitCode).toBe(27);
-    expect(fail.stdout.toString()).toBe(calls.slice(0, i + 1).join(""));
+    expect(completed(fail.stdout)).toEqual(ordered.slice(0, i));
   }
 });
