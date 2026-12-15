@@ -7,9 +7,9 @@ import { stagePayload } from "./release";
 export function volumePayload(
   root: string,
   expected: string,
-  task: "prepare" | "inspect" = "prepare",
+  task: "prepare" | "inspect" | "metadata" = "prepare",
 ) {
-  if (task !== "prepare" && task !== "inspect")
+  if (task !== "prepare" && task !== "inspect" && task !== "metadata")
     throw Error("UNKNOWN_VOLUME_TASK");
   const entry = task + "-volume.ts";
   if (!/^[a-f0-9]{64}$/.test(expected) || /^0+$/.test(expected))
@@ -33,7 +33,7 @@ export function volumePayload(
     "WORKDIR /setup",
     "COPY " + entry + " volume-environment.ts volume-target.ts ./",
     "ENV NODE_ENV=production",
-    "USER 0",
+    task === "metadata" ? "USER bun" : "USER 0",
     "ENTRYPOINT " +
       JSON.stringify([
         "bun",
@@ -58,14 +58,21 @@ export function volumePayload(
 export function stageVolume(root: string, args: string[]) {
   const [stage, directory, pin, expected, ...extra] = args;
   if (
-    (stage !== "--stage" && stage !== "--stage-inspection") ||
+    (stage !== "--stage" &&
+      stage !== "--stage-inspection" &&
+      stage !== "--stage-metadata") ||
     !directory ||
     pin !== "--target-sha256" ||
     !expected ||
     extra.length
   )
     throw Error("STAGE_ARGUMENTS_REQUIRED");
-  const task = stage === "--stage" ? "prepare" : "inspect";
+  const task =
+    stage === "--stage"
+      ? "prepare"
+      : stage === "--stage-metadata"
+        ? "metadata"
+        : "inspect";
   const files = volumePayload(root, expected, task);
   const inputs = [...files].map(([name, bytes]) => [
     name,

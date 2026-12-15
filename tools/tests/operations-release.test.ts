@@ -520,6 +520,7 @@ test("release allowlist excludes credentials and journals, binds exact source an
       "tools/stage-handoff.ts",
       "tools/operations/prepare-volume.ts",
       "tools/operations/inspect-volume.ts",
+      "tools/operations/metadata-volume.ts",
       "tools/operations/volume-environment.ts",
       "tools/operations/journal-handoff.ts",
       "apps/web/tests/fake.ts",

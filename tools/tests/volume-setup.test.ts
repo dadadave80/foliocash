@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runtimeField } from "../operations/metadata-volume";
 import { inspectDirectory, inspectGuard } from "../operations/inspect-volume";
 import {
   bunIdentity,
@@ -119,23 +120,14 @@ test("exact platform metadata is allowed without admitting unknown settings or a
     RAILWAY_ENVIRONMENT: "production",
     RAILWAY_ENVIRONMENT_NAME: "production",
     RAILWAY_REPLICA_ID: randomUUID(),
-    RAILWAY_REPLICA_INCARNATION: "1",
   };
   expect(setupMount(hosted, mount, 0, target)).toBe(mount);
-  expect(
-    setupMount(
-      { ...hosted, RAILWAY_REPLICA_INCARNATION: randomUUID() },
-      mount,
-      0,
-      target,
-    ),
-  ).toBe(mount);
   for (const override of [
     { RAILWAY_ENVIRONMENT: "other" },
     { RAILWAY_ENVIRONMENT_NAME: undefined },
     { RAILWAY_REPLICA_INCARNATION: "a b" },
     { RAILWAY_REPLICA_INCARNATION: "1\n" },
-    { RAILWAY_REPLICA_ID: undefined },
+    { RAILWAY_REPLICA_INCARNATION: "1" },
     { RAILWAY_REPLICA_PRIVATE_KEY: "injected" },
     { RAILWAY_VOLUME_ID: randomUUID() },
     { RAILWAY_VOLUME_ID: project },
@@ -362,6 +354,69 @@ test("blocked inspection identifies its phase without exposing settings or paths
     ),
   ).toThrow();
   expect(phase).toBe("open_root");
+});
+
+test("field identification can expose one ordinary platform name, never arbitrary names or values", () => {
+  const env = {
+    ...runtime,
+    RAILWAY_RUNTIME_INDEX: "must-not-appear",
+    RAILWAY_ENVIRONMENT: "production",
+    RAILWAY_ENVIRONMENT_NAME: "production",
+  };
+  expect(runtimeField(env, target, 1000)).toEqual({
+    status: "platform_field",
+    installationTargetSha256: target,
+    name: "RAILWAY_RUNTIME_INDEX",
+  });
+  for (const uid of [0, undefined])
+    expect(() => runtimeField(env, target, uid)).toThrow();
+  for (const change of [
+    { RAILWAY_SERVICE_NAME: "web" },
+    { RAILWAY_PROJECT_ID: randomUUID() },
+    { RAILWAY_VOLUME_ID: randomUUID() },
+    { RAILWAY_RUN_UID: "0" },
+    { OTHER_SETTING: "injected" },
+    { RAILWAY_ENVIRONMENT: "mismatch" },
+    { RAILWAY_ENVIRONMENT: undefined, RAILWAY_ENVIRONMENT_NAME: undefined },
+    { OTHER_EMPTY: "" },
+    { RAILWAY_RUNTIME_INDEX: "" },
+    { RAILWAY_OTHER: "also" },
+  ])
+    expect(() => runtimeField({ ...env, ...change }, target, 1000)).toThrow();
+  for (const name of [
+    "RAILWAY_TOKEN",
+    "RAILWAY_PRIVATE_KEY",
+    "RAILWAY_AUTH",
+    "RAILWAY_DATABASE_URL",
+    "RAILWAY_TCP_PROXY_DOMAIN",
+    "RAILWAY_PUBLIC_DOMAIN",
+    "RAILWAY_RUN_UID",
+    "PRIVATE_KEY",
+    "RAILWAY_abc",
+    "RAILWAY_FIELD\n",
+    "RAILWAY_" + "A".repeat(64),
+  ])
+    expect(() =>
+      runtimeField(
+        { ...env, RAILWAY_RUNTIME_INDEX: undefined, [name]: "private" },
+        target,
+        1000,
+      ),
+    ).toThrow("FIELD_WITHHELD");
+  const files = volumePayload(root, target, "metadata");
+  expect([...files.keys()]).toEqual([
+    "Dockerfile",
+    "metadata-volume.ts",
+    "volume-environment.ts",
+    "volume-target.ts",
+  ]);
+  expect(files.get("Dockerfile")?.toString()).toContain(
+    'USER bun\nENTRYPOINT ["bun","--no-env-file","/setup/metadata-volume.ts"',
+  );
+  for (const content of files.values())
+    expect(content.toString()).not.toMatch(
+      /node:fs|Bun\.file|child_process|fetch\(|prepare-volume|inspect-volume|node:net/,
+    );
 });
 
 test("a mutable base image or redirected setup source blocks staging", () => {

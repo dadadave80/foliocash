@@ -31,7 +31,6 @@ const permitted = new Set([
   "RAILWAY_SERVICE_ID",
   "RAILWAY_PRIVATE_DOMAIN",
   "RAILWAY_REPLICA_ID",
-  "RAILWAY_REPLICA_INCARNATION",
   "RAILWAY_REPLICA_REGION",
   "RAILWAY_DEPLOYMENT_ID",
   "RAILWAY_SNAPSHOT_ID",
@@ -42,8 +41,12 @@ const permitted = new Set([
 
 export function unexpectedSetupVariables(
   env: Record<string, string | undefined>,
+  includeEmpty = false,
 ) {
-  return Object.keys(env).filter((name) => env[name] && !permitted.has(name));
+  return Object.keys(env).filter(
+    (name) =>
+      (env[name] || (includeEmpty && env[name] === "")) && !permitted.has(name),
+  );
 }
 
 export function setupMount(
@@ -57,9 +60,6 @@ export function setupMount(
     !env.RAILWAY_DEPLOYMENT_ID ||
     (env.RAILWAY_ENVIRONMENT &&
       env.RAILWAY_ENVIRONMENT !== env.RAILWAY_ENVIRONMENT_NAME) ||
-    (env.RAILWAY_REPLICA_INCARNATION &&
-      (!env.RAILWAY_REPLICA_ID ||
-        !/^[a-zA-Z0-9_-]{1,128}$/.test(env.RAILWAY_REPLICA_INCARNATION))) ||
     unexpectedSetupVariables(env).length !== 0
   )
     throw Error("ISOLATED_SETUP_REQUIRED");

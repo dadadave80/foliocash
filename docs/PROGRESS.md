@@ -31,6 +31,10 @@
 
 ## Local verification on 15 December 2026
 
+At 12:31 the non-root field diagnostic exited with `Metadata name withheld.` The exact deployment subsequently matched the stopped, crashed status and instance view. No field name or value was disclosed and the diagnostic contained no filesystem client. The conditional setup requires verified benign platform metadata and did not run.
+
+At 12:30 a clean clone of 3a4397f without local settings or a journal passed the frozen install, typecheck, eleven test scripts, production Next.js build, 23 Chromium cases and three isolated production-wallet cases. The separate [read-only command](program-tests.md#replay-the-public-transactions) verified the same 27 finalized transactions and terminal bank at 533342364 with a single private RPC setting passed to that process. No wallet interaction, journal writes or transactions.
+
 At 12:25 the independently approved corrected setup had exited with `CRASHED` and `stopped: true`. The runtime reported phase `metadata`, one unrecognized Railway variable and no replica incarnation field. The guard ran before opening the volume. A brief `SUCCESS` status did not indicate completion. The plugin, scoped CLI and deployment API listed only eleven recognized fields. There was no retry.
 
 At 12:23 the stronger setup checked effective CHOWN capability before creating anything, anchored child operations to the verified open directory and bound the target digest to the immutable volume ID. The scoped post-maintenance preview matched the stopped inspection and the independent service status. Provider checks verified the counters omitted by the CLI, project privacy, no application settings or endpoints, exact storage and US$0 billed and projected. The complete local container test passed with 101,400,576 and 71,385,088 bytes of peak startup RAM. The operations subset passed 64 tests with 1,818 assertions. The independent reviewer confirmed the descriptor, capability and metadata checks. Docker resources were removed and the engine stopped.

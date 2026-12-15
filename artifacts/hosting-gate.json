@@ -286,5 +286,26 @@
     "applicationUploaded": false,
     "journalAccessed": false,
     "limitation": "The configuration and rendered deployment interfaces expose eleven metadata keys. The one additional runtime-only field has not been identified."
+  },
+  "runtimeMetadata": {
+    "observedAt": "2026-12-15T12:31:11.000Z",
+    "targetSha256": "c16b6a15c2136a3efc9c00a7dd133fb06fa0367b3c5ee2132fafad0b710e9852",
+    "contextSha256": "dc12731b95fd61695d74c35b5cfb688b07c3be0def9ce6fc0a8bf78bc68dbf78",
+    "files": [
+      "Dockerfile",
+      "metadata-volume.ts",
+      "volume-environment.ts",
+      "volume-target.ts"
+    ],
+    "bytes": 7293,
+    "service": "worker",
+    "uploads": 1,
+    "providerIdMatched": true,
+    "providerStatus": "CRASHED",
+    "providerStopped": true,
+    "reported": "Metadata name withheld.",
+    "volumeContentsRead": false,
+    "volumeWrite": false,
+    "limitation": "The private non-root entrypoint reported no name. The stopped deployment and generic result do not identify the rejected condition. No setup followed."
   }
 }

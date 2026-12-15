@@ -149,7 +149,7 @@ metadata_only=(--network none --cap-drop=ALL --security-opt=no-new-privileges --
   --env "RAILWAY_PROJECT_ID=$sample_project" --env "RAILWAY_ENVIRONMENT_ID=$sample_environment"
   --env "RAILWAY_SERVICE_ID=$sample_service" --env RAILWAY_SERVICE_NAME=worker
   --env RAILWAY_ENVIRONMENT=production --env RAILWAY_ENVIRONMENT_NAME=production
-  --env RAILWAY_REPLICA_ID=70a56aae-4c76-4ad2-b868-23a91b6f197d --env RAILWAY_REPLICA_INCARNATION=1
+  --env RAILWAY_REPLICA_ID=70a56aae-4c76-4ad2-b868-23a91b6f197d
   --env "RAILWAY_VOLUME_ID=$sample_volume" --env RAILWAY_VOLUME_NAME=worker-data --env RAILWAY_VOLUME_MOUNT_PATH=/data
   --env RAILWAY_DEPLOYMENT_ID=667d79b8-0828-4e26-90f7-d174d063ef0a)
 setup=("${metadata_only[@]}" --cap-add=CHOWN)
@@ -200,7 +200,6 @@ printf '%s' "$receipt" | bun --no-env-file -e '
   import assert from "node:assert/strict";
   const r=JSON.parse(await Bun.stdin.text());
   assert.equal(r.status,"prepared_empty");
-  assert.equal(r.replicaIncarnationPresent,true);
   assert.equal(r.installationTargetSha256,process.argv[1]);
   assert.equal(r.owner,"bun");
   assert.equal(r.mode,"0700");

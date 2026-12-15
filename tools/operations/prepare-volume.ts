@@ -121,7 +121,6 @@ function prepare(expected: string, step: (phase: string) => void) {
         status: "prepared_empty",
         installationTargetSha256: expected,
         owner: "bun",
-        replicaIncarnationPresent: !!process.env.RAILWAY_REPLICA_INCARNATION,
         mode: "0700",
         filesystem: mount.split(" - ")[1].split(" ")[0],
         availableBytesBefore: (stats.bavail * stats.bsize).toString(),
@@ -157,7 +156,6 @@ if (import.meta.main) {
         unexpectedCount: unknown.length,
         unexpectedRailway: unknown.filter((n) => n.startsWith("RAILWAY_"))
           .length,
-        replicaIncarnationPresent: !!process.env.RAILWAY_REPLICA_INCARNATION,
       }),
     );
     process.exitCode = 1;
