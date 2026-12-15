@@ -51,7 +51,9 @@ function inventory(pins: z.infer<typeof Pins>) {
     source,
     latestDeployment: z.null(),
     activeDeployments: z.tuple([]),
-    numReplicas: z.literal(1),
+    // The scoped CLI can return explicit null for legacy fields. This is
+    // an unknown observation, never proof of the configured replica count.
+    numReplicas: z.literal(1).nullable(),
     cronSchedule: z.null(),
     startCommand: z.null(),
     tcpProxies: z.tuple([]).optional(),
@@ -90,7 +92,7 @@ function inventory(pins: z.infer<typeof Pins>) {
           id: environment,
           deletedAt: z.null(),
           canAccess: z.literal(true),
-          unmergedChangesCount: z.literal(0),
+          unmergedChangesCount: z.literal(0).nullable(),
           serviceInstances: instances,
           volumeInstances: edges(attachment, 1),
         }),
@@ -158,6 +160,8 @@ function report(reason: string | null) {
           }
         : null,
     unverified: [
+      // The CLI fork count is unrelated to service configuration patches.
+      "pendingEnvironmentChanges",
       "recurringFreePlanAndCredit",
       "paidUsageDisabled",
       "ratesAndUsageProjection",
@@ -223,11 +227,26 @@ export function railwayReadiness(
     ]);
     if (!z.strictObject({ proxies: z.tuple([]) }).safeParse(tcp).success)
       return report(reason);
-    const name =
-      parsed.data.environments.edges[0].node.volumeInstances.edges[0].node
-        .volume.name;
+    const environment = parsed.data.environments.edges[0].node;
+    const name = environment.volumeInstances.edges[0].node.volume.name;
+    const confirmations = [];
+    if (environment.unmergedChangesCount === null)
+      confirmations.push("unmergedForkChanges");
+    if (
+      environment.serviceInstances.edges.some(
+        ({ node }) => node.numReplicas === null,
+      )
+    )
+      confirmations.push("serviceReplicaCounts");
+    const preview = report(null);
     return {
-      ...report(null),
+      ...preview,
+      // The CLI alone cannot distinguish absent counts from an empty
+      // configuration. Require live confirmation from the project view.
+      inventory: confirmations.length
+        ? "needs_provider_confirmation"
+        : preview.inventory,
+      unverified: [...confirmations, ...preview.unverified],
       installationTargetSha256: name
         ? installationTarget(
             pins.RAILWAY_PROJECT_ID,

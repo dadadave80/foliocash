@@ -115,6 +115,8 @@ test("empty services need no app URL and permit only the pinned version and scop
       configuredWorkerVolumes: 1,
     },
   });
+  expect(result.unverified).toContain("pendingEnvironmentChanges");
+  expect(result.unverified).not.toContain("unmergedForkChanges");
   expect(result.unverified).toContain("recurringFreePlanAndCredit");
   expect(result.unverified).toContain("paidUsageDisabled");
   expect(result.unverified).toContain("resourceAndVolumeCaps");
@@ -400,4 +402,44 @@ test("failed provider reads stop immediately and never return raw details", () =
   expect(preview({ status: duplicate }).result.reason).toBe(
     "STATUS_UNAVAILABLE",
   );
+});
+
+test("explicit null CLI counters require independent environment checks without authorizing a change", () => {
+  for (const [pending, replicas] of [
+    [true, false],
+    [false, true],
+    [true, true],
+  ]) {
+    const target = fixture();
+    Object.assign(target.volume.volume, { name: "worker-data" });
+    if (pending)
+      Object.assign(target.environment, { unmergedChangesCount: null });
+    if (replicas) Object.assign(target.worker, { numReplicas: null });
+    const { result, calls } = preview({
+      status: JSON.stringify(target.project),
+    });
+    expect(calls).toHaveLength(3);
+    expect(result.status).toBe("preview");
+    expect(result.inventory).toBe("needs_provider_confirmation");
+    expect(result.unverified).toContain("pendingEnvironmentChanges");
+    expect(result.unverified.includes("unmergedForkChanges")).toBe(pending);
+    expect(result.unverified.includes("serviceReplicaCounts")).toBe(replicas);
+    expect(result.deploymentAuthorized).toBeFalse();
+    expect(
+      "installationTargetSha256" in result && result.installationTargetSha256,
+    ).toMatch(/^[0-9a-f]{64}$/);
+    target.web.numReplicas = 2;
+    expect(
+      preview({ status: JSON.stringify(target.project) }).result.status,
+    ).toBe("blocked");
+  }
+  for (const field of ["numReplicas", "unmergedChangesCount"]) {
+    const { project, worker, environment } = fixture();
+    Object.assign(field === "numReplicas" ? worker : environment, {
+      [field]: undefined,
+    });
+    expect(preview({ status: JSON.stringify(project) }).result.reason).toBe(
+      "EMPTY_INVENTORY_MISMATCH",
+    );
+  }
 });
