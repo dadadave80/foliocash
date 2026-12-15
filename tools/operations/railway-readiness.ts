@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { z } from "zod";
 import { Target } from "./release";
-import { installationTarget } from "../install-handoff";
+import { installationTarget } from "./volume-target";
 import {
   consistentPlacement,
   noErrors,

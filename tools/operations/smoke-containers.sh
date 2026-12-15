@@ -7,15 +7,18 @@ web="$id-web"
 worker="$id-worker"
 net="$id-net"
 volume="$id-volume"
+stage=""
 created=()
 cleanup() {
   local failed=0 i
+  if [[ -n $stage ]]; then rm -rf -- "$stage" || failed=1; fi
   for ((i=${#created[@]}-1; i>=0; i--)); do
     case "${created[$i]}" in
       web) docker container rm -f "$web" >/dev/null || failed=1 ;;
       worker) docker container rm -f "$worker" >/dev/null || failed=1 ;;
       network) docker network rm "$net" >/dev/null || failed=1 ;;
       volume) docker volume rm "$volume" >/dev/null || failed=1 ;;
+      setup-image) docker image rm "$id-setup:test" >/dev/null || failed=1 ;;
       web-image) docker image rm "$web:test" >/dev/null || failed=1 ;;
       worker-image) docker image rm "$worker:test" >/dev/null || failed=1 ;;
     esac
@@ -23,10 +26,63 @@ cleanup() {
   if ((failed)); then echo "Check cleanup for $id" >&2; exit 1; fi
 }
 trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-docker build --file Dockerfile.web --tag "$web:test" .
+# Stage exactly the two public upload trees. Use the release library directly
+# so the local check needs no provider identity, credentials or target.
+stage=$(mktemp -d /tmp/foliocash-smoke.XXXXXXXX)
+env -i PATH="$PATH" bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  import { lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+  import { join } from "node:path";
+  import { privateDirectory } from "./tools/operations/backup";
+  import { payload, stagePayload } from "./tools/operations/release";
+  const base = privateDirectory(process.argv[1]);
+  for (const role of ["web", "worker"]) {
+    const dir = join(base, role);
+    mkdirSync(dir, { mode: 0o700 });
+    const files = payload(process.cwd(), role);
+    const required = role === "web"
+      ? ["apps/web/app/page.tsx", "artifacts/proof-status.json"]
+      : ["apps/worker/src/main.ts", "tools/operations/start-worker.ts", "tools/install-handoff.ts"];
+    for (const p of [".dockerignore", "artifacts/bootstrap-manifest.json", ...required])
+      assert.ok(files.has(p), "Missing " + role + " input " + p);
+    for (const p of ["tools/operations/prepare-volume.ts", "tools/operations/probe-storage.ts",
+                      "tools/stage-handoff.ts", "tools/handoff-journal.ts", "tools/operations/journal-handoff.ts"])
+      assert.ok(!files.has(p), "Unexpected operator tool " + p);
+    assert.ok(files.get("Dockerfile")?.equals(readFileSync("Dockerfile." + role)));
+    for (const p of files.keys()) {
+      assert.ok(!p.startsWith("apps/") || p.startsWith("apps/" + role + "/") ||
+        /^apps\/[^/]+\/package\.json$/.test(p), "Unexpected app source " + p);
+      if (role === "web") assert.ok(!p.startsWith("tools/"));
+      else assert.notEqual(p, "artifacts/proof-status.json");
+    }
+    stagePayload(dir, files);
+    // Inspect the actual Docker contexts before allowing either build.
+    assert.equal(lstatSync(dir).mode & 0o777, 0o700);
+    let count = 0;
+    for (const p of readdirSync(dir, { recursive: true })) {
+      const path = join(dir, p);
+      const stat = lstatSync(path);
+      if (stat.isDirectory()) {
+        assert.equal(stat.mode & 0o777, 0o755);
+        continue;
+      }
+      assert.ok(stat.isFile() && files.has(p), "Unexpected stage entry " + p);
+      assert.equal(stat.mode & 0o777, 0o644);
+      assert.ok(readFileSync(path).equals(files.get(p)), "Staged bytes changed for " + p);
+      count++;
+    }
+    assert.equal(count, files.size);
+    console.log("Verified " + role + " release context (" + count + " files)");
+  }
+' "$stage"
+
+docker build --tag "$web:test" "$stage/web"
 created+=(web-image)
-docker build --file Dockerfile.worker --tag "$worker:test" .
+docker build --tag "$worker:test" "$stage/worker"
 created+=(worker-image)
 docker image inspect --format='{{.Id}} bytes={{.Size}} arch={{.Architecture}}' "$web:test" "$worker:test"
 # Exercise the same image command used before enabling grants. No volume,
@@ -67,12 +123,66 @@ docker network create --internal "$net" >/dev/null
 created+=(network)
 docker volume create "$volume" >/dev/null
 created+=(volume)
+# Use the same volume that will be remounted by the unprivileged runtime.
+# This image only contains two dependency-free scripts and a synthetic pin.
+mkdir -m 700 "$stage/volume"
+sample_project=874ca6fb-f46f-4ffb-8151-08db030ac429
+sample_environment=7ab2f8b3-05de-4014-a32a-3e8f7fc9c0bd
+sample_service=82684ab6-2257-43b6-a938-2df3457b8384
+target=$(env -i PATH="$PATH" bun --no-env-file -e '
+  import { installationTarget } from "./tools/operations/volume-target";
+  console.log(installationTarget(...process.argv.slice(1)));
+' "$sample_project" "$sample_environment" "$sample_service" worker-data)
+env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
+  --stage "$stage/volume" --target-sha256 "$target"
+docker build --network none --tag "$id-setup:test" "$stage/volume"
+created+=(setup-image)
+setup=(--network none --cap-drop=ALL --cap-add=CHOWN --security-opt=no-new-privileges --read-only
+  --env "RAILWAY_PROJECT_ID=$sample_project" --env "RAILWAY_ENVIRONMENT_ID=$sample_environment"
+  --env "RAILWAY_SERVICE_ID=$sample_service" --env RAILWAY_SERVICE_NAME=worker
+  --env RAILWAY_VOLUME_NAME=worker-data --env RAILWAY_VOLUME_MOUNT_PATH=/data
+  --env RAILWAY_DEPLOYMENT_ID=667d79b8-0828-4e26-90f7-d174d063ef0a)
+mount=(--mount "type=volume,source=$volume,target=/data,volume-nocopy")
+refuse_setup() {
+  local receipt code=0
+  receipt=$(docker run --rm "${setup[@]}" "$@" "$id-setup:test" 2>&1) || code=$?
+  test "$code" = 1
+  grep -q 'Volume preparation unconfirmed' <<<"$receipt"
+}
+refuse_setup
+refuse_setup "${mount[@]}" --env RAILWAY_SERVICE_NAME=web
+refuse_setup "${mount[@]}" --env FOLIOCASH_BACKUP_KEY_B64=synthetic
+refuse_setup "${mount[@]}" --user bun
+receipt=$(docker run --rm "${setup[@]}" "${mount[@]}" "$id-setup:test")
+printf '%s' "$receipt" | bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  const r=JSON.parse(await Bun.stdin.text());
+  assert.equal(r.status,"prepared_empty");
+  assert.equal(r.installationTargetSha256,process.argv[1]);
+  assert.equal(r.owner,"bun");
+  assert.equal(r.mode,"0700");
+  assert.ok(BigInt(r.availableBytesBefore)>0n);
+  console.log("Disposable volume prepared by the isolated image on "+r.filesystem);
+' "$target"
+refuse_setup "${mount[@]}"
+docker run --rm --network none --cap-drop=ALL --security-opt=no-new-privileges \
+  "${mount[@]}" --entrypoint bun "$worker:test" --no-env-file -e '
+    import assert from "node:assert/strict";
+    import {lstatSync, readdirSync} from "node:fs";
+    const dir = lstatSync("/data/worker");
+    assert.ok(process.getuid()>0 && dir.isDirectory());
+    assert.equal(dir.mode & 0o7777,0o700);
+    assert.equal(dir.uid,process.getuid());
+    assert.equal(dir.gid,process.getgid());
+    assert.deepEqual(readdirSync("/data/worker"),[]);
+  '
+echo "No mount, wrong target, credentials, wrong UID and repeat setup rejected. Empty non-root directory verified."
 export WORKER_SHARED_SECRET
 WORKER_SHARED_SECRET=$(openssl rand -hex 32)
 common=(--network "$net" --memory=500000000 --memory-swap=500000000 --cpus=1 --cap-drop=ALL --security-opt=no-new-privileges --env WORKER_SHARED_SECRET)
 start_worker() {
   docker run --detach "${common[@]}" --name "$worker" --network-alias worker \
-    --mount "type=volume,source=$volume,target=/data" "$worker:test" >/dev/null
+    "${mount[@]}" "$worker:test" >/dev/null
 }
 
 start_worker
@@ -128,6 +238,7 @@ usage() {
     test "$(id -u)" != 0
     test ! -e /app/.env
     test ! -e /app/.git
+    test ! -e /app/tools/operations/prepare-volume.ts
   '
 }
 

@@ -25,6 +25,7 @@
 !tools/restore-db.ts
 !tools/install-handoff.ts
 !tools/operations/handoff-archive.ts
+!tools/operations/volume-target.ts
 !tools/reconcile-restore.ts
 !config/devnet.schema.json
 !config/devnet.json

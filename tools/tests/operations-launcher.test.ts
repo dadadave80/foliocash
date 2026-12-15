@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
-import { installationSettings, installationTarget } from "../install-handoff";
+import { installationSettings } from "../install-handoff";
+import { installationTarget } from "../operations/volume-target";
 import {
   lstatSync,
   mkdtempSync,

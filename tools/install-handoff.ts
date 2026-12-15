@@ -7,8 +7,7 @@ import {
   rmSync,
   unlinkSync,
 } from "node:fs";
-import { createHash } from "node:crypto";
-import { z } from "zod";
+import { verifiedVolume } from "./operations/volume-target";
 import { dirname, join } from "node:path";
 import type { LaunchBudget } from "@foliocash/contracts";
 import { readLaunch } from "@foliocash/service-auth";
@@ -20,62 +19,15 @@ import {
 } from "./operations/backup";
 import { transferPins, transferTarget } from "./operations/handoff-archive";
 
-// Railway exposes a volume name and mount path inside a service. The
-// operator independently checks its immutable ID in the project inventory.
-export function installationTarget(
-  project: string,
-  environment: string,
-  worker: string,
-  volumeName: string,
-) {
-  const ids = z.array(z.uuid()).parse([project, environment, worker]);
-  if (new Set(ids).size !== 3 || !/^[a-zA-Z0-9_-]{1,100}$/.test(volumeName))
-    throw Error("INVALID_HOST_TARGET");
-  return createHash("sha256")
-    .update(
-      JSON.stringify(["FolioCash:install:v1", ...ids, volumeName, "/data"]),
-    )
-    .digest("hex");
-}
-
 export function installationSettings(
   env: Record<string, string | undefined>,
   mounts: string,
   uid: number | undefined,
   expected: string,
 ) {
-  // The image itself has /data/worker. Do not recover onto that ephemeral
-  // copy if a service was created without its dedicated volume.
-  const volumes = mounts
-    .split("\n")
-    .filter((line) => /^\/data(?:\/|$)/.test(line.split(" ")[4] ?? ""));
-  const mount = volumes[0]?.split(" ") ?? [];
-  const separator = mount.indexOf("-");
-  const fs = mount[separator + 1];
-  const target = installationTarget(
-    env.RAILWAY_PROJECT_ID ?? "",
-    env.RAILWAY_ENVIRONMENT_ID ?? "",
-    env.RAILWAY_SERVICE_ID ?? "",
-    env.RAILWAY_VOLUME_NAME ?? "",
-  );
+  const mount = verifiedVolume(env, mounts, expected);
   if (
-    env.NODE_ENV !== "production" ||
     !uid ||
-    volumes.length !== 1 ||
-    mount[4] !== "/data" ||
-    !/^\d+$/.test(mount[0]) ||
-    !/^\d+$/.test(mount[1]) ||
-    !/^\d+:\d+$/.test(mount[2]) ||
-    !mount[3]?.startsWith("/") ||
-    !mount[5]?.split(",").includes("rw") ||
-    mount[5].split(",").includes("ro") ||
-    separator < 6 ||
-    mount.length !== separator + 4 ||
-    !["ext4", "xfs", "btrfs", "zfs"].includes(fs) ||
-    !mount[separator + 3].split(",").includes("rw") ||
-    target !== expected ||
-    env.RAILWAY_SERVICE_NAME !== "worker" ||
-    env.RAILWAY_VOLUME_MOUNT_PATH !== "/data" ||
     env.DATABASE_PATH !== "/data/worker/journal.sqlite" ||
     env.FOLIOCASH_BACKUP_DIR ||
     Object.keys(env).some(
@@ -87,7 +39,7 @@ export function installationSettings(
     )
   )
     throw Error("PRIVATE_WORKER_VOLUME_REQUIRED");
-  return volumes[0];
+  return mount;
 }
 
 export async function installHandoff(

@@ -92,6 +92,7 @@ export function payload(root: string, role: Role): Payload {
       "tools/restore-db.ts",
       "tools/install-handoff.ts",
       "tools/operations/handoff-archive.ts",
+      "tools/operations/volume-target.ts",
       "tools/reconcile-restore.ts",
       "tools/operations/backup.ts",
       "tools/operations/start-worker.ts",

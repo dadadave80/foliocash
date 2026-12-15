@@ -497,6 +497,7 @@ test("release allowlist excludes credentials and journals, binds exact source an
       "tools/restore-db.ts",
       "tools/install-handoff.ts",
       "tools/operations/handoff-archive.ts",
+      "tools/operations/volume-target.ts",
       "tools/reconcile-restore.ts",
       "tools/operations/start-worker.ts",
       "tools/operations/backup.ts",
@@ -517,6 +518,7 @@ test("release allowlist excludes credentials and journals, binds exact source an
       ".local/worker.sqlite",
       "tools/operations/release.ts",
       "tools/stage-handoff.ts",
+      "tools/operations/prepare-volume.ts",
       "tools/operations/journal-handoff.ts",
       "apps/web/tests/fake.ts",
       "artifacts/private.fcb",
@@ -557,6 +559,7 @@ test("release allowlist excludes credentials and journals, binds exact source an
     for (const path of [
       "tools/install-handoff.ts",
       "tools/operations/handoff-archive.ts",
+      "tools/operations/volume-target.ts",
     ]) {
       expect(files.worker.has(path)).toBeTrue();
       expect(files.web.has(path)).toBeFalse();
