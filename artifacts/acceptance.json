@@ -47,9 +47,10 @@
       "status": "blocked",
       "evidence": [
         "artifacts/service-local.json",
+        "artifacts/browser-local.json",
         "artifacts/transaction-capacity.json"
       ],
-      "observed": "Each local service flow used a 901-byte v0 setup, one signature and one call to a test signer. The separately signed v0 fixture for a different recipient measured 933 bytes with one owner signature.",
+      "observed": "Each local Chromium profile authorized setup once with a test signer. The Patient setup with a separate confirmed recipient measured 933 bytes v0. Complete paying the owner used 901 bytes v0. The service-only test also measured both modes with owner payout.",
       "remaining": [
         "Count real Privy and connected-wallet prompts through setup and unattended execution"
       ]
@@ -86,10 +87,11 @@
       "evidence": [
         "artifacts/worker-local.json",
         "artifacts/service-local.json",
+        "artifacts/browser-local.json",
         "artifacts/restore-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "SQLite survived local process interruption and container replacement. An isolated encrypted restore rehearsal covered stale and recoverable states.",
+      "observed": "Two local validators finalized sales with Chromium closed. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed.",
       "remaining": [
         "Measure the recurring Free deployment, browser closure, reconnect and interrupted sends",
         "Rehearse an off-volume restore and check actual usage, quota and budget limits"

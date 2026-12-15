@@ -15,7 +15,7 @@ check_validator_namespace() {
 run_validator_suites() {
   local suite
   for suite in test:validator test:deployment:validator test:bootstrap:validator test:worker:validator \
-    test:services:validator test:cli:validator test:restore:validator; do
+    test:services:validator test:browser:validator test:cli:validator test:restore:validator; do
     echo "Isolated validator suite $suite"
     bun --no-env-file run "$suite" || return "$?"
   done
@@ -61,6 +61,6 @@ if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
       exec /usr/bin/setpriv "$@"
     ' sh --reuid="$EUID" --regid="$gid" --clear-groups --no-new-privs \
       --bounding-set=-all --inh-caps=-all --ambient-caps=-all -- \
-      /usr/bin/env -i HOME="$temp" TMPDIR="$temp" PATH="$tools" \
+      /usr/bin/env -i HOME="$temp" TMPDIR="$temp" PATH="$tools" PLAYWRIGHT_BROWSERS_PATH=0 \
       /bin/bash --noprofile --norc tools/operations/isolated-validator.sh --isolated "$parent"
 fi

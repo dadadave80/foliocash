@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   bootstrapEvidence,
+  browserEvidence,
   deploymentEvidence,
   cliEvidence,
   programEvidence,
@@ -22,11 +23,67 @@ import { rawResponse } from "../../packages/planner/tests/references";
 import { recordCases } from "../record-planner-cases";
 import program from "../../artifacts/program-local.json";
 import service from "../../artifacts/service-local.json";
+import browser from "../../artifacts/browser-local.json";
 import worker from "../../artifacts/worker-local.json";
 import bootstrap from "../../artifacts/bootstrap-local.json";
 import deployment from "../../artifacts/deployment-local.json";
 import cli from "../../artifacts/cli-local.json";
 import restore from "../../artifacts/restore-local.json";
+
+test("recorded browser sessions require the actual mode, closed browser, payout and complete recovery", () => {
+  const { flows } = browserEvidence(browser);
+  expect(flows.map((f) => f.ownerTransactions[0].bytes)).toEqual([933, 901]);
+  type Browsers = typeof browser;
+  const corrupt: ((b: Browsers) => void)[] = [
+    (b) => (b.flows[1].genesis = DEVNET_GENESIS_HASH),
+    (b) => (b.flows[1].genesis = b.flows[0].genesis),
+    (b) => (b.flows[1].mandate.terms.mode = "patient"),
+    (b) => (b.flows[0].mandate.recipient = b.flows[0].mandate.owner),
+    (b) => (b.flows[0].mandate.recipient = b.flows[1].mandate.owner),
+    (b) => (b.flows[0].mandate.recipientAta = b.flows[1].mandate.recipientAta),
+    (b) => (b.flows[0].mandate.registryHash = "a".repeat(64)),
+    (b) => (b.flows[1].mandate.planner = b.flows[1].mandate.owner),
+    (b) => (b.flows[0].mandate.planner = b.flows[0].mandate.recipient),
+    (b) => (b.flows[0].programHash = "b".repeat(64)),
+    (b) => (b.flows[1].mandate.terms.floors[0].num = "8"),
+    (b) => (b.flows[1].mandate.terms.caps[1] = "300000001"),
+    (b) => (b.flows[1].mandate.terms.surplus = "7000001"),
+    (b) => (b.flows[1].mandate.terms.target = "699999999"),
+    (b) => (b.flows[0].ownerCashAfter = b.flows[0].receipt.raisedAfter),
+    (b) => (b.flows[0].closedAt = b.flows[0].attemptCreatedAt + 1),
+    (b) => (b.flows[0].closedAt = b.flows[0].attemptCreatedAt),
+    (b) => (b.flows[0].attemptCreatedAt = b.flows[0].finalizedBy),
+    (b) => (b.flows[1].restartAt = Date.parse(b.checkedAt) + 1),
+    (b) => (b.flows[1].restartAt = b.flows[1].finalizedBy - 1),
+    (b) => (b.flows[1].receipt.slot = b.flows[1].starter.slot),
+    (b) => b.flows[0].ownerTransactions.shift(),
+    (b) => b.flows[1].ownerTransactions.pop(),
+    (b) =>
+      (b.flows[1].ownerTransactions[2].signature =
+        b.flows[0].starter.signature),
+    (b) => (b.flows[0].holdingsAfter[1] = "499999999"),
+    (b) => (b.flows[1].holdingsAfter[0] = "0"),
+    (b) => {
+      const f = b.flows[0];
+      f.settlementBefore = "1";
+      f.settlementAfter = "99748011";
+    },
+    (b) => {
+      const f = b.flows[0];
+      f.settlementAfter =
+        f.receipt.raisedAfter =
+        f.mandate.accounting.raised =
+        f.receipt.legs[0].credit =
+          "99748011";
+    },
+    (b) => (b.flows[0].mandate.accounting.sequence = "2"),
+  ];
+  for (const mutate of corrupt) {
+    const bad = structuredClone(browser);
+    mutate(bad);
+    expect(() => browserEvidence(bad)).toThrow();
+  }
+});
 
 test("operator evidence binds one transfer, the interrupted prefix, activation and the buffer refund", () => {
   const { upload } = deploymentEvidence(deployment);
@@ -203,6 +260,12 @@ function rejectChanges<T>(
 }
 test("worker and service journeys require the right receipt, owner action order and returned inventory", () => {
   rejectChanges(worker, workerEvidence, [
+    (d) => (d.relayer.limit = "501"),
+    (d) => (d.relayer.budgetLamports = "5000001"),
+    (d) => (d.relayer.perAttemptLamports = "10001"),
+    (d) => (d.attempts[0].position = 2),
+    (d) => (d.attempts[1].feeLamports = "10001"),
+    (d) => (d.attempts[1].relayerAfter = d.attempts[0].relayerAfter),
     (d) => {
       d.attempts[0].receipt.kind = "complete";
       d.attempts[1].receipt.kind = "partial";

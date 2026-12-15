@@ -3,13 +3,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { decodeTransaction } from "@foliocash/sdk";
 import type { Account, WalletSession } from "../../lib/session";
-import { WalletContext } from "../../components/PrivyProvider";
-import { Shell } from "../../components/Shell";
-import { CashPlanner } from "../../components/CashPlanner";
-import { MandateReview } from "../../components/MandateReview";
-import { MandateProgress } from "../../components/MandateProgress";
-import { Portfolio } from "../../components/Portfolio";
-import { Evidence } from "../../components/Evidence";
+import { TestPage } from "./test-page";
 import { key, owner, params } from "../fixtures";
 import { fixtureFetch, record, interruptedCancellation } from "./scenario";
 
@@ -61,29 +55,11 @@ function Harness() {
     login: () => {},
     logout: async () => {},
   };
-  const path = location.pathname;
   return (
-    <WalletContext.Provider value={session}>
-      <div
-        style={{ background: "#fff1d7", color: "#7d4a0f", textAlign: "center" }}
-        role="note"
-      >
-        Isolated browser test · simulated services and wallet
-      </div>
-      <Shell>
-        {path === "/" ? (
-          <CashPlanner />
-        ) : path === "/portfolio" ? (
-          <Portfolio />
-        ) : path === "/mandates/new" ? (
-          <MandateReview />
-        ) : path === "/evidence" ? (
-          <Evidence />
-        ) : (
-          <MandateProgress address={path.split("/").pop()!} />
-        )}
-      </Shell>
-    </WalletContext.Provider>
+    <TestPage
+      session={session}
+      note="Isolated browser test · simulated services and wallet"
+    />
   );
 }
 createRoot(document.getElementById("root")!).render(<Harness />);

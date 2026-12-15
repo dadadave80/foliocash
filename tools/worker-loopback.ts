@@ -15,6 +15,7 @@ import {
   DEVNET_GENESIS_HASH,
   DevnetConfigSchema,
   LaunchBudgetSchema,
+  MAX_EXECUTION_ATTEMPTS,
   STARTER_AMOUNTS,
   SOURCE_INDICES,
   type CreateMandateParams,
@@ -30,6 +31,7 @@ import { loadSnapshot } from "@foliocash/planner";
 import { series } from "../packages/planner/tests/references";
 import { resources } from "./bootstrap/funding";
 import { Jobs } from "../apps/worker/src/jobs";
+import { signingPosition } from "../apps/worker/src/attempt-ledger";
 import { deploymentId } from "../apps/worker/src/db";
 import { attemptStore } from "../apps/worker/src/attempt-store";
 import { reserveGrant, prepareGrant } from "../apps/worker/src/grants";
@@ -37,6 +39,7 @@ import { prepareAttempt } from "../apps/worker/src/relayer";
 import { reconcile } from "../apps/worker/src/reconcile";
 import {
   mandateState,
+  nativeBalance,
   readPortfolio,
   scanMandates,
 } from "../apps/worker/src/chain";
@@ -107,8 +110,8 @@ export async function launchLab(h: LocalValidator) {
     grantLamports: costs.grantLamports,
     grantFeeAndRentLamports: costs.grantFeeAndRentLamports,
     grantBudgetLamports: String(50n * grant),
-    maxAttemptFeeLamports: "50000",
-    relayerBudgetLamports: "1000000",
+    maxAttemptFeeLamports: "10000",
+    relayerBudgetLamports: "5000000",
   });
   const config = {
     registry: r,
@@ -132,6 +135,15 @@ export async function workerLoopback() {
   return withLocalValidator(labInputs, async (h) => {
     const { registry: r, ownerId, plannerId, rpc, treasury, owner } = h;
     const { config, budget } = await launchLab(h);
+    const balance = async (minContextSlot?: string) =>
+      nativeBalance(
+        await rpc.getAccount(budget.relayer, {
+          commitment: "finalized",
+          minContextSlot,
+        }),
+        budget.relayer,
+      );
+    const opening = await balance();
     const file = join(h.tmp, ledger);
     let db = new Jobs(file, budget, "initialize");
     const connect = labSigning(h.tmp);
@@ -185,6 +197,8 @@ export async function workerLoopback() {
       const signed = await prepareGrant(db, rpc, r, treasury, allocated.id);
       console.log("LOCAL signed grant", signed.bytes?.length, "bytes");
       const starter = await restart(allocated.id);
+      assert.equal(signingPosition(db).high, 0);
+      assert.equal(await balance(), opening);
       assert.equal((await reserveGrant(db, rpc, r, principal)).id, starter.id);
       assert.equal(db.usage("grant").count, 1n);
       const funded = await readPortfolio(rpc, r, ownerId);
@@ -279,7 +293,23 @@ export async function workerLoopback() {
           receipt.raisedAfter,
           "minor units",
         );
-        attempts.push({ mode, bytes: prepared.bytes.length, receipt });
+        const usage = db.usage("attempt");
+        const position = signingPosition(db).high;
+        const relayerAfter = await balance(receipt.slot);
+        assert.equal(position, attempts.length + 1);
+        assert.equal(usage.signedOrReserved, BigInt(position));
+        assert.equal(usage.signed, BigInt(position));
+        assert.equal(usage.held, 0n);
+        assert.equal(result.charge, "10000");
+        assert.equal(BigInt(opening) - BigInt(relayerAfter), usage.total);
+        attempts.push({
+          mode,
+          bytes: prepared.bytes.length,
+          receipt,
+          position,
+          relayerAfter,
+          feeLamports: result.charge,
+        });
         db.close();
         if (patient)
           await h.submit(
@@ -317,6 +347,12 @@ export async function workerLoopback() {
         genesis: h.genesis,
         programHash: h.programHash,
         cpmmHash: h.cpmmHash,
+        relayer: {
+          opening,
+          limit: String(MAX_EXECUTION_ATTEMPTS),
+          budgetLamports: budget.relayerBudgetLamports,
+          perAttemptLamports: budget.maxAttemptFeeLamports,
+        },
         starter: {
           progress: starter.progress,
           bytes: starter.bytes?.length,

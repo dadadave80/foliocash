@@ -132,7 +132,7 @@ test("every passing preflight signal needs provider-shaped evidence and opening 
     (s: ReturnType<typeof sample>) =>
       (s.binding.budget = {
         ...s.binding.budget,
-        maxAttemptFeeLamports: "20000",
+        relayerBudgetLamports: "19999",
       }),
     (s: ReturnType<typeof sample>) =>
       Object.assign(s.raw.gates[6], {

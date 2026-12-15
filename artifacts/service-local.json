@@ -1,17 +1,17 @@
 {
   "scope": "Loopback validator with real SBF and token effects. Injected test identity, synthetic references, local fileless signer and in-memory IndexedDB. No Privy wallet prompt or live launch.",
-  "checkedAt": "2026-12-15T02:51:35.523Z",
-  "genesis": "EnorGvV12cTtZq8EV4e4F68cgrTUs8Q3NQ2rj1mkQGJf",
+  "checkedAt": "2026-12-15T03:29:53.829Z",
+  "genesis": "CLq78EeDDqcnfwWNa8fzDCv93aHXJ6eVd375gx79L4eo",
   "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
   "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
   "starter": {
     "progress": {
-      "createdAt": 1797303031889,
-      "updatedAt": 1797303047415,
-      "signature": "4Yi3BCuJcqDbx6ECz7dzMS7n8UbpRiayq51Cj19NejErmNDMRtMLTK9VJsArqCGpa2wGvyPbhvWehrQVLkikC8Wj",
-      "blockhash": "G7KSW5ifcXcn5DK8NfK91aguGsnhx5WCU59QuGmTRGkJ",
+      "createdAt": 1797305330049,
+      "updatedAt": 1797305345636,
+      "signature": "4FipwqYjqG5hBEZ1XjD1GosWgRPy62KMPdZCVM2x5BnxbxTWhEcPSaGJYTpk1eXGAAYEaiZUF2yvYVThyCJ4GBfV",
+      "blockhash": "4nrCmuD9BtrjeUPaxqT52ZAQ5E65qmaUz12zmcxhRNL5",
       "lastValidBlockHeight": "158",
-      "submittedAt": 1797303031899,
+      "submittedAt": 1797305330060,
       "slot": "9",
       "stage": "finalized"
     },
@@ -34,13 +34,13 @@
         "requiredSignatures": 1,
         "authorizationCalls": 1
       },
-      "unattendedMs": 30434,
+      "unattendedMs": 30166,
       "settlementBefore": "0",
       "settlementAfter": "99748010",
       "receipt": {
-        "signature": "51JSSFQqqdhJkKEFTpZSGLCgB5ZcYpBDfdNJVDaAvHW8xoEAHWRpTqVQixE4gJuBvGb1Axcu6pe7BwCLhYhqsFBz",
+        "signature": "2AYoBEzLSfFjcZHhprcPTCWhnfakF5dnWXqgbxHM4UWyMdjKgacwWFsg6SKnJvQ1Vtpqc4rxH4nTwm3N2BWEe9e",
         "slot": "117",
-        "mandate": "7HhddoYZ2VwmGhnTJgu3hhaopwVUvqCsXWyq6i4ZR19w",
+        "mandate": "D9uRgENSXZVfY6mtCUkSdp1gbBYK8s7Hwn91aTWLKbjB",
         "kind": "partial",
         "sequenceBefore": "0",
         "sequenceAfter": "1",
@@ -72,13 +72,13 @@
         "requiredSignatures": 1,
         "authorizationCalls": 1
       },
-      "unattendedMs": 15841,
+      "unattendedMs": 15848,
       "settlementBefore": "99748010",
       "settlementAfter": "799748010",
       "receipt": {
-        "signature": "26AqYyXUHseSR4qS7x5XBG96yQTMGWyXfeZYbKjmZSwWNHkBHdDa4YLKWUzzfTP2drb5x62L35ALMvxcdKNTvT94",
-        "slot": "172",
-        "mandate": "3cz3DaWBdM1SmKJ8RBTcacDy84TrQRnduMMfkVXLjUob",
+        "signature": "5VDKQAa4heLCBMsTte2eYQzfYBVYBywbz5wkNc1UaYhKHsW3wHZHGCGRfyzshoMQ41PEPxMjpgk2AsQBEGnKHmyk",
+        "slot": "173",
+        "mandate": "9U4t1kz4r41en3CELnXb3qUvdT3Bq7y6NKMua8UdJv6M",
         "kind": "complete",
         "sequenceBefore": "0",
         "sequenceAfter": "1",
@@ -113,57 +113,57 @@
   "ownerTransactions": [
     {
       "kind": "create",
-      "slot": "63",
+      "slot": "64",
       "stage": "finalized",
-      "signature": "25EjE9TcrYkUepq2nf7coZiZLc1AcEnCkbp66vHStRYzbFi97uY5sZsyQZeuLcCfKqhQcWg92BjJw4dF3FXppnd6",
+      "signature": "4MoN2nMmq9wXMiuVwn8WiV82agRQDbCGwUnzfEax15UuLTup8SQB6MMPn3xiRdKrdGLBxpLsZnDMtEGLbQC2UYbP",
       "bytes": 901,
       "returned": null
     },
     {
       "kind": "cancel",
-      "slot": "169",
+      "slot": "170",
       "stage": "finalized",
-      "signature": "sHs9TewZfm5fKPPzDGetSz1kBcghRrhHNs9JrWMUKzh8mdLzRZtGKbfoSQzKnJo5fuy8RbaPrbVFxebnMvxK632",
+      "signature": "5fqRDf2ugpbFbfQhUxztvJ5UPJ4sGc1eVbDw9c6oximyYRZu8HCwM9hzJZdRHD2dq4yUfoRmavP75DHQmnsxZVrL",
       "bytes": 259,
       "returned": null
     },
     {
       "kind": "recover",
-      "slot": "170",
+      "slot": "171",
       "stage": "finalized",
-      "signature": "4PgNQKAFr4uiKBaV6jUuzAdzQpVw1xcuGfznNaoxuYUex8g4oqDonViiGxd9cU1TCqhUyuLKTaeAA8HvwjfYPuvG",
+      "signature": "5xA3nXcx1PCKraQsDjYuq4gVHhuTZKHMaB6KYVsfnaSqpU4dHnQBpAvpS6AD79dhXCCbRRi1cbs2BEgo3bXYPh8p",
       "bytes": 492,
       "returned": "0"
     },
     {
       "kind": "create",
-      "slot": "171",
+      "slot": "172",
       "stage": "finalized",
-      "signature": "xSdSQfypG4BXhZeRYWineJbBKPAD7wFxyY1AdrAcH9eFaoYEE5GDoji5mqTBWaSCeYWxsnMWSt6sYuWuxF9t8qm",
+      "signature": "3NuDNCCuL9BgVGvGTVD5ooDJNodYKrRkwN8dhwWwrcqJyNEKbenxKFk12LnzGAASuGYcgWPtNaie4q3Rn7pRNvLd",
       "bytes": 901,
       "returned": null
     },
     {
       "kind": "recover",
-      "slot": "227",
+      "slot": "228",
       "stage": "finalized",
-      "signature": "46FgNFpY7x4oxtvTabKcWPfaZFkyJpTXvRRD3wvc1YfbAmzNkmEXKvCpcYj3uMzPjMomwyjnkNWfvzcx2cMBUNBv",
+      "signature": "5U7kQ8H8eT8EuCbxdncs1vXEs7cBDicERVbjaP7XMhrPS1Q7oyA8QgoLZ3q5kJrAk7cf2mxcbkKZ2eXVQZerFXc1",
       "bytes": 492,
       "returned": "6"
     },
     {
       "kind": "recover",
-      "slot": "228",
+      "slot": "229",
       "stage": "finalized",
-      "signature": "5uu9oH82kQRTKokybjn5K9Sa2y2ekoHFZi3Nv6uDCfF224bhAoiTjSGLZtRigzCNyDigrhERJCoCY4BDQhkUzFEh",
+      "signature": "35paWyDMfzypHso1AZF2DRgUsQuDAVUGtJX87KRg5mtcV2Z84p2BUEb43P99CsEERUCSdYUYi4W6hM5tjKeLqs3u",
       "bytes": 492,
       "returned": "0"
     },
     {
       "kind": "recover",
-      "slot": "229",
+      "slot": "230",
       "stage": "finalized",
-      "signature": "FQWGcERgzYzcZ9Tv8nyp2SNGqQYeykq31homC7radEr749SK2TaZkEsoY9jFxuatzncwpEejV6pZLamHcxmGVHz",
+      "signature": "4bgoCSty5wRvqZiU2j3JTvBfWM4RQEJfvgiRRJbBiqvsCKY23mwfMPvvK4pmyHNEqhg661whwCLVRvVEJGqSkAKj",
       "bytes": 492,
       "returned": "195592721"
     }

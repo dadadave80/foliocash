@@ -1,9 +1,25 @@
 import { expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { chmodSync } from "node:fs";
+import type { Jobs } from "../src/jobs";
 import type { AttemptStore } from "../src/attempt-store";
 import { attempt, b, db } from "./fixtures";
 import { inspectUnusedJournal, signingPosition } from "../src/attempt-ledger";
+
+// Stand in for the synchronous key operation when testing the ledger alone.
+function claim(jobs: Jobs, id: string, message = Buffer.from(id)) {
+  let calls = 0;
+  return jobs
+    .signAttempt(
+      id,
+      message,
+      () => expect(jobs.get(id).progress.stage).toBe("created"),
+      () => {
+        calls++;
+      },
+    )
+    .then(() => expect(calls).toBe(1));
+}
 
 function fixture() {
   const data = new Map<number, string>();
@@ -110,14 +126,14 @@ test("a crash between signing and recording the transaction cannot release the s
   const { store, secret, jobs, reopen } = fixture();
   await jobs.connectAttempts(store, secret, "initialize");
   const one = jobs.reserveAttempt(attempt(), "10000", b.relayerBudgetLamports);
-  await jobs.beforeAttemptSignature(one.id);
+  await claim(jobs, one.id);
   expect(jobs.usage("attempt").signedOrReserved).toBe(1n);
   // Stop at the point where the signer may have released a signature, but
   // SQLite has not yet durably recorded its bytes. Restart sees created.
   const next = reopen();
   await next.connectAttempts(store, secret, "resume");
   expect(next.get(one.id).progress.stage).toBe("created");
-  await expect(next.beforeAttemptSignature(one.id)).rejects.toThrow("changed");
+  await expect(claim(next, one.id)).rejects.toThrow("changed");
   next.fail(one.id, "UNSIGNED_STALE");
   expect(next.usage("attempt")).toMatchObject({
     signedOrReserved: 1n,
@@ -125,7 +141,90 @@ test("a crash between signing and recording the transaction cannot release the s
     total: 0n,
   });
   const two = next.reserveAttempt(attempt(), "10000", b.relayerBudgetLamports);
-  await next.beforeAttemptSignature(two.id);
+  await expect(claim(next, two.id, Buffer.from(one.id))).rejects.toThrow(
+    "changed",
+  );
+  expect(signingPosition(next).high).toBe(1);
+  expect(await store.highest()).toBe(1);
+  await claim(next, two.id);
+  expect(signingPosition(next).high).toBe(2);
+});
+
+test("an unissued marker can only be reused by the original worker after verified readback", async () => {
+  for (const changed of ["none", "restart", "missing", "corrupt"] as const) {
+    const { jobs, store, secret, data, reopen } = fixture();
+    await jobs.connectAttempts(store, secret, "initialize");
+    const job = jobs.reserveAttempt(
+      attempt(),
+      "10000",
+      b.relayerBudgetLamports,
+    );
+    let calls = 0;
+    await expect(
+      jobs.signAttempt(
+        job.id,
+        Buffer.from(job.id),
+        () => {
+          throw Error("expired quote");
+        },
+        () => {
+          calls++;
+        },
+      ),
+    ).rejects.toThrow("expired quote");
+    jobs.fail(job.id, "UNSIGNED_STALE");
+    expect(calls).toBe(0);
+    expect(data.has(1)).toBeTrue();
+    expect(signingPosition(jobs).high).toBe(0);
+    const next = changed === "restart" ? reopen() : jobs;
+    if (next !== jobs) await next.connectAttempts(store, secret, "resume");
+    if (changed === "missing") data.delete(1);
+    if (changed === "corrupt") data.set(1, "0".repeat(64));
+    const second = next.reserveAttempt(
+      attempt(),
+      "10000",
+      b.relayerBudgetLamports,
+    );
+    if (changed === "missing" || changed === "corrupt") {
+      await expect(claim(next, second.id)).rejects.toThrow();
+      expect(next.canReserveAttempt(1n, "10000")).toBeFalse();
+      expect(signingPosition(next).high).toBe(0);
+    } else {
+      await claim(next, second.id);
+      expect(signingPosition(next).high).toBe(changed === "restart" ? 2 : 1);
+      expect(await store.highest()).toBe(signingPosition(next).high);
+    }
+  }
+});
+
+test("an interrupted signer leaves no reusable in-memory marker", async () => {
+  const { jobs, store, secret, reopen } = fixture();
+  await jobs.connectAttempts(store, secret, "initialize");
+  const job = jobs.reserveAttempt(attempt(), "10000", b.relayerBudgetLamports);
+  let calls = 0;
+  await expect(
+    jobs.signAttempt(
+      job.id,
+      Buffer.from(job.id),
+      () => expect(jobs.get(job.id).progress.stage).toBe("created"),
+      () => {
+        calls++;
+        throw Error("interrupted signer");
+      },
+    ),
+  ).rejects.toThrow("interrupted signer");
+  jobs.fail(job.id, "UNSIGNED_STALE");
+  expect(calls).toBe(1);
+  expect(jobs.canReserveAttempt(1n, "10000")).toBeFalse();
+  const next = reopen();
+  await next.connectAttempts(store, secret, "resume");
+  expect(next.usage("attempt").signedOrReserved).toBe(1n);
+  const second = next.reserveAttempt(
+    attempt(),
+    "10000",
+    b.relayerBudgetLamports,
+  );
+  await claim(next, second.id);
   expect(signingPosition(next).high).toBe(2);
 });
 
@@ -153,7 +252,7 @@ test("lost writes and unverified readbacks stop signing until a verified restart
       "10000",
       b.relayerBudgetLamports,
     );
-    await expect(jobs.beforeAttemptSignature(job.id)).rejects.toThrow();
+    await expect(claim(jobs, job.id)).rejects.toThrow();
     jobs.fail(job.id, "UNSIGNED_STALE");
     expect(jobs.canReserveAttempt(1n, "1")).toBeFalse();
     expect(data.size).toBe(failure === "before" ? 1 : 2);
@@ -183,7 +282,7 @@ test("an unsupported bucket, wrong key, replaced destination or damaged history 
     fixture().jobs.connectAttempts(store, secret, "initialize"),
   ).rejects.toThrow("history");
   const job = jobs.reserveAttempt(attempt(), "10000", "10000");
-  await jobs.beforeAttemptSignature(job.id);
+  await claim(jobs, job.id);
   for (const [dest, key] of [
     [store, randomBytes(32)],
     [{ ...store, scope: "f".repeat(64) }, secret],
@@ -213,8 +312,8 @@ test("competing claims for the same slot produce at most one permission to enter
   await other.connectAttempts(store, secret, "resume");
   const j = jobs.reserveAttempt(attempt(), "10000", "10000");
   const results = await Promise.allSettled([
-    jobs.beforeAttemptSignature(j.id),
-    other.beforeAttemptSignature(j.id),
+    claim(jobs, j.id),
+    claim(other, j.id),
   ]);
   expect(results.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   expect(signingPosition(jobs).high).toBe(1);

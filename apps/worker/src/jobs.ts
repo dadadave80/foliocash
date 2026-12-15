@@ -31,6 +31,7 @@ import { EvidenceStore, openDatabase } from "./db";
 import {
   ATTEMPT_LEDGER,
   AttemptLedger,
+  attemptMessageKey,
   signingPosition,
 } from "./attempt-ledger";
 import type { AttemptStore } from "./attempt-store";
@@ -117,9 +118,30 @@ export class Jobs extends EvidenceStore {
     if (this.#ledger) throw Error("Already tracking signing history");
     this.#ledger = await AttemptLedger.connect(this, store, key, mode);
   }
-  async beforeAttemptSignature(id: string) {
+  hasAttemptMessage(message: Uint8Array, blockhash: string) {
+    if (this.read(attemptMessageKey(message)) !== undefined) return true;
+    // Also recognize immutable signed rows from a journal predating the
+    // digest checkpoints. Equality includes every byte of the blockhash.
+    const prior = this.db
+      .query<
+        { bytes: Uint8Array },
+        [string]
+      >("SELECT bytes FROM signed_identities s JOIN jobs j ON j.id=s.job_id WHERE j.kind='attempt' AND s.blockhash=?")
+      .all(blockhash);
+    return prior.some((row) =>
+      Buffer.from(message).equals(
+        decodeTransaction(row.bytes).message.serialize(),
+      ),
+    );
+  }
+  async signAttempt(
+    id: string,
+    message: Uint8Array,
+    checkFresh: () => void,
+    sign: () => void,
+  ) {
     if (!this.#ledger) throw Error("Signing history is offline");
-    await this.#ledger.consume(id);
+    await this.#ledger.sign(id, message, checkFresh, sign);
   }
   constructor(
     file: string,
@@ -469,7 +491,8 @@ export class Jobs extends EvidenceStore {
           job.kind === "attempt" &&
           this.read(ATTEMPT_LEDGER) !== undefined &&
           (!this.#ledger?.ready ||
-            this.read("attempt-permit:" + job.id) === undefined)
+            this.read("attempt-permit:" + job.id) === undefined ||
+            this.read(attemptMessageKey(tx.message.serialize())) !== job.id)
         )
           throw Error("Unreserved attempt signature");
         const signer = (i: number) =>

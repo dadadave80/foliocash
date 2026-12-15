@@ -57,13 +57,14 @@ test("the offline check requires a new network namespace, only active loopback a
   }
 });
 
-test("the harness orders all seven offline suites and stops at the original failure", () => {
+test("the harness orders all eight offline suites and stops at the original failure", () => {
   const suites = [
     "test:validator",
     "test:deployment:validator",
     "test:bootstrap:validator",
     "test:worker:validator",
     "test:services:validator",
+    "test:browser:validator",
     "test:cli:validator",
     "test:restore:validator",
   ];
@@ -85,7 +86,9 @@ test("the harness orders all seven offline suites and stops at the original fail
   expect(all.exitCode).toBe(0);
   const calls = suites.map((s) => "Isolated validator suite " + s + "\n");
   expect(all.stdout.toString()).toBe(calls.join(""));
-  const fail = invoke(suites[2]);
-  expect(fail.exitCode).toBe(27);
-  expect(fail.stdout.toString()).toBe(calls.slice(0, 3).join(""));
+  for (const [i, suite] of suites.entries()) {
+    const fail = invoke(suite);
+    expect(fail.exitCode).toBe(27);
+    expect(fail.stdout.toString()).toBe(calls.slice(0, i + 1).join(""));
+  }
 });

@@ -63,7 +63,7 @@ const input: LaunchInput = {
   testReserveOwner: offline(),
   claimLimit: "50",
   testReservePerSource: "5000000000",
-  relayerBudgetLamports: "10000000",
+  relayerBudgetLamports: "5000000",
   maxAttemptFeeLamports: "10000",
   ammConfigIndex: 0,
 };
@@ -98,12 +98,12 @@ test("bootstrap is explicit, finite, named and read-only by default", async () =
     String(648771900n + BigInt(snapshot.costs.walletRent)),
   );
   expect(a.estimates.relayer).toBe(
-    String(10000000n + BigInt(snapshot.costs.walletRent)),
+    String(5000000n + BigInt(snapshot.costs.walletRent)),
   );
   expect(a.estimates.relayerAttempts).toEqual({
     feeAtObservedRate: "10000",
     feeCap: "10000",
-    spendingCap: "10000000",
+    spendingCap: "5000000",
     signingLimit: "500",
     capacityAtObservedRate: "500",
   });
@@ -486,7 +486,9 @@ test("a signed launch binds the complete budget, frozen mapping and all original
         field === "claimLimit"
           ? "49"
           : field.endsWith("Lamports")
-            ? "15000"
+            ? field === "maxAttemptFeeLamports"
+              ? "9999"
+              : "15000"
             : offline(),
     };
     expect(() => verifyTerms(x, config, snapshot.costs, changed)).toThrow();

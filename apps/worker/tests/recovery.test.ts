@@ -339,8 +339,12 @@ test("500 distinct signed executions exhaust the worker across restarts despite 
     const job = jobs.reserveAttempt(intent, "5000", available);
     const blockhash = key("attempt-budget-" + i);
     const tx = await attemptTx(rpc, r, budget, intent, blockhash);
-    await jobs.beforeAttemptSignature(job.id);
-    tx.sign([payer, planner]);
+    await jobs.signAttempt(
+      job.id,
+      tx.message.serialize(),
+      () => expect(jobs.get(job.id).progress.stage).toBe("created"),
+      () => tx.sign([payer, planner]),
+    );
     await jobs.prepare(
       job.id,
       tx.serialize(),
@@ -373,10 +377,46 @@ test("500 distinct signed executions exhaust the worker across restarts despite 
   const older = join(dirname(file), "older.sqlite");
   jobs.db.query("VACUUM INTO ?").run(older);
   chmodSync(older, 0o600);
+  // The final marker is durable, but this worker still knows the quote
+  // expired under the writer lock before it ever reached the signer.
+  const stale = jobs.reserveAttempt(intent, "5000", available);
+  const pending = await attemptTx(
+    rpc,
+    r,
+    budget,
+    intent,
+    key("attempt-budget-499"),
+  );
+  const message = pending.message.serialize();
+  let signerCalls = 0;
+  await expect(
+    jobs.signAttempt(
+      stale.id,
+      message,
+      () => {
+        throw Error("expired before signing");
+      },
+      () => {
+        signerCalls++;
+        pending.sign([payer, planner]);
+      },
+    ),
+  ).rejects.toThrow("expired before signing");
+  jobs.fail(stale.id, "UNSIGNED_STALE");
+  expect(signerCalls).toBe(0);
+  expect(await store.highest()).toBe(500);
+  expect(jobs.usage("attempt").signedOrReserved).toBe(499n);
+  expect(
+    jobs.hasAttemptMessage(message, pending.message.recentBlockhash),
+  ).toBeFalse();
   const last = await prepare(499);
   jobs.expireUnsent(last);
   const reopened = reopen();
   await reopened.connectAttempts(store, secret, "resume");
+  expect(await store.highest()).toBe(500);
+  expect(
+    reopened.hasAttemptMessage(message, pending.message.recentBlockhash),
+  ).toBeTrue();
   expect(reopened.usage("attempt")).toMatchObject({
     total: 5000n,
     held: 0n,

@@ -88,6 +88,13 @@ try {
   const pages = files("server/app").filter((name) =>
     /\.(html|rsc|body|txt|json)$/.test(name),
   );
+  const testBridge = [
+    "validatorTest",
+    "validatorRpc",
+    "validatorSign",
+    "isolated.test.token",
+    "Unexpected test genesis",
+  ];
   assert(assets.length && pages.length, "Browser build is missing");
   let configured = false;
   for (const file of [...assets, ...pages]) {
@@ -95,6 +102,10 @@ try {
     assert(
       !bytes.includes(marker),
       "Private setting in browser output " + basename(file),
+    );
+    assert(
+      !testBridge.some((value) => bytes.includes(value)),
+      "Test wallet code in browser output " + basename(file),
     );
     if (bytes.includes(publicId)) configured = true;
   }

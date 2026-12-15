@@ -6,6 +6,7 @@ import {
   PositiveU64Schema,
   U64Schema,
   CLAIM_LIMIT,
+  relayerLimits,
   STARTER_AMOUNTS,
   DEVNET_GENESIS_HASH,
   CPMM_AUTHORITY,
@@ -48,8 +49,7 @@ export const InputSchema = z
     testReserveOwner: signer,
     claimLimit: PositiveU64Schema,
     testReservePerSource: PositiveU64Schema,
-    relayerBudgetLamports: PositiveU64Schema,
-    maxAttemptFeeLamports: PositiveU64Schema,
+    ...relayerLimits,
     ammConfigIndex: z.int().min(0).max(65535),
   })
   .refine((x) => {

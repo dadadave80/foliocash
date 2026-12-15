@@ -46,6 +46,7 @@
     "test:validator": "bun --no-env-file tools/program-tests/validator.ts && bun --no-env-file tools/program-tests/validator.ts --gate-selftest",
     "test:worker:validator": "bun --no-env-file tools/worker-loopback.ts",
     "test:services:validator": "bun --no-env-file tools/service-loopback.ts",
+    "test:browser:validator": "bun --no-env-file tools/browser-loopback.ts",
     "test:bootstrap:validator": "bun --no-env-file tools/bootstrap-loopback.ts",
     "test:deployment:validator": "bun --no-env-file tools/deployment-loopback.ts",
     "test:restore:validator": "bun --no-env-file tools/restore-loopback.ts",

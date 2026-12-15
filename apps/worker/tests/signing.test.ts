@@ -3,7 +3,12 @@ import { randomBytes } from "node:crypto";
 import { dirname } from "node:path";
 import { encodeMandate, SYSTEM_PROGRAM } from "@foliocash/contracts";
 import { decodeTransaction, verifySignedTransaction } from "@foliocash/sdk";
-import { account, payer, planner } from "../../../packages/sdk/tests/fixtures";
+import {
+  account,
+  key as fixtureKey,
+  payer,
+  planner,
+} from "../../../packages/sdk/tests/fixtures";
 import {
   contextSlot,
   marketFixture,
@@ -167,6 +172,53 @@ for (const mode of ["patient", "complete_only"] as const) {
   );
 }
 
+for (const terminal of ["expired", "failed"] as const) {
+  test(
+    "rebuilding the same message after a " +
+      terminal +
+      " execution never consumes another attempt",
+    async () => {
+      const { jobs, market, rpc, sent, store, key, reopen } =
+        await setup("patient");
+      const first = await prepareAttempt(jobs, rpc, market, keys);
+      expect(first?.progress.stage).toBe("prepared");
+      if (terminal === "failed") {
+        jobs.submitted(first!.id);
+        jobs.fail(first!.id, "CHAIN_REJECTION", "400");
+      } else jobs.expireUnsent(first!.id);
+      const next = reopen();
+      await next.connectAttempts(store, key, "resume");
+      expect(await prepareAttempt(next, rpc, market, keys)).toBeNull();
+      expect(next.usage("attempt")).toMatchObject({
+        total: terminal === "failed" ? 10000n : 0n,
+        signed: 1n,
+        signedOrReserved: 1n,
+        count: 1n,
+      });
+      expect(await store.highest()).toBe(1);
+      // A journal created before message checkpoints still has the signed bytes.
+      next.db.exec(
+        "DELETE FROM checkpoints WHERE name LIKE 'attempt-message:%'",
+      );
+      expect(await prepareAttempt(next, rpc, market, keys)).toBeNull();
+      expect(await store.highest()).toBe(1);
+      rpc.getLatestBlockhash = async () => ({
+        ...validity,
+        blockhash: fixtureKey("different-bank"),
+        contextSlot,
+      });
+      const another = await prepareAttempt(next, rpc, market, keys);
+      expect(another?.progress.stage).toBe("prepared");
+      expect(next.get(another!.id).bytes).not.toEqual(
+        jobs.get(first!.id).bytes,
+      );
+      expect(next.usage("attempt").signedOrReserved).toBe(2n);
+      expect(await store.highest()).toBe(2);
+      expect(sent).toHaveLength(0);
+    },
+  );
+}
+
 test("a fee above the limit or expiration during marker readback cannot release a signature", async () => {
   const { jobs, market, rpc, sent, store, fee } = await setup("patient");
   fee("10001");
@@ -195,6 +247,14 @@ test("a fee above the limit or expiration during marker readback cannot release 
     total: 0n,
     held: 0n,
     signed: 0n,
+    signedOrReserved: 0n,
+  });
+  store.get = read;
+  const fresh = await prepareAttempt(jobs, rpc, market, keys);
+  expect(fresh?.progress.stage).toBe("prepared");
+  expect(await store.highest()).toBe(1);
+  expect(jobs.usage("attempt")).toMatchObject({
+    signed: 1n,
     signedOrReserved: 1n,
   });
 });

@@ -81,7 +81,11 @@ jobs:
         run: |
           cargo fetch --locked --manifest-path tools/loader-svm/Cargo.toml
           bun run test:loader
-      - name: Run the seven validator suites with only loopback available
+      - name: Install Chromium inside the checkout before isolating the validator
+        run: bunx --no-install playwright install --with-deps chromium
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: "0"
+      - name: Run the eight validator suites with only loopback available
         run: bash tools/operations/isolated-validator.sh
 
   proof:

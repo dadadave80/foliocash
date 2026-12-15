@@ -25,6 +25,7 @@ import {
 } from "./files";
 import {
   bootstrapEvidence,
+  browserEvidence,
   deploymentEvidence,
   serviceEvidence,
   programEvidence,
@@ -94,10 +95,16 @@ export const localReferences = {
   ],
   G1: ["program-local", "cli-local"],
   G2: ["program-local", "transaction-capacity"],
-  G3: ["service-local", "transaction-capacity"],
+  G3: ["service-local", "browser-local", "transaction-capacity"],
   G4: ["program-local", "service-local", "cli-local"],
   G5: ["preflight", "bootstrap-local", "program-local"],
-  G6: ["worker-local", "service-local", "restore-local", "hosting-gate"],
+  G6: [
+    "worker-local",
+    "service-local",
+    "browser-local",
+    "restore-local",
+    "hosting-gate",
+  ],
   G7: ["cli-local", "extraction-probe", "proof-status"],
   G8: ["release-manifest"],
 };
@@ -306,10 +313,19 @@ export async function validatePackage() {
   );
   const init = bootstrapEvidence(json("artifacts/bootstrap-local.json"));
   const service = serviceEvidence(json("artifacts/service-local.json"));
+  const browser = browserEvidence(json("artifacts/browser-local.json"));
   const worker = workerEvidence(json("artifacts/worker-local.json"));
   const cli = cliEvidence(json("artifacts/cli-local.json"));
   const restore = restoreEvidence(json("artifacts/restore-local.json"));
-  for (const record of [deployment, init, service, worker, cli, restore])
+  for (const record of [
+    deployment,
+    init,
+    service,
+    ...browser.flows,
+    worker,
+    cli,
+    restore,
+  ])
     ensure(
       record.programHash === program.program.sha256,
       "INCONSISTENT_TEST_BINARY",

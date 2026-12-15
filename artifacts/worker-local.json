@@ -1,17 +1,23 @@
 {
   "scope": "Isolated loopback validator, synthetic genesis and references. No live grant, wallet UX or devnet claim.",
-  "checkedAt": "2026-12-15T02:50:23.580Z",
-  "genesis": "hoQcJweea8kVNrXZ4wGbZfycQv39uweJCVFLNfZRPWB",
+  "checkedAt": "2026-12-15T03:27:04.772Z",
+  "genesis": "2cb5cWZvtB5j66ud5Yy6YSoCF6tg5Jn7uJZeUBba4H6d",
   "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
   "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
+  "relayer": {
+    "opening": "1000000000",
+    "limit": "500",
+    "budgetLamports": "5000000",
+    "perAttemptLamports": "10000"
+  },
   "starter": {
     "progress": {
-      "createdAt": 1797303019926,
-      "updatedAt": 1797303020466,
-      "signature": "2zyZ3A5rwQ4vi5xqRjW74D6o3xFaDr3GokhMGNZTeXsbM136Mdoab5PvyWSt2E41duSyUxscuhgdrwhzAcqk5mFa",
-      "blockhash": "3ypd56LyXVnHRqWyMS3BDLEJD5xZs7KwfmQYX7Z4p2aL",
+      "createdAt": 1797305220769,
+      "updatedAt": 1797305221284,
+      "signature": "4iqDwAmFupBkr5GA7WZg1Lbga1bJb6GvVLdn1r5VTRGntmyUpch2NkcRiH4dkH2H5UFpu9Hqicy6ViMQMqML7LMm",
+      "blockhash": "HZ9NnYxfbPNAoYSibnr6HXfzu1Mz1nDz6J1wSPCh11vB",
       "lastValidBlockHeight": "158",
-      "submittedAt": 1797303020206,
+      "submittedAt": 1797305221019,
       "slot": "10",
       "stage": "finalized"
     },
@@ -29,9 +35,9 @@
       "mode": "patient",
       "bytes": 817,
       "receipt": {
-        "signature": "3oUkKEG9AowgpbWQiTiKC1tXNdMiLCF33RPFYzXdKgo81gpVATWvfpYHPd6w56qteTCjLQK7BGPJ1SKUNxEmjfgm",
+        "signature": "3Z8ZifTsDX1oVLbEBbA5fomAB5joaXpa3YgcAWFiyw6GdT3CpSFVab48b7Let5paT51GL8q5LqxoFyC97Lsx1Np5",
         "slot": "13",
-        "mandate": "9ENDd7gBdtpWGHSD4kFnw4RAdC2M2fD2YMGdRpTcdNx",
+        "mandate": "Az2KNVDyAC4GqJyKeocryVFW8qvWDntH1uYQiYAhFxpP",
         "kind": "partial",
         "sequenceBefore": "0",
         "sequenceAfter": "1",
@@ -44,15 +50,18 @@
             "credit": "99748010"
           }
         ]
-      }
+      },
+      "position": 1,
+      "relayerAfter": "999990000",
+      "feeLamports": "10000"
     },
     {
       "mode": "complete_only",
       "bytes": 634,
       "receipt": {
-        "signature": "4qYg7kLy3eALwKZRmYjDWH2xajbpvSKw1BK8UVx54Nyk4PcyjEbfBWbBHdZ24TrzGRx9Pn2LuhSCZa7vRdnhdmWC",
+        "signature": "3JuuNAdCKE5ZjmPGZPgraas5PeX4nPEJs423BhBaBxkj6zu6cVzDqtnZXo8bm5ujo9Vp4fYLtDEyMeucyRDcyGoM",
         "slot": "18",
-        "mandate": "4XoPeTa6ADqLHvhUv3Np3DgJTZqAUh4Now7CiZq51eFh",
+        "mandate": "6zdnKdc2ToDcHYvLtgondAf3ge4BSiiK5hSUcDmuEo85",
         "kind": "complete",
         "sequenceBefore": "0",
         "sequenceAfter": "1",
@@ -75,7 +84,10 @@
             "credit": "101919212"
           }
         ]
-      }
+      },
+      "position": 2,
+      "relayerAfter": "999980000",
+      "feeLamports": "10000"
     }
   ],
   "recoveredVaults": 4,
@@ -86,7 +98,7 @@
   "ownerTransactions": [
     {
       "name": "create-table",
-      "signature": "55S9wZfasf7FgZsxrhRL11MwaPyeXKUADB2SQ9c8CcYkrUvJP3a3qYJm9fCfGgfMDUrPL2E8JU6tYVAUQxwVCfhc",
+      "signature": "3UwyXt8jWr8a3ktZFm1eADbxityMCBjPPnMtnMzDR3d4CbBgG4Y2qHkaDF8hJPxF2pwZXdCvXbdCaxJi4wRqifZ1",
       "localSlot": "3",
       "bytes": 302,
       "signatures": 1,
@@ -99,7 +111,7 @@
     },
     {
       "name": "extend-table-0",
-      "signature": "62rucscVkbBMXSANLXihafpUPt8GR1zFzGi2WAwR41CRWFGKMaq6H2ghVEUNLeGmvPvNdSvBeg7TS9nsecu41WcR",
+      "signature": "4YbPawuf1E8iiuVDLLs2ex2iucN45v1LMkRwR73yD9Ym2mMNGcqmCBSr76Nz5MosLRhqPE3y1wEmAB7DPsL6nVe4",
       "localSlot": "4",
       "bytes": 814,
       "signatures": 1,
@@ -112,7 +124,7 @@
     },
     {
       "name": "extend-table-16",
-      "signature": "549Tx998dTfFdWSuKkS8S36t56QV2ZEfPmwSEspZWiEpNg9XvpLRRz8L2vTfkAAcZjJYNBg9JKBmCwXimczff3zn",
+      "signature": "5wXLy66u6qYQtpgweaSfPZf6cYV92jTHdiRu3HaFPDkyLDheAiFiBCpUUKbsaMfNZDgwMAW99TTtXa8xngpB3g9j",
       "localSlot": "5",
       "bytes": 526,
       "signatures": 1,
@@ -125,7 +137,7 @@
     },
     {
       "name": "freeze-table",
-      "signature": "4W2CVk6f1X9w7TsrR3QuU4Lffuw65eUmY2wZBUibYRtCYJiT4onUMyptnPvVE1dHWBTEUUdy5tx34KRoHxmpYYtS",
+      "signature": "3Yx6TKXeYLomKwWsfMr8YuxkELB3JPuaxaecREPXgJTX2N6PmEWMqcvryHu2aPNbLqPxSi2Br2FhQbzcaL7mzPdR",
       "localSlot": "6",
       "bytes": 259,
       "signatures": 1,
@@ -138,7 +150,7 @@
     },
     {
       "name": "initialize",
-      "signature": "rW9QVjEPHfr7ZdUQNBR6Nhkc2fePZNryK8jHVabsNV6C6gKEdmuusUh7o64pqe75mtRthiTkCQaj86KAwDK7mZ3",
+      "signature": "4UT9V1XvNfb93Ah1TC58wCfoHDXuJEGmUb8ktTAsA5FUfGC4QzCCvXUdqbRr1wP7SShcrX94Mve6pEdSSoDJeBwA",
       "localSlot": "8",
       "bytes": 1056,
       "signatures": 1,
@@ -151,12 +163,12 @@
     },
     {
       "name": "create-patient",
-      "signature": "2VvpYf46pG4xG8jT9cGm5H75dg4Z3Js656kMi8XEojoNtBBiLHZfVd9fEmqYNF5RtpndGuS1CWUPwXcLmYvZEo8K",
+      "signature": "gBw2AQS9cdPQUdaZNhmPKcE22rSzyNdUDsfK7B3t8wV7QBrmnKs2uHrdxfGPRcwNh4yAPxrDvdF7nuFQBDCgNfi",
       "localSlot": "11",
       "bytes": 899,
       "signatures": 1,
       "feeLamports": "5000",
-      "computeUnits": "64708",
+      "computeUnits": "70708",
       "expectedError": null,
       "successfulSwapCpis": 0,
       "credited": [],
@@ -164,12 +176,12 @@
     },
     {
       "name": "cancel-without-worker",
-      "signature": "3hkZjBiPdKiBW4WEGdpMjhHQqjyShKgdqmxE3tWUNFnm726hKGhDgm3EPjWieoeJNRRwUd6m6BoesCz8MYDSYJNv",
+      "signature": "QU8nMJ9QhDmx5rbCMtBBU7NAuA5Ldio689RDseQXpraWRC5r9XUtnAEpnkGVyXRN9LnhLVyuN9ZSnfiGFMakLvC",
       "localSlot": "14",
       "bytes": 257,
       "signatures": 1,
       "feeLamports": "5000",
-      "computeUnits": "4123",
+      "computeUnits": "2623",
       "expectedError": null,
       "successfulSwapCpis": 0,
       "credited": [],
@@ -177,7 +189,7 @@
     },
     {
       "name": "recover-patient-0",
-      "signature": "4QkC2odAhEQjmBKYvjK2LmDrHkcNRzafjY2EFo2Z8RwZ8Nfk11Xmj9tCE9xzG687SWA9NAUU8kd7bxrBGZXqaBUX",
+      "signature": "jRpwpZAA9wNin6iVyHhkXzcodFDXEpk9rS8Nc21GunbUyHFd1HwMS2qdRTDPrAAsA74gRzu8WX7iYKtcFSZdfe9",
       "localSlot": "15",
       "bytes": 490,
       "signatures": 1,
@@ -190,12 +202,12 @@
     },
     {
       "name": "create-complete_only",
-      "signature": "5Nt3bfBwbsLcNWYL4t61E963Z9MqwLCpzkJ8rUgia9FzQPu3H1xZ6jbGDu8xH8khNvNCLRSS7hyuASNNewDCtQxu",
+      "signature": "3PGheMHxuknUFezB3bNXeM9eFcuwo76MTj3Uy5KhM8aAJHvpPmin3iHCd2raWt5dPjWwX9yDjK7UVHKvSEgAMg8b",
       "localSlot": "16",
       "bytes": 899,
       "signatures": 1,
       "feeLamports": "5000",
-      "computeUnits": "94434",
+      "computeUnits": "133434",
       "expectedError": null,
       "successfulSwapCpis": 0,
       "credited": [],
@@ -203,12 +215,12 @@
     },
     {
       "name": "recover-complete_only-0",
-      "signature": "121MrJyrZFSAZpPpKBM7Qrhbxujj4WdFdSpaJZ1vuStWpvyasmW1Tmj31coXnSYDCSjBBKr6gWL27JPWrFizYHMv",
-      "localSlot": "19",
+      "signature": "4h8K9FrebmSsWegNLh8QYcJ36THc3xZe7cMrJQFzbJEvSc16DSMyhGtQHWk8ZqRbvV3iAmDsdZFnjQYDkr8AREDB",
+      "localSlot": "20",
       "bytes": 490,
       "signatures": 1,
       "feeLamports": "5000",
-      "computeUnits": "19884",
+      "computeUnits": "21384",
       "expectedError": null,
       "successfulSwapCpis": 0,
       "credited": [],
@@ -216,12 +228,12 @@
     },
     {
       "name": "recover-complete_only-1",
-      "signature": "rXXMzXJbQtp9htuW38NFM6UK1brJpZ65s4t3noBPwo7HDoHwp4QYedVnQKBLKQzKe8FYapBm8YSfJC6TnTUZeGy",
-      "localSlot": "20",
+      "signature": "5kqUenqgzd2gGqiimnsDpaak3xNsaGxhrU9S9Wb8u39WhwNhPaFQZPzmLNgJ5L3w5a7F6VpmcVqodCjPz8s7YPAr",
+      "localSlot": "21",
       "bytes": 490,
       "signatures": 1,
       "feeLamports": "5000",
-      "computeUnits": "21573",
+      "computeUnits": "26073",
       "expectedError": null,
       "successfulSwapCpis": 0,
       "credited": [],
@@ -229,12 +241,12 @@
     },
     {
       "name": "recover-complete_only-2",
-      "signature": "5pDM2RQRAqEGMtf84FYqm1DsfcTM4kWT1eJw5NBYGuQG9mMCTrDkfx3z4uhc4Qpucv4UPcSzQd6nLesnhueTvkDw",
-      "localSlot": "21",
+      "signature": "3jxnGBCqa6F5KrwaxmL2NWrVKF2vhbtD5RYaZVth7jP6Bmnb2HwvW5hdZE11pYgg9pquc4gz6KDP7jFctZqP6mUS",
+      "localSlot": "22",
       "bytes": 490,
       "signatures": 1,
       "feeLamports": "5000",
-      "computeUnits": "18384",
+      "computeUnits": "33384",
       "expectedError": null,
       "successfulSwapCpis": 0,
       "credited": [],

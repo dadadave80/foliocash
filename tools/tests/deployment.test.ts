@@ -67,6 +67,18 @@ afterEach(() => {
   for (const p of paths.splice(0)) rmSync(p, { recursive: true, force: true });
 });
 
+test("launch input enforces both relayer ceilings before quotation or deployment", () => {
+  expect(InputSchema.safeParse(input).success).toBeTrue();
+  for (const patch of [
+    { relayerBudgetLamports: "5000001" },
+    { maxAttemptFeeLamports: "10001" },
+    { maxAttemptFeeLamports: "1e4" },
+    { relayerBudgetLamports: "not a number" },
+    { relayerBudgetLamports: "9999" },
+  ])
+    expect(InputSchema.safeParse({ ...input, ...patch }).success).toBeFalse();
+});
+
 test("only explicit preview, bound initial upload or intentional resume is allowed", () => {
   const args = [
     "--apply",

@@ -247,6 +247,7 @@ const evidenceFiles = [
   "deployment-local",
   "bootstrap-local",
   "service-local",
+  "browser-local",
   "worker-local",
   "restore-local",
   "cli-local",

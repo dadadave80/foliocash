@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import { Database } from "bun:sqlite";
 import { z } from "zod";
 import {
@@ -24,6 +24,11 @@ const state = z.strictObject({
   high: z.int().min(0).max(limit),
 });
 export const ATTEMPT_LEDGER = "attemptLedger";
+export function attemptMessageKey(message: Uint8Array) {
+  return (
+    "attempt-message:" + createHash("sha256").update(message).digest("hex")
+  );
+}
 export function signingPosition(jobs: EvidenceStore) {
   return state.parse(jobs.read(ATTEMPT_LEDGER));
 }
@@ -91,6 +96,9 @@ export async function inspectUnusedJournal(
 
 export class AttemptLedger {
   #ready = false;
+  // Only the process that created an unissued marker can know for certain
+  // the signer was never called. A restart counts every retained marker.
+  #unused: number | null = null;
   get ready() {
     return this.#ready;
   }
@@ -170,12 +178,18 @@ export class AttemptLedger {
     return ledger;
   }
   /** Any uncertain external write disables new signing until a fresh read on restart. */
-  async consume(id: string) {
+  async sign(
+    id: string,
+    message: Uint8Array,
+    checkFresh: () => void,
+    sign: () => void,
+  ) {
     if (!this.#ready) throw Error("Signing count needs reconciliation");
     const { scope, high } = signingPosition(this.jobs);
     if (scope !== this.store.scope || high >= limit)
       throw Error("Signing limit unavailable");
     const name = "attempt-permit:" + id;
+    const identity = attemptMessageKey(message);
     const verify = () => {
       this.jobs.assertWritable();
       const job = this.jobs.get(id);
@@ -184,6 +198,7 @@ export class AttemptLedger {
         job.kind !== "attempt" ||
         job.progress.stage !== "created" ||
         this.jobs.read(name) !== undefined ||
+        this.jobs.read(identity) !== undefined ||
         saved.high !== high ||
         saved.scope !== scope
       )
@@ -192,18 +207,37 @@ export class AttemptLedger {
     verify();
     this.#ready = false;
     const next = high + 1;
+    const unused = this.#unused;
+    this.#unused = null;
     if (
-      !(await this.store.create(next, this.marker(next))) ||
+      (unused !== null && unused !== next) ||
+      (unused === null &&
+        !(await this.store.create(next, this.marker(next)))) ||
       !(await this.read(next))
     )
       throw Error("Signing marker requires reconciliation");
-    this.jobs.db
+    const stale = this.jobs.db
       .transaction(() => {
         verify();
+        // Storage and the SQLite writer lock can both outlast the quote.
+        // There is no asynchronous step between this check and signing.
+        try {
+          checkFresh();
+        } catch (error) {
+          return { error };
+        }
         this.jobs.checkpoint(name, next);
+        this.jobs.checkpoint(identity, id);
         this.jobs.checkpoint(ATTEMPT_LEDGER, { scope, high: next });
+        sign();
+        return null;
       })
       .immediate();
+    if (stale) {
+      this.#unused = next;
+      this.#ready = true;
+      throw stale.error;
+    }
     this.#ready = true;
   }
   close() {

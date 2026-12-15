@@ -128,6 +128,9 @@ export async function prepareAttempt(
   )
     throw Error("Stale unsigned work");
   assertFresh(market);
+  // A previously terminal attempt can still be returned by the same bank.
+  // Reconciliation alone may resend the stored transaction.
+  if (jobs.hasAttemptMessage(message, validity.blockhash)) return null;
   jobs.remember(
     snapshot,
     {
@@ -153,9 +156,12 @@ export async function prepareAttempt(
   );
   try {
     assertFresh(market);
-    await jobs.beforeAttemptSignature(job.id);
-    assertFresh(market);
-    tx.sign([keys.relayer, keys.planner]);
+    await jobs.signAttempt(
+      job.id,
+      message,
+      () => assertFresh(market),
+      () => tx.sign([keys.relayer, keys.planner]),
+    );
     return await jobs.prepare(job.id, tx.serialize(), validity, message);
   } catch (e) {
     if (jobs.get(job.id).progress.stage === "created")

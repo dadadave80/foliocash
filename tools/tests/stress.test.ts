@@ -54,7 +54,7 @@ async function fixture(claimLimit = "2") {
     grantFeeAndRentLamports: "3022900",
     grantBudgetLamports: String(12975438n * BigInt(claimLimit)),
     maxAttemptFeeLamports: "10000",
-    relayerBudgetLamports: "10000000",
+    relayerBudgetLamports: "5000000",
   });
   const mints = registry.sources.map((s) => s.mint);
   const t0 = NOW - 60000;

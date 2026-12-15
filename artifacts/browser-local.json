@@ -1,0 +1,258 @@
+{
+  "scope": "Local Chromium and disposable validators with a test signer, injected authentication and synthetic references",
+  "checkedAt": "2026-12-15T03:31:54.160Z",
+  "flows": [
+    {
+      "mode": "patient",
+      "genesis": "9KV6G93Vye6zMQNTbBJS1nZhgEBcUR4SWAkfiezcqLHi",
+      "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
+      "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
+      "starter": {
+        "signature": "3KLa7WdMTuErG1JrCWzbEoReRxRZag7okE37w2sAU8rUPLE7ow4YQwTUhaP2pon9JwpoRSDMR77DJAzKndNzU1am",
+        "slot": "16",
+        "stage": "finalized"
+      },
+      "holdingsBefore": [
+        "500000000",
+        "500000000",
+        "500000000"
+      ],
+      "holdingsAfter": [
+        "400000000",
+        "500000000",
+        "500000000"
+      ],
+      "ownerCashBefore": "0",
+      "ownerCashAfter": "0",
+      "settlementBefore": "0",
+      "settlementAfter": "99748010",
+      "closedAt": 1797305426789,
+      "attemptCreatedAt": 1797305435738,
+      "finalizedBy": 1797305451453,
+      "restartAt": 1797305451689,
+      "receipt": {
+        "signature": "2TGC4mH6Kvd9DD59Y28Y5Rdn4MzLZP3cBeSWr44wNkLn7zm7zWnArHvRKMdLkeBgqnrx6zwY79We8acEXsNW8sse",
+        "slot": "125",
+        "mandate": "DAt6mSUYxKcF7UYrKLNMjzcirHthf89ctTcoSP7ugrM3",
+        "kind": "partial",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "99748010",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "100000000",
+            "credit": "99748010"
+          }
+        ]
+      },
+      "mandate": {
+        "owner": "GcGFKn5gmQq3q3aLgP597ADvXLXF4kXfpSj3ibNNRnvj",
+        "planner": "8ixk4cP859ct3Kz3E2wAf9AFx78VoaJ6VNf5B1U4JKqb",
+        "recipient": "GVsaA2cxBC4tgAKyyBcK4wSAmDvrky3PdnnThdA45dbo",
+        "nonceHex": "8cbde2b3c8615285fbda7d4cc6caf241",
+        "terms": {
+          "target": "750000000",
+          "surplus": "7500000",
+          "expiresAtUnixSeconds": "1797309025",
+          "mode": "patient",
+          "caps": [
+            "100000000",
+            "0",
+            "0"
+          ],
+          "floors": [
+            {
+              "num": "9",
+              "den": "10"
+            },
+            {
+              "num": "0",
+              "den": "1"
+            },
+            {
+              "num": "0",
+              "den": "1"
+            }
+          ]
+        },
+        "address": "DAt6mSUYxKcF7UYrKLNMjzcirHthf89ctTcoSP7ugrM3",
+        "programAddress": "9SDDGJyYVoqZ7ufMGzkpV1WNa5weAURKBEZYt8dehAMu",
+        "bump": 252,
+        "recipientAta": "F3ujVxjJWyuQcshAp9QxvxcZZS3Xx2gt3p2V1hDEmxxZ",
+        "registryAddress": "HfkeGqxor3J3JazAJT6fWgnJnbVJHBK8rHg4fzfaMjdY",
+        "registryHash": "7889305cecbabcefe34d055d1bff04bc53d87b97322256d257cb2f6112df30f6",
+        "accounting": {
+          "raised": "99748010",
+          "spent": [
+            "100000000",
+            "0",
+            "0"
+          ],
+          "sequence": "1",
+          "lifecycle": "cancelled"
+        }
+      },
+      "recoveredVaults": [
+        null,
+        null,
+        null
+      ],
+      "ownerTransactions": [
+        {
+          "signature": "5PgCsWWToqtPcwR9CFDk2LPHAVfEb2L3mNz3f3LMvxuiHCyFuWcA8XLhVMBH2bNXiTYMvS9wkpqHiJYFLA2FBYys",
+          "slot": "93",
+          "bytes": 933,
+          "stage": "finalized"
+        },
+        {
+          "signature": "5K5wTpLeNjpNnZeR4m2Q7aKbFXmj7gbs73zXeDZuR6kWS6cbjkEebYuByHmnj4ECrjksDEorGpjCutMYyqyVJABP",
+          "slot": "183",
+          "bytes": 259,
+          "stage": "finalized"
+        },
+        {
+          "signature": "3vspKGsqUbGoTtcpQbUZGacWYoVYpXRjWBvAgMp111Vdvzxy6b4gL1X6qkhQP5auanRBqMfjcJLaVU1CfebZJqhN",
+          "slot": "209",
+          "bytes": 492,
+          "stage": "finalized"
+        }
+      ]
+    },
+    {
+      "mode": "complete_only",
+      "genesis": "Busx5J1kjzKPEUAfzBkbwDa9D7scAqUGQvgiwfJMFNU6",
+      "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
+      "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
+      "starter": {
+        "signature": "4f2vqRsRbQzzPqnQHqzaTS5KxWRgR3w6GyWMREXYrJH9AAx5U5GRs8mXgXfkTWBTTUx2Cn1cs5sc2PsUbUgsa8ao",
+        "slot": "16",
+        "stage": "finalized"
+      },
+      "holdingsBefore": [
+        "500000000",
+        "500000000",
+        "500000000"
+      ],
+      "holdingsAfter": [
+        "200000018",
+        "200000000",
+        "395605207"
+      ],
+      "ownerCashBefore": "0",
+      "ownerCashAfter": "700000000",
+      "settlementBefore": "0",
+      "settlementAfter": "700000000",
+      "closedAt": 1797305487731,
+      "attemptCreatedAt": 1797305496680,
+      "finalizedBy": 1797305512218,
+      "restartAt": 1797305512372,
+      "receipt": {
+        "signature": "4czSrbwqZVEAjqpi3cmXq26SW8b1A2jHNbDNvK5YcS6PLFZ6Y9ssWq3UzRHZCBXZADTYQ4GqgJJanDbaxgGbhger",
+        "slot": "124",
+        "mandate": "CG6vNB2hgaXhfsriN91XGJtYjDFzpfwJxVaT2Van441r",
+        "kind": "complete",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "700000000",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "299999982",
+            "credit": "299232072"
+          },
+          {
+            "sourceIndex": 1,
+            "debit": "300000000",
+            "credit": "298860655"
+          },
+          {
+            "sourceIndex": 2,
+            "debit": "104394793",
+            "credit": "101907273"
+          }
+        ]
+      },
+      "mandate": {
+        "owner": "GtQnPQUQwy2q6h1qnPzJhQo8L3DKqUo4htvnD9HMMLeM",
+        "planner": "9K97Dvw897Wy78CMwLDEVb2WPSxMgs6w1WzQh4qbGWTx",
+        "recipient": "GtQnPQUQwy2q6h1qnPzJhQo8L3DKqUo4htvnD9HMMLeM",
+        "nonceHex": "e48a2d50afd2eec2c72f9fc19c929544",
+        "terms": {
+          "target": "700000000",
+          "surplus": "7000000",
+          "expiresAtUnixSeconds": "1797309086",
+          "mode": "complete_only",
+          "caps": [
+            "300000000",
+            "300000000",
+            "300000000"
+          ],
+          "floors": [
+            {
+              "num": "9",
+              "den": "10"
+            },
+            {
+              "num": "9",
+              "den": "10"
+            },
+            {
+              "num": "9",
+              "den": "10"
+            }
+          ]
+        },
+        "address": "CG6vNB2hgaXhfsriN91XGJtYjDFzpfwJxVaT2Van441r",
+        "programAddress": "9SDDGJyYVoqZ7ufMGzkpV1WNa5weAURKBEZYt8dehAMu",
+        "bump": 253,
+        "recipientAta": "LhFhsZsgThpPK43t2ABWbAggVq248bD8wg8iMwscMfW",
+        "registryAddress": "HfkeGqxor3J3JazAJT6fWgnJnbVJHBK8rHg4fzfaMjdY",
+        "registryHash": "7889305cecbabcefe34d055d1bff04bc53d87b97322256d257cb2f6112df30f6",
+        "accounting": {
+          "raised": "700000000",
+          "spent": [
+            "299999982",
+            "300000000",
+            "104394793"
+          ],
+          "sequence": "1",
+          "lifecycle": "completed"
+        }
+      },
+      "recoveredVaults": [
+        null,
+        null,
+        null
+      ],
+      "ownerTransactions": [
+        {
+          "signature": "5y5yCDkvSQ7D26X8n1Wo5LqK2EdYroZWf8EVyEfvanRdsjxALssDP6ADVNxbU2wGfd6tTmGNKWmTFxw3VmTS6yVx",
+          "slot": "93",
+          "bytes": 901,
+          "stage": "finalized"
+        },
+        {
+          "signature": "FkG3mrMkD5rdGNTWd7zMNEsvSufkqbqJoeFxRwZTab4r4ajPkUbvtKq7LAgqJDnjXJdc1s6bhD7QHhKcjkCsb4t",
+          "slot": "182",
+          "bytes": 492,
+          "stage": "finalized"
+        },
+        {
+          "signature": "3dZU8iPqNF6L1QMqauHo48KGusbNFiuzyrDD9bKV6SJPCzbrtASxS5EBotX62Mrt8MrG4q4PJPetAUD1dyCuR3uL",
+          "slot": "182",
+          "bytes": 492,
+          "stage": "finalized"
+        },
+        {
+          "signature": "4wRWn35x3cY9BJ11A6TobJn2x5wZaSKbNsK5Ezmmx5vYk6RTAmjaHAFLHCoJFttKGP9qiwbGV2HnXihE7NS7qYq5",
+          "slot": "183",
+          "bytes": 492,
+          "stage": "finalized"
+        }
+      ]
+    }
+  ]
+}

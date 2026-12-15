@@ -13,6 +13,26 @@ export const STARTER_AMOUNTS = ["500000000", "500000000", "500000000"] as const;
 export const CLAIM_LIMIT = 50n;
 // One deployment's unattended execution ceiling is independent of fee changes.
 export const MAX_EXECUTION_ATTEMPTS = 500n;
+export const MAX_ATTEMPT_FEE_LAMPORTS = 10_000n;
+export const MAX_RELAYER_BUDGET_LAMPORTS = 5_000_000n;
+export const relayerLimits = {
+  relayerBudgetLamports: PositiveU64Schema.pipe(
+    z
+      .string()
+      .refine(
+        (n) => BigInt(n) <= MAX_RELAYER_BUDGET_LAMPORTS,
+        "Relayer budget exceeds 0.005 devnet SOL",
+      ),
+  ),
+  maxAttemptFeeLamports: PositiveU64Schema.pipe(
+    z
+      .string()
+      .refine(
+        (n) => BigInt(n) <= MAX_ATTEMPT_FEE_LAMPORTS,
+        "Execution fee cap exceeds 10,000 lamports",
+      ),
+  ),
+};
 export const OWNER_GRANT_CAP = 50_000_000n;
 export function ownerGrant(lifecycleLamports: string) {
   const amount =
@@ -39,8 +59,7 @@ export const LaunchBudgetSchema = z
     lifecycleLamports: PositiveU64Schema,
     grantLamports: PositiveU64Schema,
     grantFeeAndRentLamports: PositiveU64Schema,
-    relayerBudgetLamports: PositiveU64Schema,
-    maxAttemptFeeLamports: PositiveU64Schema,
+    ...relayerLimits,
     grantBudgetLamports: PositiveU64Schema,
     sourceBudgets: triple(U64Schema),
   })

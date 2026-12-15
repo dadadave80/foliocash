@@ -17,6 +17,7 @@ import {
   ExecutionReceiptSchema as receipt,
   FloorRatioSchema,
   HashSchema as hash,
+  MandateViewSchema,
   SignatureSchema as signature,
   PositiveU64Schema as positive,
   PolicyModeSchema as mode,
@@ -28,6 +29,7 @@ import {
   TOKEN_PROGRAM,
   ownerGrant,
   registryPayloadHash,
+  type RegistryPayload,
   STARTER_AMOUNTS,
   triple,
 } from "@foliocash/contracts";
@@ -35,6 +37,8 @@ import {
   MAX_TRANSACTION_BYTES,
   deriveAta,
   minimumReceipt,
+  registryPda,
+  verifyMandate,
 } from "@foliocash/sdk";
 import { CPMM_SHA256 } from "../program-tests/gate-evidence";
 import { allocations } from "../bootstrap/input";
@@ -852,6 +856,137 @@ function verifyEffects(d: z.infer<typeof localFlow>[], cli = false) {
       BigInt(f.settlementAfter) - BigInt(f.settlementBefore),
     );
 }
+// Reconstruct the disposable registry from the public genesis labels and Raydium
+// derivations. Never trust a payout address or registry supplied by the report.
+function browserRegistry() {
+  const identity = (label: string) =>
+    new PublicKey(
+      createHash("sha256")
+        .update("foliocash-local-only-" + label)
+        .digest(),
+    );
+  const programAddress = identity("program").toBase58();
+  const cash = identity("cash");
+  const config = new PublicKey(feeConfig(1));
+  const source = (index: number) =>
+    poolBinding(identity("source" + index), cash, config).entry;
+  const payload: RegistryPayload = {
+    version: 1,
+    network: "devnet",
+    tokenProgram: TOKEN_PROGRAM,
+    associatedTokenProgram: ATA_PROGRAM,
+    cpmmProgram: CPMM_PROGRAM,
+    cpmmAuthority: CPMM_AUTHORITY,
+    settlementMint: cash.toBase58(),
+    settlementDecimals: 6,
+    sources: [source(0), source(1), source(2)],
+  };
+  return {
+    ...payload,
+    ...registryPda(programAddress),
+    programAddress,
+    registryHash: registryPayloadHash(payload),
+  };
+}
+
+/** Recheck the two isolated browser histories. Each starts from a different
+ * ledger. Block times from different ledgers must never be combined. */
+export function browserEvidence(input: unknown) {
+  const time = z.int().positive();
+  const flow = localFlow
+    .extend({
+      genesis: local.shape.genesis,
+      programHash: hash,
+      cpmmHash: z.literal(CPMM_SHA256),
+      starter: progress.strict(),
+      holdingsBefore: triple(positive),
+      holdingsAfter: triple(u64),
+      ownerCashBefore: u64,
+      ownerCashAfter: u64,
+      closedAt: time,
+      attemptCreatedAt: time,
+      finalizedBy: time,
+      restartAt: time,
+      mandate: MandateViewSchema,
+      ownerTransactions: z
+        .array(progress.extend({ bytes }).strict())
+        .min(3)
+        .max(4),
+    })
+    .strict();
+  const d = z
+    .strictObject({
+      scope: z.literal(
+        "Local Chromium and disposable validators with a test signer, injected authentication and synthetic references",
+      ),
+      checkedAt: z.iso.datetime(),
+      flows: z.array(flow).length(2),
+    })
+    .parse(input);
+  const [patient, complete] = d.flows;
+  const registry = browserRegistry();
+  assert.notEqual(patient.genesis, complete.genesis);
+  assert.equal(patient.programHash, complete.programHash);
+  verifyReceipts(d.flows);
+  identities(
+    d.flows.flatMap((f) => [f.starter, ...f.ownerTransactions, f.receipt]),
+  );
+  for (const [i, f] of d.flows.entries()) {
+    const m = verifyMandate(f.mandate, registry),
+      r = f.receipt,
+      tx = f.ownerTransactions;
+    assert(
+      f.closedAt < f.attemptCreatedAt &&
+        f.attemptCreatedAt < f.finalizedBy &&
+        f.finalizedBy <= f.restartAt &&
+        f.restartAt < Date.parse(d.checkedAt),
+    );
+    assert.notEqual(m.owner, m.planner);
+    assert.notEqual(m.recipient, m.planner);
+    assert.equal(m.address, r.mandate);
+    assert.equal(m.terms.mode, f.mode);
+    assert.equal(m.terms.target, targets[i]);
+    assert.equal(m.terms.surplus, String(BigInt(targets[i]) / 100n));
+    assert.deepEqual(m.terms.caps, [...(i === 0 ? patientCaps : completeCaps)]);
+    assert.deepEqual(m.terms.floors, m.terms.caps.map(floor));
+    assert.equal(m.accounting.sequence, r.sequenceAfter);
+    assert.equal(m.accounting.lifecycle, i === 0 ? "cancelled" : "completed");
+    assert.equal(m.accounting.raised, r.raisedAfter);
+    assert.equal(m.owner === m.recipient, i === 1);
+    assert.equal(f.settlementBefore, "0");
+    assert.equal(r.raisedAfter, i === 0 ? "99748010" : "700000000");
+    assert.equal(
+      BigInt(r.raisedAfter),
+      BigInt(f.settlementAfter) - BigInt(f.settlementBefore),
+    );
+    assert.equal(f.ownerCashBefore, "0");
+    assert.equal(
+      f.ownerCashAfter,
+      i === 0 ? f.ownerCashBefore : f.settlementAfter,
+    );
+    assert.deepEqual(f.holdingsBefore, [...STARTER_AMOUNTS]);
+    for (const j of SOURCE_INDICES) {
+      const debit = r.legs.find((l) => l.sourceIndex === j)?.debit ?? "0";
+      assert.equal(m.accounting.spent[j], debit);
+      assert.equal(
+        BigInt(f.holdingsAfter[j]) + BigInt(debit),
+        BigInt(f.holdingsBefore[j]),
+      );
+    }
+    chronological([
+      f.starter.slot,
+      tx[0].slot,
+      r.slot,
+      ...tx.slice(1).map((row) => row.slot),
+    ]);
+    assert.deepEqual(
+      tx.map((row) => row.bytes),
+      i === 0 ? [933, 259, 492] : [901, 492, 492, 492],
+    );
+  }
+  return d;
+}
+
 export function serviceEvidence(input: unknown) {
   const d = checked
     .extend({
@@ -939,8 +1074,25 @@ export function workerEvidence(input: unknown) {
         hardStopsAfterSend: z.literal(3),
         finalizedFromPersistedIdentities: z.literal(3),
       }),
+      relayer: z.strictObject({
+        opening: positive,
+        limit: z.literal("500"),
+        budgetLamports: z.literal("5000000"),
+        perAttemptLamports: z.literal("10000"),
+      }),
       recoveredVaults: z.literal(4),
-      attempts: z.array(z.object({ mode, bytes, receipt })).length(2),
+      attempts: z
+        .array(
+          z.strictObject({
+            mode,
+            bytes,
+            receipt,
+            position: z.int().positive(),
+            relayerAfter: positive,
+            feeLamports: z.literal("10000"),
+          }),
+        )
+        .length(2),
       ownerTransactions: z
         .array(
           measurement.extend({
@@ -962,6 +1114,12 @@ export function workerEvidence(input: unknown) {
   ]);
   assert.deepEqual(d.starter.amounts, [...STARTER_AMOUNTS]);
   verifyReceipts(d.attempts);
+  let balance = BigInt(d.relayer.opening);
+  for (const [i, attempt] of d.attempts.entries()) {
+    assert.equal(attempt.position, i + 1);
+    balance -= BigInt(attempt.feeLamports);
+    assert.equal(BigInt(attempt.relayerAfter), balance);
+  }
   assert.deepEqual(
     d.attempts.map((a) => a.bytes),
     [817, 634],

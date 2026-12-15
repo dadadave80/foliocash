@@ -141,6 +141,19 @@ test("native grant rounds up, rejects insufficient cap, repeated authorities and
   expect(ownerGrant("33333333")).toBe("50000000");
   expect(() => ownerGrant("33333334")).toThrow();
   expect(LaunchBudgetSchema.safeParse(budget).success).toBe(true);
+  const caps = {
+    ...budget,
+    relayerBudgetLamports: "5000000",
+    maxAttemptFeeLamports: "10000",
+  };
+  expect(LaunchBudgetSchema.safeParse(caps).success).toBeTrue();
+  for (const patch of [
+    { relayerBudgetLamports: "5000001" },
+    { maxAttemptFeeLamports: "10001" },
+  ])
+    expect(
+      LaunchBudgetSchema.safeParse({ ...caps, ...patch }).success,
+    ).toBeFalse();
   for (const patch of [
     { grantBudgetLamports: "31" },
     { grantLamports: "10" },
