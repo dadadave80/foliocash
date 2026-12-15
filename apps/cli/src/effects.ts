@@ -10,10 +10,12 @@ import {
   deriveAta,
   encodeMandate,
   isStaleRejection,
+  isTransactionFailure,
   readExecutionReceipt,
   readMandate,
   sameBytes,
   verifyMandate,
+  verifyRollbackTokens,
   type SignatureStatus,
 } from "@foliocash/sdk";
 import { addressOf, instruction, type Action } from "./actions";
@@ -134,6 +136,16 @@ async function transactionMeta(
       (n, t) => n + t.writableIndexes.length + t.readonlyIndexes.length,
       0,
     );
+  check(
+    meta.err === null ||
+      isTransactionFailure(
+        meta.err,
+        message.compiledInstructions.length,
+        count,
+      ),
+    "Missing or malformed transaction result.",
+  );
+  if (meta.err !== null) verifyRollbackTokens(message, meta, entry.action);
   check(
     Array.isArray(meta.preBalances) &&
       Array.isArray(meta.postBalances) &&
@@ -283,19 +295,6 @@ export async function confirmEffects(
       BigInt(U64Schema.parse(entry.validity.contextSlot)),
     "Transaction predates the signed blockhash context.",
   );
-  if (status.err !== null) {
-    const variant =
-      typeof status.err === "string"
-        ? status.err
-        : Object.keys(object(status.err));
-    check(
-      (typeof variant === "string" || variant.length === 1) &&
-        /^[A-Z][a-zA-Z0-9]*$/.test(
-          typeof variant === "string" ? variant : variant[0],
-        ),
-      "Missing or malformed transaction result.",
-    );
-  }
   check(
     status.confirmationStatus === "confirmed" ||
       status.confirmationStatus === "finalized",
@@ -486,10 +485,18 @@ export async function confirmEffects(
       latest.owner,
       true,
     );
+  // Recovery can occur after expiry while the record is still active. The
+  // owner may also cancel before our later read. landedMandate already
+  // checked all immutable terms. No other accounting change is admissible.
+  const prior = action.mandate.accounting;
+  const recovered =
+    prior.lifecycle === "active" && latest.accounting.lifecycle === "cancelled"
+      ? { ...prior, lifecycle: "cancelled" }
+      : prior;
   check(
     amount === returned &&
       remaining === 0n &&
-      sameBytes(encodeMandate(latest), encodeMandate(action.mandate)),
+      isDeepStrictEqual(latest.accounting, recovered),
     "Owner recovery failed balance or historical-accounting reconciliation.",
   );
   // Use the balances of this transaction, even if a vault was recreated later.

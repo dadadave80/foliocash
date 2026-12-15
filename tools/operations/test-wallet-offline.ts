@@ -11,6 +11,8 @@ import {
   rmSync,
 } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { tmpdir } from "node:os";
+import launch from "../../config/launch-input.json";
 
 const root = resolve(import.meta.dir, "../..");
 const temp = join(root, ".tools");
@@ -122,6 +124,11 @@ try {
     pages.length,
     "prerendered payloads",
   );
+  const snapshots =
+    process.env.FOLIOCASH_TEST_SCREENSHOTS === "1"
+      ? mkdtempSync(join(tmpdir(), "foliocash-offline-"))
+      : undefined;
+  if (snapshots) console.log("Offline screenshots", snapshots);
   const run = Bun.spawnSync(
     [
       join(root, "node_modules/.bin/playwright"),
@@ -131,7 +138,18 @@ try {
     ],
     {
       cwd: root,
-      env: { ...env, FOLIOCASH_TEST_WALLET_STAGE: basename(stage) },
+      env: {
+        ...env,
+        FOLIOCASH_TEST_WALLET_STAGE: basename(stage),
+        ...(snapshots ? { FOLIOCASH_TEST_OFFLINE_OUTPUT: snapshots } : {}),
+        // Server-only fixture credentials, no signed-in user. Port 1 is
+        // deliberately unavailable to Fetch. Never contact a running worker.
+        WORKER_INTERNAL_URL: "http://127.0.0.1:1",
+        WORKER_SHARED_SECRET: randomBytes(32).toString("hex"),
+        PRIVY_APP_SECRET: randomBytes(32).toString("hex"),
+        FOLIOCASH_PROGRAM_ID: launch.programAddress,
+        FOLIOCASH_BOOTSTRAP_AUTHORITY: launch.bootstrapAuthority,
+      },
       stdin: "ignore",
       stdout: "inherit",
       stderr: "inherit",

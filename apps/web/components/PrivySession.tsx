@@ -29,7 +29,11 @@ const config = {
     walletList: ["phantom", "solflare"],
   },
   embeddedWallets: { solana: { createOnLogin: "users-without-wallets" } },
-  externalWallets: { solana: { connectors: toSolanaWalletConnectors() } },
+  externalWallets: {
+    solana: {
+      connectors: toSolanaWalletConnectors({ shouldAutoConnect: false }),
+    },
+  },
   solana: {
     rpcs: {
       "solana:devnet": {

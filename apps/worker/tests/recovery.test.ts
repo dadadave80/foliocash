@@ -13,7 +13,10 @@ import {
 import { TOKEN_PROGRAM } from "@foliocash/contracts";
 import {
   account,
+  execute,
   key,
+  lookup,
+  lookupFixture,
   payer,
   planner,
 } from "../../../packages/sdk/tests/fixtures";
@@ -30,7 +33,7 @@ import {
 } from "./fixtures";
 import { grantTx } from "../src/grants";
 import { attemptTx } from "../src/relayer";
-import { reconcile } from "../src/reconcile";
+import { reconcile, validateFailure } from "../src/reconcile";
 import type { Chain } from "../src/chain";
 import { Jobs } from "../src/jobs";
 
@@ -96,8 +99,18 @@ function committedGrant(bytes: Uint8Array) {
   );
   const preBalances = keys.map(() => "0"),
     postBalances = [...preBalances];
+  const ataRent = 754_475n;
+  for (const { mint } of r.sources) {
+    const i = keys.indexOf(deriveAta(b.grantTreasury, mint));
+    preBalances[i] = postBalances[i] = String(ataRent);
+  }
+  for (const mint of [...r.sources.map((s) => s.mint), r.settlementMint])
+    postBalances[keys.indexOf(deriveAta(principal.owner, mint))] =
+      String(ataRent);
   preBalances[0] = "40000000";
-  postBalances[0] = String(40000000n - BigInt(b.grantLamports) - 5000n);
+  postBalances[0] = String(
+    40000000n - BigInt(b.grantLamports) - 4n * ataRent - 5000n,
+  );
   postBalances[keys.indexOf(principal.owner)] = b.grantLamports;
   const token = (mint: string, owner: string, amount: string) => ({
     mint,
@@ -271,6 +284,89 @@ test("attempt identities reject foreign planner, replay, short fee budget and st
   ).toEqual({ last_valid_height: "160" });
 });
 
+const rejection = { InstructionError: ["2", { Custom: "41" }] };
+function failedTx(bytes: Uint8Array, err: unknown = rejection, fee = "10000") {
+  const { message } = decodeTransaction(bytes);
+  const loaded =
+    message.version === 0
+      ? message.resolveAddressTableLookups([lookup(r)])
+      : { writable: [], readonly: [] };
+  const keys = [
+    ...message.staticAccountKeys,
+    ...loaded.writable,
+    ...loaded.readonly,
+  ];
+  const preBalances = keys.map(() => "5000000");
+  const postBalances = [...preBalances];
+  postBalances[0] = String(BigInt(preBalances[0]) - BigInt(fee));
+  return {
+    slot: "105",
+    transaction: [Buffer.from(bytes).toString("base64"), "base64"],
+    meta: {
+      err,
+      status: { Err: err },
+      fee,
+      preBalances,
+      postBalances,
+      loadedAddresses: {
+        writable: loaded.writable.map((k) => k.toBase58()),
+        readonly: loaded.readonly.map((k) => k.toBase58()),
+      },
+      preTokenBalances: [],
+      postTokenBalances: [],
+    },
+  };
+}
+
+async function preparedAttempt(threeLegs = false) {
+  const storage = db(),
+    { jobs } = storage,
+    mock = provider();
+  const intent = attempt();
+  const registry = structuredClone(r);
+  if (threeLegs) {
+    intent.params = execute(3);
+    const table = lookupFixture(r);
+    registry.clientMetadata = { lookupTableAddress: table.address };
+    mock.rpc.getAccount = async (address) =>
+      address === table.address ? table : null;
+  }
+  const { id } = jobs.reserveAttempt(intent, "10000", "10000");
+  const tx = await attemptTx(mock.rpc, registry, b, intent, validity.blockhash);
+  tx.sign([payer, planner]);
+  const bytes = tx.serialize();
+  await jobs.prepare(id, bytes, validity, tx.message.serialize());
+  return {
+    ...storage,
+    ...mock,
+    registry,
+    id,
+    intent,
+    bytes,
+    message: tx.message,
+  };
+}
+
+test("malformed account data and out-of-date reads cannot release or spend a prepared attempt", async () => {
+  const { jobs, rpc, state, id, intent, bytes } = await preparedAttempt();
+  const m = intent.mandate;
+  const current = account(m.address, encodeMandate(m), m.programAddress);
+  for (const response of [
+    { ...current, contextSlot: "99" },
+    { ...current, contextSlot: "310", owner: key("wrong-program") },
+    { ...current, contextSlot: "310", data: new Uint8Array(0) },
+  ]) {
+    rpc.getAccount = async () => response;
+    await expect(reconcile(jobs, rpc, r, id)).rejects.toThrow();
+    expect(jobs.get(id).progress.stage).toBe("prepared");
+    expect(jobs.usage("attempt").held).toBe(10000n);
+  }
+  expect(state.sent).toHaveLength(0);
+  rpc.getAccount = async () => current;
+  expect((await reconcile(jobs, rpc, r, id)).progress.stage).toBe("submitted");
+  expect(state.sent).toEqual([bytes]);
+});
+
 test("finalized rejection must prove the exact signed bytes, slot and bounded native debit", async () => {
   const { jobs } = db(),
     { rpc, state } = provider();
@@ -284,28 +380,26 @@ test("finalized rejection must prove the exact signed bytes, slot and bounded na
   state.status = {
     slot: "105",
     confirmationStatus: "confirmed",
-    err: "rejected",
+    err: rejection,
   };
   expect((await reconcile(jobs, rpc, r, j.id)).progress.stage).toBe("unknown");
   state.status.confirmationStatus = "finalized";
-  const meta = {
-    err: "rejected",
-    fee: "10000",
-    preBalances: ["20000"],
-    postBalances: ["9999"],
-  };
-  const data = {
-    slot: "105",
-    transaction: [Buffer.from(bytes).toString("base64"), "base64"],
-    meta,
-  };
+  const data = failedTx(bytes);
+  const { meta } = data;
+  meta.postBalances[0] = "4989999";
   state.tx = data;
   await expect(reconcile(jobs, rpc, r, j.id)).rejects.toThrow("Unbudgeted");
-  meta.postBalances = ["10000"];
+  meta.postBalances[0] = "4990000";
   data.slot = "106";
   await expect(reconcile(jobs, rpc, r, j.id)).rejects.toThrow(
     "failure evidence",
   );
+  data.slot = "99";
+  state.status.slot = "99";
+  await expect(reconcile(jobs, rpc, r, j.id)).rejects.toThrow(
+    "failure evidence",
+  );
+  state.status.slot = "105";
   data.slot = "105";
   state.tx = { ...data, transaction: ["junk", "base64"] };
   await expect(reconcile(jobs, rpc, r, j.id)).rejects.toThrow();
@@ -315,6 +409,254 @@ test("finalized rejection must prove the exact signed bytes, slot and bounded na
   expect(jobs.usage("attempt").total).toBe(10000n);
   expect(jobs.busy(intent.mandate.address)).toBe(false);
   expect(jobs.get(j.id).receipt).toBeNull();
+});
+
+test("conflicting or malformed failure history preserves the exact attempt and fee reservation until coherent recovery", async () => {
+  const { jobs, reopen, rpc, state, id, bytes, intent, message } =
+    await preparedAttempt();
+  jobs.submitted(id);
+  const data = failedTx(bytes),
+    m = data.meta;
+  const count = message.staticAccountKeys.length;
+  const token = {
+    accountIndex: String(
+      message.staticAccountKeys.findIndex(
+        (k) => k.toBase58() === intent.mandate.recipientAta,
+      ),
+    ),
+    mint: r.settlementMint,
+    owner: intent.mandate.recipient,
+    programId: TOKEN_PROGRAM,
+    uiTokenAmount: { amount: "500", decimals: "6" },
+  };
+  const status = {
+    confirmationStatus: "finalized" as const,
+    slot: data.slot,
+    err: rejection,
+  };
+  const resumed = reopen();
+  for (const change of [
+    { err: "BlockhashNotFound", status: { Err: "BlockhashNotFound" } },
+    { err: null, status: { Ok: null } },
+    { status: { Ok: null } },
+    { status: { Err: "AccountNotFound" } },
+    { status: { Err: rejection, Ok: null } },
+    { fee: "0", postBalances: m.preBalances },
+    { fee: "10001", postBalances: ["4989999", ...m.postBalances.slice(1)] },
+    {
+      preBalances: m.preBalances.slice(0, 1),
+      postBalances: m.postBalances.slice(0, 1),
+    },
+    { preBalances: m.preBalances.slice(1) },
+    { postBalances: [...m.postBalances, "0"] },
+    {
+      postBalances: [m.postBalances[0], "5000001", ...m.postBalances.slice(2)],
+    },
+    { preTokenBalances: [token] },
+    {
+      preTokenBalances: [token],
+      postTokenBalances: [{ ...token, owner: key("changed") }],
+    },
+    {
+      preTokenBalances: [token],
+      postTokenBalances: [
+        { ...token, uiTokenAmount: { amount: "501", decimals: "6" } },
+      ],
+    },
+    ...[
+      [token, token],
+      [{ ...token, accountIndex: "0" }],
+      [{ ...token, mint: r.sources[0].mint }],
+      [{ ...token, accountIndex: String(count) }],
+      [{ ...token, programId: key("other-token") }],
+      [{ ...token, uiTokenAmount: { amount: "-1", decimals: "6" } }],
+    ].map((rows) => ({ preTokenBalances: rows, postTokenBalances: rows })),
+  ]) {
+    state.status = status;
+    state.tx = { ...data, meta: { ...m, ...change } };
+    await expect(reconcile(resumed, rpc, r, id)).rejects.toThrow();
+    expect(resumed.get(id).progress.stage).toBe("unknown");
+    expect(resumed.busy(intent.mandate.address)).toBeTrue();
+    expect(resumed.usage("attempt").held).toBe(10000n);
+  }
+  for (const err of [
+    undefined,
+    false,
+    1,
+    "unknown",
+    {},
+    [],
+    { InstructionError: ["2", { Custom: "4294967296" }] },
+    {
+      InstructionError: [
+        String(message.compiledInstructions.length),
+        "InvalidArgument",
+      ],
+    },
+    { InsufficientFundsForRent: { account_index: String(count) } },
+  ]) {
+    state.status = { ...status, err };
+    state.tx = failedTx(bytes, err);
+    await expect(reconcile(resumed, rpc, r, id)).rejects.toThrow();
+    expect(resumed.get(id).progress.stage).toBe("unknown");
+  }
+  expect(resumed.get(id).bytes).toEqual(bytes);
+  for (const bad of [
+    { ...status, confirmationStatus: "rooted" },
+    { ...status, slot: "0" },
+    { ...status, slot: "" },
+    { ...status, status: { Ok: null } },
+    undefined,
+    false,
+  ]) {
+    state.status = bad as typeof state.status;
+    state.tx = data;
+    await expect(reconcile(resumed, rpc, r, id)).rejects.toThrow();
+    expect(resumed.usage("attempt").held).toBe(10000n);
+  }
+  expect(() => resumed.reserveAttempt(intent, "10000", "20000")).toThrow(
+    "pending",
+  );
+  expect(() =>
+    validateFailure(
+      bytes,
+      m,
+      rejection,
+      "10000",
+      b.grantTreasury,
+      r,
+      resumed.get(id),
+    ),
+  ).toThrow();
+  state.status = status;
+  state.tx = {
+    ...data,
+    meta: {
+      ...m,
+      preTokenBalances: [token],
+      postTokenBalances: [structuredClone(token)],
+    },
+  };
+  expect((await reconcile(resumed, rpc, r, id)).progress.stage).toBe("failed");
+  expect(resumed.usage("attempt")).toMatchObject({
+    total: 10000n,
+    held: 0n,
+    signed: 1n,
+  });
+  expect(state.sent).toHaveLength(0);
+});
+
+test("a finalized v0 failure includes every loaded account in the error bounds and fee-only proof", async () => {
+  const { jobs, rpc, state, registry, id, bytes, message } =
+    await preparedAttempt(true);
+  jobs.submitted(id);
+  const count = failedTx(bytes).meta.preBalances.length;
+  expect(count).toBeGreaterThan(message.staticAccountKeys.length);
+  const at = (i: number) => ({
+    InsufficientFundsForRent: { account_index: String(i) },
+  });
+  state.tx = failedTx(bytes, at(count));
+  await expect(reconcile(jobs, rpc, registry, id)).rejects.toThrow(
+    "failure evidence",
+  );
+  for (const field of ["preBalances", "postBalances"] as const) {
+    const bad = failedTx(bytes, at(count - 1));
+    bad.meta[field].pop();
+    state.tx = bad;
+    await expect(reconcile(jobs, rpc, registry, id)).rejects.toThrow();
+  }
+  const missing = failedTx(bytes, at(count - 1));
+  missing.meta.loadedAddresses.writable.pop();
+  state.tx = missing;
+  await expect(reconcile(jobs, rpc, registry, id)).rejects.toThrow();
+  for (const section of ["readonly", "writable"] as const) {
+    const substituted = failedTx(bytes, at(count - 1));
+    expect(substituted.meta.loadedAddresses[section].length).toBeGreaterThan(0);
+    substituted.meta.loadedAddresses[section][0] = key("substitute");
+    state.tx = substituted;
+    await expect(reconcile(jobs, rpc, registry, id)).rejects.toThrow();
+    expect(jobs.busy(jobs.get(id).intent!.mandate.address)).toBeTrue();
+  }
+  const debit = failedTx(bytes, at(count - 1));
+  debit.meta.postBalances[count - 1] = "4999999";
+  state.tx = debit;
+  await expect(reconcile(jobs, rpc, registry, id)).rejects.toThrow();
+  expect(jobs.usage("attempt").held).toBe(10000n);
+  state.tx = failedTx(bytes, at(count - 1));
+  expect((await reconcile(jobs, rpc, registry, id)).progress.stage).toBe(
+    "failed",
+  );
+  expect(state.sent).toHaveLength(0);
+});
+
+test("an absent signature status can recover a real fee-only grant rejection without a second claim", async () => {
+  const { jobs, reopen } = db(),
+    { rpc, state } = provider();
+  const { id } = jobs.reserveGrant(principal, funds);
+  const { bytes, signature } = await signGrant(jobs, id);
+  jobs.submitted(id);
+  state.height = state.finalized = "999";
+  const resumed = reopen(),
+    err = "ProgramAccountNotFound";
+  state.tx = failedTx(
+    bytes,
+    err,
+    String(BigInt(b.grantFeeAndRentLamports) + 1n),
+  );
+  await expect(reconcile(resumed, rpc, r, id)).rejects.toThrow();
+  expect(resumed.get(id).progress.stage).toBe("unknown");
+  expect(resumed.usage("grant").held).toBe(
+    BigInt(b.grantLamports) + BigInt(b.grantFeeAndRentLamports),
+  );
+  const failed = failedTx(bytes, err, "5000");
+  const { preTokenBalances, postTokenBalances, status, ...feeOnly } =
+    failed.meta;
+  state.tx = { ...failed, meta: feeOnly };
+  const request = rpc.request;
+  let historyReads = 0;
+  rpc.request = async (method, args) => {
+    if (method === "getTransaction" && ++historyReads > 1)
+      throw Error("History unexpectedly refetched");
+    return request(method, args);
+  };
+  expect((await reconcile(resumed, rpc, r, id)).progress).toMatchObject({
+    stage: "failed",
+    signature,
+    slot: "105",
+    error: { code: "CHAIN_REJECTION" },
+  });
+  expect(resumed.reserveGrant(principal, funds).id).toBe(id);
+  expect(resumed.usage("grant").count).toBe(1n);
+  expect(historyReads).toBe(1);
+  expect(state.sent).toHaveLength(0);
+});
+
+test("malformed history cannot release an unsent attempt, renew a grant or authorize spending", async () => {
+  const { jobs, rpc, state, id, bytes, intent } = await preparedAttempt();
+  const grant = jobs.reserveGrant(principal, funds);
+  const original = await signGrant(jobs, grant.id);
+  for (const height of ["140", "999"]) {
+    state.height = state.finalized = height;
+    for (const invalid of [undefined, false, {}, { meta: { err: null } }]) {
+      state.tx = invalid;
+      await expect(reconcile(jobs, rpc, r, id)).rejects.toThrow();
+      await expect(reconcile(jobs, rpc, r, grant.id)).rejects.toThrow();
+      expect(jobs.get(id).bytes).toEqual(bytes);
+      expect(jobs.get(grant.id).bytes).toEqual(original.bytes);
+    }
+  }
+  expect(jobs.busy(intent.mandate.address)).toBeTrue();
+  expect(jobs.usage("attempt").held).toBe(10000n);
+  expect(jobs.get(grant.id).progress.stage).toBe("prepared");
+  state.tx = failedTx(bytes);
+  await expect(reconcile(jobs, rpc, r, id)).rejects.toThrow("Unjournaled");
+  state.tx = null;
+  expect((await reconcile(jobs, rpc, r, id)).progress.stage).toBe("failed");
+  expect(jobs.usage("attempt").held).toBe(0n);
+  expect((await reconcile(jobs, rpc, r, grant.id)).progress.stage).toBe(
+    "created",
+  );
+  expect(state.sent).toHaveLength(0);
 });
 
 test("500 distinct signed executions exhaust the worker across restarts despite low fees and expired attempts", async () => {

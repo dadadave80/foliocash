@@ -671,6 +671,65 @@ test("cancel and recovery pay only the owner, need no provider or planner, and i
   ctx.journal!.close();
 });
 
+test("a later cancellation cannot hide a valid expired recovery or change its accounting", async () => {
+  const { ctx, m, state, writeMandate, set, keys, sends } = context(temp());
+  // The owner can recover at the expiry boundary while the state is active.
+  m.terms.expiresAtUnixSeconds = "1780000000";
+  m.accounting = {
+    lifecycle: "active",
+    sequence: "1",
+    raised: "1000000",
+    spent: ["1000000", "0", "0"],
+  };
+  writeMandate();
+  set(tokenAccount(m.address, r.sources[0].mint, 17n));
+  ctx.args = option(
+    "recover",
+    ...local,
+    "--source",
+    "0",
+    "--close-empty",
+    ...apply,
+  );
+  state.timeout = true;
+  state.historyMissing = true;
+  const [pending] = (await run(ctx)) as Result[];
+  expect(pending.stage).toBe("unknown");
+  const signature = pending.signature!;
+  state.historyMissing = false;
+  state.status = { confirmationStatus: "finalized", slot: "100", err: null };
+  m.accounting.lifecycle = "cancelled";
+  const cancelled = structuredClone(m);
+  for (const alter of [
+    () => {
+      m.terms.surplus = "7500001";
+    },
+    () => {
+      m.accounting.sequence = "2";
+    },
+    () => {
+      m.accounting.raised = "1000001";
+    },
+    () => {
+      m.accounting.spent[0] = "1000001";
+    },
+  ]) {
+    alter();
+    writeMandate();
+    expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+    Object.assign(m, structuredClone(cancelled));
+  }
+  writeMandate();
+  expect(await reconcile(ctx, signature)).toMatchObject({
+    stage: "finalized",
+    evidence: { returned: "17", closed: true, vaultRefundLamports: "200000" },
+  });
+  expect(keys).toEqual(["owner"]);
+  expect(sends).toHaveLength(1);
+  expect(ctx.journal!.pending()).toHaveLength(0);
+  ctx.journal!.close();
+});
+
 test("existing owner ATA permits fee-only liquidity while the full rent budget remains reserved", async () => {
   const { ctx, m, accounts, set, keys, sends, state, writeMandate } =
     context(temp());
@@ -1001,6 +1060,22 @@ test("a failed status needs finalized matching bytes, slot, error and bounded fe
   expect((await reconcile(ctx, signature)).stage).toBe("unknown");
   state.metaPatch = { err, postBalances: ["994999"] };
   expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  const fake = {
+    accountIndex: "0",
+    owner: m.owner,
+    mint: r.settlementMint,
+    programId: TOKEN_PROGRAM,
+    uiTokenAmount: { decimals: "6", amount: "1" },
+  };
+  for (const patch of [
+    { preTokenBalances: [fake], postTokenBalances: [fake] },
+    { preTokenBalances: [], postTokenBalances: [fake] },
+    { preTokenBalances: [] },
+    { loadedAddresses: { writable: [r.settlementMint], readonly: [] } },
+  ]) {
+    state.metaPatch = { err, ...patch };
+    expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  }
   expect(journal.pending()).toHaveLength(1);
   state.metaPatch = { err };
   expect(await reconcile(ctx, signature)).toMatchObject({
@@ -1043,6 +1118,11 @@ test("missing signature status reconciles finalized effects after restart before
     { err: false },
     { err: "invalid" },
     { err: {} },
+    { err: "Success" },
+    { err: { Ok: null } },
+    { err: { InstructionError: null } },
+    { err: { InstructionError: ["3", "InvalidArgument"] } },
+    { err: { InstructionError: ["1", { Custom: "4294967296" }] } },
     { status: { Err: "AccountInUse" } },
     { fee: "5001", postBalances: ["994999"] },
     { postBalances: ["994999"] },
@@ -1459,8 +1539,14 @@ test("the deliberate stale-sequence probe requires finalized program rejection a
       (6110).toString(16),
   ];
   const rows = executionRows(bytes, m, true);
+  const preBalances = tx.message.staticAccountKeys.map((_, i) =>
+    i === 0 ? "1000000" : "754475",
+  );
+  const postBalances = ["995000", ...preBalances.slice(1)];
   state.status = { slot: "100", err, confirmationStatus: "confirmed" };
   state.metaPatch = {
+    preBalances,
+    postBalances,
     err,
     logMessages,
     preTokenBalances: rows,
@@ -1478,6 +1564,8 @@ test("the deliberate stale-sequence probe requires finalized program rejection a
   const changed = structuredClone(rows);
   changed[2].uiTokenAmount.amount = "2100000001";
   state.metaPatch = {
+    preBalances,
+    postBalances,
     err,
     logMessages,
     preTokenBalances: rows,

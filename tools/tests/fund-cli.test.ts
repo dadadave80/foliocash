@@ -219,11 +219,16 @@ async function fixture() {
     const { method, id, params } = JSON.parse(String(init.body));
     const result = (value: unknown) =>
       Response.json({ id, jsonrpc: "2.0", result: value });
-    const context = (value: unknown) =>
-      result({ context: { slot: 100 }, value });
+    const context = (value: unknown, slot = 100) =>
+      result({ context: { slot }, value });
     const fault = state.fault;
     const landed = sent.length > 0 && state.landed;
-    const err = fault === "failure" ? { InsufficientFundsForRent: {} } : null;
+    const err =
+      fault === "failure"
+        ? { InsufficientFundsForRent: { account_index: 1 } }
+        : fault === "malformed-error"
+          ? { InsufficientFundsForRent: {} }
+          : null;
     switch (method) {
       case "getGenesisHash":
         return result(fault === "network" ? address() : DEVNET_GENESIS_HASH);
@@ -341,9 +346,10 @@ async function fixture() {
         return result(state.height);
       case "getSignatureStatuses":
         if (sent.length && fault === "interrupt") throw Error("interrupted");
-        return context([
-          landed ? { slot: 105, confirmationStatus: "finalized", err } : null,
-        ]);
+        return context(
+          [landed ? { slot: 105, confirmationStatus: "finalized", err } : null],
+          fault === "future-slot" ? 104 : 106,
+        );
       case "sendTransaction": {
         const raw = Buffer.from(params[0], "base64");
         const signature = await verifySignedTransaction(raw),
@@ -810,7 +816,16 @@ test("unresolved or expired submissions can only reconcile the recorded identity
   expect(f.sent).toHaveLength(1);
 });
 
-for (const fault of ["failure", "fee", "bytes", "debit", "pre", "credit"]) {
+for (const fault of [
+  "failure",
+  "malformed-error",
+  "future-slot",
+  "fee",
+  "bytes",
+  "debit",
+  "pre",
+  "credit",
+]) {
   test(
     "inconsistent finalized " +
       fault +

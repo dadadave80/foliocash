@@ -6,6 +6,7 @@ import {
 import { z } from "zod";
 import {
   TOKEN_PROGRAM,
+  PositiveU64Schema,
   U64Schema,
   ownerGrant,
   registryRoles,
@@ -206,6 +207,7 @@ export async function prepareGrant(
     credit !== BigInt(b.grantLamports)
   )
     throw Error("Unexpected native grant");
+  let deposits = 0n;
   for (const [i, p] of keys.entries()) {
     const check = {
       mint: p.mint,
@@ -214,20 +216,27 @@ export async function prepareGrant(
     };
     const prior = before.accounts[2 + i],
       next = after[2 + i];
-    const start =
-      !prior ||
-      (prior.owner === SystemProgram.programId.toBase58() &&
-        !prior.data.length &&
-        !prior.executable)
-        ? 0n
-        : BigInt(validateTokenAccount(prior, check).amount);
+    const create = !prior || prior.owner === SystemProgram.programId.toBase58();
+    const start = create
+      ? 0n
+      : BigInt(validateTokenAccount(prior, check).amount);
+    const held = BigInt(
+      create
+        ? nativeBalance(prior, p.destination)
+        : U64Schema.parse(prior.lamports),
+    );
+    const topUp = create && held < ataRent ? ataRent - held : 0n;
     if (
       !next ||
+      BigInt(next.lamports) !== held + topUp ||
       BigInt(validateTokenAccount(next, check).amount) - start !==
         BigInt(p.amount)
     )
       throw Error("Unexpected grant simulation effects");
+    deposits += topUp;
   }
+  if (debit !== fee + credit + deposits)
+    throw Error("Unexplained simulated grant debit");
   tx.sign([treasury]);
   return jobs.prepare(id, tx.serialize(), validity, message);
 }
@@ -241,14 +250,21 @@ const tokenRow = z.object({
 });
 const metaSchema = z.object({
   err: z.null(),
+  status: z.strictObject({ Ok: z.null() }).optional(),
+  loadedAddresses: z
+    .strictObject({
+      writable: z.tuple([]),
+      readonly: z.tuple([]),
+    })
+    .optional(),
   preBalances: z.array(U64Schema),
   postBalances: z.array(U64Schema),
-  fee: U64Schema,
+  fee: PositiveU64Schema,
   preTokenBalances: z.array(tokenRow),
   postTokenBalances: z.array(tokenRow),
 });
 export async function verifyGrant(
-  rpc: Chain,
+  rpc: Pick<Chain, "request">,
   r: RegistryView,
   b: LaunchBudget,
   j: Job,
@@ -260,7 +276,7 @@ export async function verifyGrant(
     !("signature" in j.progress) ||
     !j.progress.signature ||
     status.err !== null ||
-    status.confirmationStatus === "processed"
+    !["confirmed", "finalized"].includes(status.confirmationStatus)
   )
     throw Error("Missing committed grant");
   const signature = j.progress.signature;
@@ -290,6 +306,13 @@ export async function verifyGrant(
     })
     .parse(data);
   const m = result.meta;
+  const accountCount = tx.message.staticAccountKeys.length;
+  if (
+    m.preBalances.length !== accountCount ||
+    m.postBalances.length !== accountCount ||
+    BigInt(m.fee) > BigInt(b.grantFeeAndRentLamports)
+  )
+    throw Error("Invalid grant balances or fee");
   const index = (address: string) => {
     const i = tx.message.staticAccountKeys.findIndex(
       (key) => key.toBase58() === address,
@@ -297,26 +320,47 @@ export async function verifyGrant(
     if (i < 0) throw Error("Missing grant account");
     return i;
   };
-  const delta = (address: string) => {
-    const i = index(address);
-    return BigInt(m.postBalances[i]) - BigInt(m.preBalances[i]);
-  };
-  if (
-    delta(j.owner) !== BigInt(b.grantLamports) ||
-    -delta(b.grantTreasury) > BigInt(j.reserved) ||
-    -delta(b.grantTreasury) < BigInt(b.grantLamports) + BigInt(m.fee)
-  )
-    throw Error("Unexpected native effect");
+  const grant = BigInt(b.grantLamports),
+    fee = BigInt(m.fee);
+  const changes = new Map<number, bigint>([[index(j.owner), grant]]);
+  let debit = grant + fee;
+  let deposit: bigint | undefined;
+  let preCount = 0,
+    postCount = 0;
+  const createdBalances: bigint[] = [];
   const change = (
     address: string,
     owner: string,
     mint: string,
     mayCreate: boolean,
   ) => {
+    const i = index(address);
+    const before = BigInt(m.preBalances[i]),
+      after = BigInt(m.postBalances[i]);
+    const present = m.preTokenBalances.some(
+      (row) => row.accountIndex === String(i),
+    );
+    postCount++;
+    if (present) preCount++;
+    if (after === 0n) throw Error("Missing funded grant account");
+    if (!present && mayCreate) {
+      // A system account can be prefunded. Only its shortfall to the shared
+      // ATA deposit may be paid. A fully prefunded address needs no top-up.
+      const topUp = after - before;
+      if (
+        topUp < 0n ||
+        (topUp > 0n &&
+          ((deposit !== undefined && after !== deposit) ||
+            4n * after + fee > BigInt(b.grantFeeAndRentLamports)))
+      )
+        throw Error("Unexpected grant account deposit");
+      if (topUp > 0n) deposit = after;
+      createdBalances.push(after);
+      changes.set(i, topUp);
+      debit += topUp;
+    }
     const amount = (rows: typeof m.preTokenBalances, optional: boolean) => {
-      const matches = rows.filter(
-        (x) => x.accountIndex === String(index(address)),
-      );
+      const matches = rows.filter((x) => x.accountIndex === String(i));
       if (!matches.length && optional) return 0n;
       if (
         matches.length !== 1 ||
@@ -338,5 +382,21 @@ export async function verifyGrant(
     )
       throw Error("Token grant delta mismatch");
   }
+  if (
+    m.preTokenBalances.length !== preCount ||
+    m.postTokenBalances.length !== postCount
+  )
+    throw Error("Unexpected grant token account");
+  changes.set(index(b.grantTreasury), -debit);
+  if (
+    createdBalances.some((paid) => paid < (deposit ?? 0n)) ||
+    debit > BigInt(j.reserved) ||
+    debit > grant + BigInt(b.grantFeeAndRentLamports) ||
+    m.postBalances.some(
+      (value, i) =>
+        BigInt(value) - BigInt(m.preBalances[i]) !== (changes.get(i) ?? 0n),
+    )
+  )
+    throw Error("Unexpected native effect");
   return true;
 }

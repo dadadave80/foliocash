@@ -392,7 +392,7 @@ async function exercise(local: LocalValidator) {
     const held = new Jobs(filenames(h, a.name).destination, budget);
     try {
       await assert.rejects(
-        releaseAudit(held, reader, a.sha256, anchor),
+        releaseAudit(held, reader, a.sha256, anchor, r),
         /WAIT_FOR_FINALIZED_EXPIRY/,
       );
       assert.throws(() => held.assertWritable(), /reconciliation/);
@@ -425,7 +425,7 @@ async function exercise(local: LocalValidator) {
         );
         assert.equal(held.usage("attempt").count, 0n);
         await assert.rejects(
-          releaseAudit(held, reader, a.sha256, anchor),
+          releaseAudit(held, reader, a.sha256, anchor, r),
           /ROLE_HISTORY_OUTSIDE_ARCHIVE/,
         );
         assert.equal(held.read("restoreReview"), undefined);
@@ -450,7 +450,7 @@ async function exercise(local: LocalValidator) {
           unknown ? "unknown" : "finalized",
         );
         assert.equal(held.pending().length, unknown ? 1 : 0);
-        const review = await releaseAudit(held, reader, a.sha256, anchor);
+        const review = await releaseAudit(held, reader, a.sha256, anchor, r);
         assert.equal(review.status, "reconciled");
         assert.equal(review.grants, 1);
         assert.equal(review.attempts, 1);

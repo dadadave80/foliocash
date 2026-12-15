@@ -33,7 +33,9 @@ export default defineConfig({
         : "",
       NEXT_PUBLIC_PRIVY_CLIENT_ID: "",
       NEXT_PUBLIC_SOLANA_CLUSTER: "devnet",
-      FOLIOCASH_REGISTRY_PATH: "tests/browser/no-deployment.json",
+      FOLIOCASH_REGISTRY_PATH: stage
+        ? "config/devnet.json"
+        : "tests/browser/no-deployment.json",
     },
     reuseExistingServer:
       !production &&

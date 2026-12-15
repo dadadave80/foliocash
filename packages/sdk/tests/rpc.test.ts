@@ -18,6 +18,7 @@ import {
 } from "./fixtures";
 import {
   DevnetRpc,
+  isTransactionFailure,
   verifyDeployment,
   parseRpcJson,
   sdk,
@@ -32,6 +33,69 @@ import {
   type RpcFetch,
 } from "../src";
 
+test("only recognized lossless RPC errors at signed instruction and account indices can release a reservation", () => {
+  const valid = (failure: unknown) => isTransactionFailure(failure, 3, 19);
+  for (const failure of [
+    "AccountInUse",
+    { DuplicateInstruction: "2" },
+    { InsufficientFundsForRent: { account_index: "18" } },
+    { ProgramExecutionTemporarilyRestricted: { account_index: "0" } },
+    { InstructionError: ["0", "InvalidAccountData"] },
+    { InstructionError: ["2", { Custom: "4294967295" }] },
+    parseRpcJson('{"InstructionError":[2,{"Custom":6110}]}'),
+  ])
+    expect(valid(failure)).toBe(true);
+  for (const failure of [
+    null,
+    undefined,
+    [],
+    false,
+    true,
+    "Success",
+    "Err",
+    "Rejected",
+    "InstructionError",
+    "Ok",
+    { Ok: null },
+    { Err: "AccountInUse" },
+    { Unknown: null },
+    { InstructionError: null },
+    { InstructionError: ["2", { Custom: "6107" }], Ok: null },
+    { DuplicateInstruction: "3" },
+    { DuplicateInstruction: "02" },
+    { InsufficientFundsForRent: { account_index: "19" } },
+    {
+      ProgramExecutionTemporarilyRestricted: {
+        account_index: "1",
+        extra: false,
+      },
+    },
+    { InstructionError: ["3", "InvalidArgument"] },
+    { InstructionError: ["2"] },
+    { InstructionError: ["2", "Custom"] },
+    { InstructionError: ["2", "Success"] },
+    { InstructionError: [2, "InvalidArgument"] },
+    { InstructionError: ["02", { Custom: "123" }] },
+    ...[
+      "-1",
+      "-0",
+      "1.1",
+      "1e4",
+      "02",
+      "4294967296",
+      4294967295,
+      {},
+      undefined,
+    ].map((Custom) => ({ InstructionError: ["0", { Custom }] })),
+    { InstructionError: ["0", { Custom: "0", reason: "extra" }] },
+  ])
+    expect(valid(failure)).toBe(false);
+  for (const invalid of [0, -1, 1.5, 257, NaN, Infinity]) {
+    expect(isTransactionFailure("AccountInUse", invalid, 1)).toBe(false);
+    expect(isTransactionFailure("AccountInUse", 1, invalid)).toBe(false);
+  }
+});
+
 const r = registry(),
   m = mandate(r);
 const jsonReply = (result: string, id = "1") =>
@@ -41,6 +105,41 @@ const reply = (result: string, id = "1") =>
 const token2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb";
 const rpc = (fetch: RpcFetch) =>
   new DevnetRpc("https://example.invalid/private?key=do-not-log", { fetch });
+
+test("signature history refuses contradictory legacy results, future slots and unknown errors", async () => {
+  const signature = base58.encode(new Uint8Array(64).fill(11));
+  const status = (fields: Record<string, unknown>) =>
+    rpc(async (_, init) =>
+      reply(
+        JSON.stringify({
+          context: { slot: 10 },
+          value: [{ slot: 10, confirmationStatus: "finalized", ...fields }],
+        }),
+        JSON.parse(String(init.body)).id,
+      ),
+    ).getSignatureStatus(signature);
+  const err = { InstructionError: [2, { Custom: 6110 }] };
+  expect(await status({ err: null, status: { Ok: null } })).toEqual({
+    slot: "10",
+    confirmationStatus: "finalized",
+    err: null,
+  });
+  expect((await status({ err, status: { Err: err } }))?.err).toEqual({
+    InstructionError: ["2", { Custom: "6110" }],
+  });
+  for (const fields of [
+    { err: null, slot: 11 },
+    { err: null, status: { Err: err } },
+    { err: null, status: { Ok: null, Err: err } },
+    { err, status: { Ok: null } },
+    { err, status: { Err: "AccountInUse" } },
+    { err, status: null },
+    { err: "Ok" },
+    { err: { InstructionError: [256, "InvalidArgument"] } },
+    { err: { InstructionError: [2, "Unknown"] } },
+  ])
+    await expect(status(fields)).rejects.toThrow();
+});
 
 function mint(address: string) {
   const d = new Uint8Array(82);

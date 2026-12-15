@@ -365,7 +365,10 @@ export function Evidence() {
               <ServiceHealth health={status.data} />
             ) : (
               <Notice>
-                {status.error} The owner can still use independent recovery.
+                {status.error}{" "}
+                <Link href="#recovery">
+                  <u>View recovery steps</u>
+                </Link>
               </Notice>
             )}
           </section>

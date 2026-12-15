@@ -99,9 +99,16 @@ export function move(entry: Entry, update: Update) {
   )
     return entry;
   if (entry.stage !== "prepared" && update.stage === "prepared") return entry;
+  // A status update must never replace the approved action or its rent quote,
+  // even if a caller supplies more fields than the Update type declares.
   return EntrySchema.parse({
     ...entry,
-    ...update,
+    stage: update.stage,
+    slot: update.slot,
+    returned: update.returned,
+    ...(update.lapsedAtFinalizedHeight === undefined
+      ? {}
+      : { lapsedAtFinalizedHeight: update.lapsedAtFinalizedHeight }),
     submittedAt: entry.submittedAt ?? update.submittedAt,
     updatedAt: Math.max(Date.now(), entry.updatedAt),
   });

@@ -2,21 +2,31 @@
  * Operator recovery rehearsal. No transaction can be submitted here.
  * Use only after every original worker and signer has stopped.
  */
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
   DEVNET_GENESIS_HASH,
   HashSchema,
+  MAX_EXECUTION_ATTEMPTS,
+  PositiveU64Schema,
   SignatureSchema,
   U64Schema,
+  type RegistryView,
 } from "@foliocash/contracts";
 import {
   DevnetRpc,
   decodeTransaction,
+  readExecutionReceipt,
+  sameBytes,
   verifyDeployment,
+  verifyRegistry,
   verifySignedTransaction,
 } from "@foliocash/sdk";
 import { readLaunch } from "@foliocash/service-auth";
-import { Jobs } from "../apps/worker/src/jobs";
+import { Jobs, type Job } from "../apps/worker/src/jobs";
+import { grantTx, verifyGrant } from "../apps/worker/src/grants";
+import { attemptTx } from "../apps/worker/src/relayer";
+import { validateFailure } from "../apps/worker/src/reconcile";
 import type { Chain } from "../apps/worker/src/chain";
 
 const holdSchema = z.object({
@@ -31,16 +41,18 @@ const quarantineSchema = holdSchema.extend({
 const anchorSchema = z.object({
   name: z.literal("prefund"),
   signature: SignatureSchema,
-  slot: U64Schema,
+  slot: PositiveU64Schema,
   state: z.literal("finalized"),
 });
 const signatureRow = z.object({
   signature: SignatureSchema,
-  slot: U64Schema,
+  slot: PositiveU64Schema,
   confirmationStatus: z.literal("finalized"),
+  err: z.unknown().refine((value) => value !== undefined),
 });
 type Anchor = z.infer<typeof anchorSchema>;
 type Reader = Pick<Chain, "assertDevnet" | "getLatestBlockhash" | "request">;
+type HistoryReader = Reader & Pick<Chain, "getAccount">;
 const auditPause = (code: string): never => {
   throw new RestoreError(code);
 };
@@ -51,6 +63,101 @@ function checkHold(jobs: Jobs, archive: string) {
   if (held.archiveSha256 !== HashSchema.parse(archive))
     auditPause("DIFFERENT_ARCHIVE");
   return held;
+}
+
+// A matching transaction cannot restore a lost user hash or repair the
+// uniqueness indexes that prevent a second claim or repeated execution.
+function checkReservations(jobs: Jobs) {
+  const b = jobs.budget;
+  const inconsistent = jobs.db
+    .query(
+      `
+    SELECT j.id FROM jobs j
+    LEFT JOIN grants g ON g.id=j.id
+    LEFT JOIN attempts a ON a.id=j.id
+    WHERE (j.kind='grant' AND (
+      a.id IS NOT NULL OR g.id IS NULL OR g.owner!=j.owner
+      OR g.registry_hash!=? OR length(g.user_hash)!=64 OR g.user_hash GLOB '*[^a-f0-9]*'
+      OR g.source_a!=? OR g.source_b!=? OR g.source_c!=? OR g.lamports!=?
+    )) OR (j.kind='attempt' AND (
+      g.id IS NOT NULL OR a.id IS NULL
+      OR a.mandate IS NOT json_extract(a.intent,'$.mandate.address')
+      OR j.owner IS NOT json_extract(a.intent,'$.mandate.owner')
+      OR a.sequence IS NOT json_extract(a.intent,'$.params.expectedSequence')
+      OR a.live!=(j.stage NOT IN ('failed','finalized'))
+      OR a.accepted!=(j.stage IN ('confirmed','finalized'))
+    )) LIMIT 1
+  `,
+    )
+    .get(b.registryHash, ...b.sourceAmounts, b.grantLamports);
+  if (inconsistent) auditPause("INCONSISTENT_RESERVATIONS");
+  // History only covers landed transactions. In particular a created grant
+  // with a zeroed charge would otherwise free funds for a second wallet.
+  for (const { id } of jobs.db
+    .query<{ id: string }, []>("SELECT id FROM jobs")
+    .all())
+    checkJobReservation(jobs, jobs.get(id));
+}
+function checkJobReservation(jobs: Jobs, j: Job) {
+  const p = j.progress,
+    b = jobs.budget;
+  const signature = "signature" in p ? p.signature : undefined;
+  const submittedAt = "submittedAt" in p ? p.submittedAt : undefined;
+  const broadcast = submittedAt !== undefined;
+  const amount = BigInt(j.reserved);
+  let charge = j.reserved;
+  if (p.stage === "failed") {
+    const code = p.error.code;
+    if (broadcast) {
+      if (code !== "CHAIN_REJECTION" || !p.slot)
+        auditPause("INCONSISTENT_RESERVATIONS");
+    } else {
+      // Only an unsigned failure or an expired, never-submitted attempt
+      // releases funds. Renewing an unsent grant retains its reservation.
+      if (
+        signature
+          ? j.kind !== "attempt" || code !== "UNSENT_EXPIRED"
+          : code !== "UNSIGNED_STALE" && code !== "UNSIGNED_PAUSED"
+      )
+        auditPause("INCONSISTENT_RESERVATIONS");
+      charge = "0";
+    }
+  }
+  if (
+    (j.kind === "grant"
+      ? amount !== BigInt(b.grantLamports) + BigInt(b.grantFeeAndRentLamports)
+      : amount === 0n || amount > BigInt(b.maxAttemptFeeLamports)) ||
+    j.charge !== charge ||
+    (broadcast
+      ? j.lastSendAt === null || j.lastSendAt < submittedAt
+      : j.lastSendAt !== null)
+  )
+    auditPause("INCONSISTENT_RESERVATIONS");
+  if (!signature) return;
+  const signed = jobs.db
+    .query<
+      {
+        bytes: Uint8Array;
+        reserved: string;
+        blockhash: string;
+        last_valid_height: string;
+      },
+      [string, string]
+    >(
+      "SELECT bytes, reserved, blockhash, last_valid_height FROM signed_identities WHERE signature=? AND job_id=?",
+    )
+    .get(signature, j.id);
+  if (
+    !signed ||
+    !j.bytes ||
+    !sameBytes(signed.bytes, j.bytes) ||
+    signed.blockhash !== decodeTransaction(j.bytes).message.recentBlockhash ||
+    ("blockhash" in p &&
+      (p.blockhash !== signed.blockhash ||
+        p.lastValidBlockHeight !== signed.last_valid_height)) ||
+    signed.reserved !== j.reserved
+  )
+    auditPause("SIGNED_IDENTITY_MISMATCH");
 }
 // data_version covers a second process or connection. total_changes also
 // catches a competing audit using this connection while RPC reads are pending.
@@ -83,9 +190,149 @@ export async function beginAudit(jobs: Jobs, rpc: Reader, archive: string) {
   };
 }
 
+async function verifyLanded(
+  jobs: Jobs,
+  rpc: HistoryReader,
+  registry: RegistryView,
+  tx: z.infer<typeof signatureRow>,
+  j: Job,
+) {
+  const b = jobs.budget;
+  const p = j.progress;
+  const bytes = j.bytes;
+  if (
+    !bytes ||
+    j.lastSendAt === null ||
+    !("submittedAt" in p) ||
+    p.submittedAt === undefined ||
+    p.signature !== tx.signature ||
+    j.lastSendAt < p.submittedAt
+  )
+    throw new RestoreError("BROADCAST_RECORD_INCOMPLETE");
+  const { message } = decodeTransaction(bytes);
+  if (
+    (p.stage !== "confirmed" &&
+      p.stage !== "finalized" &&
+      j.receipt !== null) ||
+    ("slot" in p &&
+      (p.slot !== tx.slot || (p.stage === "failed") !== (tx.err !== null)))
+  )
+    auditPause("LANDED_EFFECT_MISMATCH");
+
+  const raw = await rpc.request("getTransaction", [
+    tx.signature,
+    {
+      commitment: "finalized",
+      encoding: "base64",
+      maxSupportedTransactionVersion: 0,
+    },
+  ]);
+  const { meta } = z
+    .object({
+      slot: z.literal(tx.slot),
+      transaction: z.tuple([
+        z.literal(Buffer.from(bytes).toString("base64")),
+        z.literal("base64"),
+      ]),
+      meta: z.looseObject({
+        err: z.unknown(),
+        fee: PositiveU64Schema,
+      }),
+    })
+    .parse(raw);
+  if (
+    !isDeepStrictEqual(meta.err, tx.err) ||
+    ("status" in meta &&
+      !isDeepStrictEqual(
+        meta.status,
+        tx.err === null ? { Ok: null } : { Err: tx.err },
+      ))
+  )
+    auditPause("LANDED_EFFECT_MISMATCH");
+
+  // Verify the same finalized transaction observed above. Never refetch it
+  // mid-audit or depend on a wallet, current vault or open token account.
+  const snapshot: Pick<Chain, "getAccount" | "assertDevnet" | "request"> = {
+    assertDevnet: () => rpc.assertDevnet(),
+    getAccount: (address) =>
+      rpc.getAccount(address, {
+        commitment: "finalized",
+        minContextSlot: tx.slot,
+      }),
+    async request(method, args) {
+      if (
+        method !== "getTransaction" ||
+        args?.[0] !== tx.signature ||
+        (args[1] as { commitment?: unknown }).commitment !== "finalized"
+      )
+        auditPause("UNEXPECTED_AUDIT_READ");
+      return raw;
+    },
+  };
+  const intent = j.intent;
+  if (j.kind === "grant" && tx.err === null) {
+    // The normal grant verifier also reconstructs the exact signed transfer.
+    await verifyGrant(snapshot, registry, b, j, tx);
+    return;
+  }
+  if (
+    j.kind === "attempt" &&
+    (!intent ||
+      intent.mandate.owner !== j.owner ||
+      intent.mandate.accounting.sequence !== intent.params.expectedSequence ||
+      BigInt(intent.snapshot.contextSlot) > BigInt(tx.slot))
+  )
+    auditPause("SIGNED_IDENTITY_MISMATCH");
+  const expected =
+    j.kind === "grant"
+      ? grantTx(j.owner, registry, b, message.recentBlockhash)
+      : await attemptTx(
+          snapshot,
+          registry,
+          b,
+          intent!,
+          message.recentBlockhash,
+        );
+  if (
+    (await verifySignedTransaction(bytes, expected.message.serialize())) !==
+    tx.signature
+  )
+    auditPause("SIGNED_IDENTITY_MISMATCH");
+  if (tx.err !== null) {
+    validateFailure(
+      bytes,
+      meta,
+      tx.err,
+      j.kind === "grant" ? b.grantFeeAndRentLamports : j.reserved,
+      j.kind === "grant" ? b.grantTreasury : b.relayer,
+      registry,
+      j,
+    );
+    return;
+  }
+  if (!intent) throw new RestoreError("SIGNED_IDENTITY_MISMATCH");
+  const receipt = await readExecutionReceipt(snapshot, {
+    signature: tx.signature,
+    registry,
+    mandate: intent.mandate,
+    params: intent.params,
+    transactionBytes: bytes,
+    feeLimit: { payer: b.relayer, maxLamports: j.reserved },
+    commitment: "finalized",
+  });
+  if (
+    !receipt ||
+    receipt.slot !== tx.slot ||
+    ((p.stage === "confirmed" || p.stage === "finalized") &&
+      !isDeepStrictEqual(receipt, j.receipt))
+  )
+    auditPause("LANDED_EFFECT_MISMATCH");
+}
+
 async function verifyRole(
   jobs: Jobs,
-  rpc: Reader,
+  rpc: HistoryReader,
+  registry: RegistryView,
   anchor: Anchor,
   role: "grant" | "attempt",
   minimum: string,
@@ -101,6 +348,7 @@ async function verifyRole(
   const bySignature = new Map(records.map((row) => [row.signature, row.id]));
   const seen = new Set<string>();
   let before: string | undefined,
+    lastSlot: bigint | undefined,
     found = false;
   // Pagination must reach the signed launch funding transaction. A pruned
   // endpoint, repeated page or missing anchor is an inconclusive audit.
@@ -120,9 +368,15 @@ async function verifyRole(
         ]),
       );
     if (!rows.length) break;
+    for (const { slot } of rows) {
+      if (lastSlot !== undefined && BigInt(slot) > lastSlot)
+        auditPause("INCOMPLETE_HISTORY");
+      lastSlot = BigInt(slot);
+    }
     for (const tx of rows) {
       if (tx.signature === anchor.signature) {
         if (tx.slot !== anchor.slot) auditPause("PREFUND_SLOT_MISMATCH");
+        if (tx.err !== null) auditPause("PREFUND_RESULT_MISMATCH");
         found = true;
         break;
       }
@@ -133,60 +387,8 @@ async function verifyRole(
       // outside the service. A grant recipient cannot identify a lost user hash.
       if (!id) throw new RestoreError("ROLE_HISTORY_OUTSIDE_ARCHIVE");
       const j = jobs.get(id);
-      if (
-        !j.bytes ||
-        !j.lastSendAt ||
-        j.progress.stage === "prepared" ||
-        j.kind !== role
-      )
-        throw new RestoreError("BROADCAST_RECORD_INCOMPLETE");
-      if (
-        (await verifySignedTransaction(j.bytes)) !== tx.signature ||
-        decodeTransaction(j.bytes).message.staticAccountKeys[0].toBase58() !==
-          wallet
-      )
-        auditPause("SIGNED_IDENTITY_MISMATCH");
-      const data = z
-        .object({
-          slot: z.literal(tx.slot),
-          transaction: z.tuple([
-            z.literal(Buffer.from(j.bytes).toString("base64")),
-            z.literal("base64"),
-          ]),
-          meta: z.object({
-            err: z.unknown().refine((e) => e !== undefined),
-            fee: U64Schema,
-            preBalances: z.array(U64Schema).min(1),
-            postBalances: z.array(U64Schema).min(1),
-          }),
-        })
-        .parse(
-          await rpc.request("getTransaction", [
-            tx.signature,
-            {
-              commitment: "finalized",
-              encoding: "base64",
-              maxSupportedTransactionVersion: 0,
-            },
-          ]),
-        );
-      const { err, fee, preBalances, postBalances } = data.meta;
-      const debit = BigInt(preBalances[0]) - BigInt(postBalances[0]);
-      const min =
-        BigInt(fee) +
-        (role === "grant" && err === null
-          ? BigInt(jobs.budget.grantLamports)
-          : 0n);
-      if (
-        debit < min ||
-        debit > BigInt(j.charge) ||
-        ((err !== null || role === "attempt") && debit !== BigInt(fee)) ||
-        ("slot" in j.progress &&
-          j.progress.slot !== undefined &&
-          (j.progress.slot !== tx.slot ||
-            (j.progress.stage === "failed") !== (err !== null)))
-      )
-        auditPause("LANDED_EFFECT_MISMATCH");
+      if (j.kind !== role) auditPause("BROADCAST_RECORD_INCOMPLETE");
+      await verifyLanded(jobs, rpc, registry, tx, j);
       seen.add(tx.signature);
     }
     before = rows.at(-1)!.signature;
@@ -207,13 +409,27 @@ async function verifyRole(
 }
 export async function releaseAudit(
   jobs: Jobs,
-  rpc: Reader,
+  rpc: HistoryReader,
   archive: string,
   source: unknown,
+  registry: RegistryView,
 ) {
   const start = revision(jobs);
   const held = checkHold(jobs, archive);
   const anchor = anchorSchema.parse(source);
+  const r = verifyRegistry(registry);
+  if (r.registryHash !== jobs.budget.registryHash)
+    auditPause("DIFFERENT_DEPLOYMENT");
+  const grantsUsed = jobs.usage("grant"),
+    attemptsUsed = jobs.usage("attempt");
+  if (
+    grantsUsed.total > BigInt(jobs.budget.grantBudgetLamports) ||
+    grantsUsed.count > BigInt(jobs.budget.claimLimit) ||
+    attemptsUsed.total > BigInt(jobs.budget.relayerBudgetLamports) ||
+    attemptsUsed.signedOrReserved > MAX_EXECUTION_ATTEMPTS
+  )
+    auditPause("ARCHIVE_OVER_BUDGET");
+  checkReservations(jobs);
   const barrier = quarantineSchema.parse(jobs.read("restoreQuarantine"));
   if (
     held.archiveSha256 !== barrier.archiveSha256 ||
@@ -240,8 +456,15 @@ export async function releaseAudit(
     auditPause("STALE_FINALIZED_BANK");
   if (BigInt(height) <= BigInt(barrier.lastValidBlockHeight))
     auditPause("WAIT_FOR_FINALIZED_EXPIRY");
-  const grants = await verifyRole(jobs, rpc, anchor, "grant", absoluteSlot);
-  const attempts = await verifyRole(jobs, rpc, anchor, "attempt", absoluteSlot);
+  const grants = await verifyRole(jobs, rpc, r, anchor, "grant", absoluteSlot);
+  const attempts = await verifyRole(
+    jobs,
+    rpc,
+    r,
+    anchor,
+    "attempt",
+    absoluteSlot,
+  );
   const result = {
     status: "reconciled",
     archiveSha256: held.archiveSha256,
@@ -296,7 +519,7 @@ if (import.meta.main) {
       JSON.stringify(
         command === "--begin"
           ? await beginAudit(jobs, rpc, hash)
-          : await releaseAudit(jobs, rpc, hash, prefund[0]),
+          : await releaseAudit(jobs, rpc, hash, prefund[0], config.registry),
       ),
     );
   } catch (e) {

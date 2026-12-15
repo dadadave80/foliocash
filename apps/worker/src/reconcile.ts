@@ -1,7 +1,15 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { U64Schema, type RegistryView } from "@foliocash/contracts";
 import {
+  PositiveU64Schema,
+  U64Schema,
+  type RegistryView,
+} from "@foliocash/contracts";
+import {
+  decodeTransaction,
+  isTransactionFailure,
   readExecutionReceipt,
+  verifyRollbackTokens,
   verifySignedTransaction,
   verifyMandateAccount,
   type SignatureStatus,
@@ -11,11 +19,80 @@ import { grantTx, verifyGrant } from "./grants";
 import { attemptTx } from "./relayer";
 import type { Chain } from "./chain";
 
+const signatureStatus = z.strictObject({
+  slot: PositiveU64Schema,
+  confirmationStatus: z.enum(["processed", "confirmed", "finalized"]),
+  err: z.unknown().refine((e) => e !== undefined),
+});
+const nativeMeta = z.looseObject({
+  err: z.unknown().refine((e) => e !== undefined),
+  fee: PositiveU64Schema,
+  preBalances: z.array(U64Schema).max(256),
+  postBalances: z.array(U64Schema).max(256),
+});
+
+function shape(bytes: Uint8Array) {
+  const { message } = decodeTransaction(bytes);
+  const count = message.addressTableLookups.reduce(
+    (n, table) =>
+      n + table.writableIndexes.length + table.readonlyIndexes.length,
+    message.staticAccountKeys.length,
+  );
+  return { message, count, instructions: message.compiledInstructions.length };
+}
+
+/** Callers first authenticate the signed bytes, signature, slot and finality.
+ * A rejection can consume the payer's network fee and nothing else. */
+export function validateFailure(
+  bytes: Uint8Array,
+  meta: unknown,
+  expectedError: unknown,
+  maxFeeLamports: string,
+  payer: string,
+  registry: RegistryView,
+  job: Pick<Job, "owner" | "intent" | "kind">,
+) {
+  const m = nativeMeta.parse(meta);
+  const { message, count, instructions } = shape(bytes);
+  if (
+    !isTransactionFailure(m.err, instructions, count) ||
+    !isDeepStrictEqual(m.err, expectedError) ||
+    ("status" in m && !isDeepStrictEqual(m.status, { Err: expectedError }))
+  )
+    throw Error("Conflicting or malformed failure evidence");
+  const fee = BigInt(m.fee);
+  if (
+    message.staticAccountKeys[0].toBase58() !== payer ||
+    fee > BigInt(PositiveU64Schema.parse(maxFeeLamports)) ||
+    m.preBalances.length !== count ||
+    m.postBalances.length !== count ||
+    m.preBalances.some(
+      (n, i) => BigInt(n) - BigInt(m.postBalances[i]) !== (i === 0 ? fee : 0n),
+    )
+  )
+    throw Error("Unbudgeted transaction or unverified fee-only failure");
+
+  if ((job.kind === "attempt") !== !!job.intent)
+    throw Error("Missing signed rollback intent");
+  verifyRollbackTokens(
+    message,
+    m,
+    job.intent
+      ? {
+          kind: "execute",
+          registry,
+          mandate: job.intent.mandate,
+          params: job.intent.params,
+        }
+      : { kind: "grant", registry, owner: job.owner, treasury: payer },
+  );
+}
+
 async function history(
   rpc: Chain,
   j: Job,
   commitment: "finalized" | "confirmed",
-): Promise<SignatureStatus | null> {
+) {
   if (!j.bytes || !("signature" in j.progress) || !j.progress.signature)
     throw Error("No signed identity");
   const data = await rpc.request("getTransaction", [
@@ -25,31 +102,47 @@ async function history(
   if (data === null) return null;
   const result = z
     .object({
-      slot: U64Schema,
+      slot: PositiveU64Schema,
       transaction: z.tuple([
         z.literal(Buffer.from(j.bytes).toString("base64")),
         z.literal("base64"),
       ]),
-      meta: z.object({
-        err: z.unknown().refine((v) => v !== undefined),
-        fee: U64Schema,
-        preBalances: z.array(U64Schema).min(1),
-        postBalances: z.array(U64Schema).min(1),
-      }),
+      meta: nativeMeta,
     })
     .parse(data);
-  const { fee, preBalances, postBalances } = result.meta;
+  const { fee, preBalances, postBalances, err } = result.meta;
+  const { count } = shape(j.bytes);
   if (
+    preBalances.length !== count ||
+    postBalances.length !== count ||
     BigInt(fee) > BigInt(j.reserved) ||
-    ((result.meta.err !== null || j.kind === "attempt") &&
-      BigInt(preBalances[0]) - BigInt(postBalances[0]) !== BigInt(fee))
+    ("status" in result.meta &&
+      !isDeepStrictEqual(
+        result.meta.status,
+        err === null ? { Ok: null } : { Err: err },
+      ))
   )
-    throw Error("Unbudgeted transaction");
+    throw Error("Inconsistent transaction evidence");
   return {
-    slot: result.slot,
-    confirmationStatus: commitment,
-    err: result.meta.err,
+    data,
+    meta: result.meta,
+    status: { slot: result.slot, confirmationStatus: commitment, err },
   };
+}
+
+async function verifyIntent(jobs: Jobs, rpc: Chain, r: RegistryView, j: Job) {
+  if (
+    !j.bytes ||
+    !("blockhash" in j.progress) ||
+    (j.kind === "attempt"
+      ? !j.intent || j.intent.mandate.owner !== j.owner
+      : j.intent !== null)
+  )
+    throw Error("Missing signed intent");
+  const expected = j.intent
+    ? await attemptTx(rpc, r, jobs.budget, j.intent, j.progress.blockhash)
+    : grantTx(j.owner, r, jobs.budget, j.progress.blockhash);
+  await verifySignedTransaction(j.bytes, expected.message.serialize());
 }
 
 async function settle(
@@ -57,25 +150,61 @@ async function settle(
   rpc: Chain,
   r: RegistryView,
   j: Job,
-  status: SignatureStatus,
+  observed: SignatureStatus,
+  snapshot?: Awaited<ReturnType<typeof history>>,
 ) {
   if (!j.bytes || !("signature" in j.progress) || !j.progress.signature)
     throw Error("Missing signed identity");
+  const status = signatureStatus.parse(observed);
   const stage = status.confirmationStatus;
+  if (status.err !== null && stage !== "finalized") return jobs.unknown(j.id);
   if (stage === "processed") return j;
+  const record = snapshot ?? (await history(rpc, j, stage));
+  if (
+    !record ||
+    !isDeepStrictEqual(record.status, status) ||
+    (j.intent && BigInt(status.slot) < BigInt(j.intent.snapshot.contextSlot))
+  )
+    throw Error("Missing or conflicting transaction or failure evidence");
   if (status.err !== null) {
-    if (stage !== "finalized") return jobs.unknown(j.id);
-    const failed = await history(rpc, j, "finalized");
-    if (!failed || failed.slot !== status.slot || failed.err === null)
-      throw Error("Missing final failure evidence");
+    const grant = j.kind === "grant";
+    validateFailure(
+      j.bytes,
+      record.meta,
+      status.err,
+      grant ? jobs.budget.grantFeeAndRentLamports : j.reserved,
+      grant ? jobs.budget.grantTreasury : jobs.budget.relayer,
+      r,
+      j,
+    );
+    await verifyIntent(jobs, rpc, r, j);
     return jobs.fail(j.id, "CHAIN_REJECTION", status.slot);
   }
+  // Both success verifiers must consume the exact response matched above.
+  const signature = j.progress.signature;
+  const evidence: Pick<Chain, "assertDevnet" | "getAccount" | "request"> = {
+    assertDevnet: () => rpc.assertDevnet(),
+    getAccount: (...args) => rpc.getAccount(...args),
+    async request(method, params) {
+      if (
+        method !== "getTransaction" ||
+        params?.[0] !== signature ||
+        !isDeepStrictEqual(params[1], {
+          commitment: stage,
+          encoding: "base64",
+          maxSupportedTransactionVersion: 0,
+        })
+      )
+        throw Error("Transaction evidence request changed");
+      return record.data;
+    },
+  };
   if (j.kind === "grant") {
-    await verifyGrant(rpc, r, jobs.budget, j, status);
+    await verifyGrant(evidence, r, jobs.budget, j, status);
     return jobs.land(j.id, stage, status.slot, null);
   }
   if (!j.intent) throw Error("Missing attempt terms");
-  const receipt = await readExecutionReceipt(rpc, {
+  const receipt = await readExecutionReceipt(evidence, {
     signature: j.progress.signature,
     registry: r,
     mandate: j.intent.mandate,
@@ -106,15 +235,22 @@ export async function reconcile(
     throw Error("Corrupt signed identity");
   await rpc.assertDevnet();
   try {
-    const status =
-      (await rpc.getSignatureStatus(p.signature)) ??
-      (p.stage === "prepared"
-        ? null
-        : ((await history(rpc, j, "finalized")) ??
-          (await history(rpc, j, "confirmed"))));
-    if (status) {
+    const observed = await rpc.getSignatureStatus(p.signature);
+    const snapshot =
+      observed === null
+        ? ((await history(rpc, j, "finalized")) ??
+          (await history(rpc, j, "confirmed")))
+        : null;
+    if (observed !== null || snapshot) {
       if (p.stage === "prepared") throw Error("Unjournaled submission");
-      return await settle(jobs, rpc, r, j, status);
+      return await settle(
+        jobs,
+        rpc,
+        r,
+        j,
+        observed === null ? snapshot!.status : observed,
+        snapshot,
+      );
     }
     if (p.stage === "confirmed") return jobs.unknown(id);
     const height = U64Schema.parse(
@@ -137,22 +273,24 @@ export async function reconcile(
     }
     if (!maySend || (j.lastSendAt !== null && now - j.lastSendAt < 15000))
       return j;
-    const expected = j.intent
-      ? await attemptTx(rpc, r, jobs.budget, j.intent, p.blockhash)
-      : grantTx(j.owner, r, jobs.budget, p.blockhash);
-    await verifySignedTransaction(j.bytes, expected.message.serialize());
+    await verifyIntent(jobs, rpc, r, j);
     if (j.intent) {
       const { mandate, params } = j.intent;
       const state = await rpc.getAccount(mandate.address, {
         commitment: "confirmed",
         minContextSlot: j.intent.snapshot.contextSlot,
       });
+      const current =
+        state === null ? null : verifyMandateAccount(state, mandate.address, r);
       if (
-        !state ||
+        state &&
+        BigInt(state.contextSlot) < BigInt(j.intent.snapshot.contextSlot)
+      )
+        throw Error("Stale mandate evidence");
+      if (
+        state === null ||
         BigInt(state.contextSlot) > BigInt(params.validUntilSlot) ||
-        JSON.stringify(
-          verifyMandateAccount(state, mandate.address, r).accounting,
-        ) !== JSON.stringify(mandate.accounting)
+        !isDeepStrictEqual(current, mandate)
       ) {
         if (p.stage === "prepared") return jobs.expireUnsent(id);
         return jobs.unknown(id);
@@ -162,7 +300,9 @@ export async function reconcile(
     if ((await rpc.send(j.bytes)) !== p.signature)
       throw Error("RPC signature mismatch");
     const after = await rpc.getSignatureStatus(p.signature);
-    return after ? await settle(jobs, rpc, r, sending, after) : sending;
+    return after === null
+      ? sending
+      : await settle(jobs, rpc, r, sending, after);
   } catch (e) {
     jobs.unknown(id);
     throw e;

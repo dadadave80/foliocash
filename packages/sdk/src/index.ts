@@ -11,6 +11,8 @@ export * from "./decimals";
 export * from "./errors";
 export * from "./reader";
 export * from "./transaction";
+export { isTransactionFailure } from "./transaction-error";
+export { verifyRollbackTokens, type RollbackAction } from "./rollback";
 export {
   DevnetRpc,
   isStaleRejection,

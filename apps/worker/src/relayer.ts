@@ -23,7 +23,7 @@ import { Jobs, type AttemptIntent } from "./jobs";
 
 export type Signers = { planner: Keypair; relayer: Keypair; treasury: Keypair };
 export async function attemptTx(
-  rpc: Chain,
+  rpc: Pick<Chain, "getAccount">,
   r: RegistryView,
   b: LaunchBudget,
   intent: AttemptIntent,

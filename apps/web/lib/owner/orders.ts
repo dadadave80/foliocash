@@ -39,6 +39,9 @@ export const ActionSchema = z.discriminatedUnion("kind", [
     params: CreateMandateParamsSchema,
     config: DevnetConfigSchema,
     lookupTableAddress: AddressSchema.nullable(),
+    // Internal to the owner journal. Earlier approvals retained only the
+    // combined rent ceiling. Bind new quotes to the journal's action check.
+    ataRentLamports: PositiveU64Schema.optional(),
   }),
   z.strictObject({ kind: z.literal("cancel"), mandate: MandateViewSchema }),
   z.strictObject({
@@ -175,8 +178,10 @@ async function costs(
   ]);
   const fee = readUnsigned(object(quote).value);
   ensure(
-    fee > 0n,
-    "The network fee could not be verified. Refresh your review.",
+    fee > 0n &&
+      (!count || ata > 0n) &&
+      (action.kind !== "create" || mandate > 0n),
+    "The network fee or rent could not be verified. Refresh your review.",
   );
   const maximum = fee + mandate + BigInt(count) * ata;
   // Recovery may return token account rent in the same transaction. A successful
@@ -186,7 +191,14 @@ async function costs(
       BigInt(account.lamports) >= (action.kind === "create" ? maximum : fee),
     "Add devnet SOL to cover the network fee and required account deposits.",
   );
-  return { feeLamports: String(fee), maximumDebitLamports: String(maximum) };
+  return {
+    action:
+      action.kind === "create"
+        ? { ...action, ataRentLamports: String(ata) }
+        : action,
+    feeLamports: String(fee),
+    maximumDebitLamports: String(maximum),
+  };
 }
 
 export { routeState };
@@ -253,7 +265,6 @@ export async function verifyCreate(
   );
   return {
     ...fees,
-    action,
     blockhash: build.blockhash,
     contextSlot: build.contextSlot,
     lastValidBlockHeight: build.lastValidBlockHeight,
@@ -305,7 +316,7 @@ export async function prepareReturn(
     tx.message.serialize(),
     validity.contextSlot,
   );
-  return { ...fees, ...validity, action, unsigned: tx.serialize() };
+  return { ...fees, ...validity, unsigned: tx.serialize() };
 }
 export async function verifyPrompt(rpc: BrowserRpc, order: Order) {
   await rpc.assertDevnet();

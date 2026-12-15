@@ -21,6 +21,7 @@ import {
   type MultipleAccounts,
 } from "./reader";
 import { decodeTransaction, verifySignedTransaction } from "./transaction";
+import { isTransactionFailure } from "./transaction-error";
 
 export type RpcFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type SignatureStatus = {
@@ -58,7 +59,13 @@ export function isStaleRejection(
   err: unknown,
   logs: unknown,
 ): boolean {
-  if (!err || typeof err !== "object" || !Array.isArray(logs)) return false;
+  if (
+    !err ||
+    typeof err !== "object" ||
+    !Array.isArray(logs) ||
+    !isTransactionFailure(err, index + 1, 1)
+  )
+    return false;
   const instruction = record(err).InstructionError;
   if (
     !Array.isArray(instruction) ||
@@ -298,7 +305,7 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
     };
   }
   async getSignatureStatus(signature: string): Promise<SignatureStatus | null> {
-    const { value } = context(
+    const { value, contextSlot } = context(
       await this.request("getSignatureStatuses", [
         [SignatureSchema.parse(signature)],
         { searchTransactionHistory: true },
@@ -310,16 +317,21 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
       "Expected one signature status",
     );
     if (value[0] === null) return null;
-    const { slot, confirmationStatus, err } = record(value[0]);
+    const { slot, confirmationStatus, err, status } = record(value[0]);
+    const observedSlot = U64Schema.parse(slot);
     invariant(
-      err !== undefined &&
+      BigInt(observedSlot) <= BigInt(contextSlot) &&
+        (err === null || isTransactionFailure(err, 256, 256)) &&
+        (status === undefined ||
+          JSON.stringify(status) ===
+            JSON.stringify(err === null ? { Ok: null } : { Err: err })) &&
         (confirmationStatus === "processed" ||
           confirmationStatus === "confirmed" ||
           confirmationStatus === "finalized"),
       "MALFORMED_RPC",
       "Unknown signature state",
     );
-    return { slot: U64Schema.parse(slot), confirmationStatus, err };
+    return { slot: observedSlot, confirmationStatus, err };
   }
   async simulate(
     bytes: Uint8Array,

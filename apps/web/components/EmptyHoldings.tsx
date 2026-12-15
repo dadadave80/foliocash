@@ -63,7 +63,7 @@ function Folio() {
   );
 }
 export function EmptyHoldings({ config }: { config: DevnetConfig | null }) {
-  const { delayed } = useWallet();
+  const { configured, delayed } = useWallet();
   return (
     <section className="panel holdings signed-out">
       <h2>Wallet holdings</h2>
@@ -74,7 +74,9 @@ export function EmptyHoldings({ config }: { config: DevnetConfig | null }) {
           <p>
             {delayed
               ? "You can save a draft now. Reload to retry sign-in and see your holdings."
-              : "Sign in to check balances and choose which assets to protect."}
+              : configured
+                ? "Use email, Google, or an installed Phantom or Solflare wallet."
+                : "Sign in to check balances and choose which assets to protect."}
           </p>
           <WalletButton label="Sign in" kind="secondary small" />
         </div>

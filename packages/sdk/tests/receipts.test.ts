@@ -250,6 +250,21 @@ test("legacy and v0 receipts bind signed message, prefix, nested swaps and only 
     ).toBeNull();
   }
 });
+test("execution receipts reject an extra payer token row or unexpected lookup keys", async () => {
+  for (const v0 of [true, false]) {
+    const { result, read } = await fixture(v0);
+    for (const rows of [
+      result.meta.preTokenBalances,
+      result.meta.postTokenBalances,
+    ]) {
+      rows.push({ ...rows[0], accountIndex: "0" });
+      await expect(read()).rejects.toThrow();
+      rows.pop();
+    }
+    result.meta.loadedAddresses.writable.push(payer.publicKey.toBase58());
+    await expect(read()).rejects.toThrow();
+  }
+});
 test("a dedicated relayer requires positive bounded fees and no other native effects across all resolved keys", async () => {
   const { rpc, req, result, keys } = await fixture();
   const feeLimit = { payer: payer.publicKey.toBase58(), maxLamports: "10000" };

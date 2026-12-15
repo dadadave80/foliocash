@@ -196,6 +196,15 @@ async function resolvedKeys(
       );
       keys.push(...expected);
     }
+  } else if ("loadedAddresses" in meta) {
+    const loaded = record(meta.loadedAddresses);
+    requireReceipt(
+      Array.isArray(loaded.writable) &&
+        loaded.writable.length === 0 &&
+        Array.isArray(loaded.readonly) &&
+        loaded.readonly.length === 0,
+      "Unexpected lookup accounts",
+    );
   }
   requireReceipt(distinct(keys), "Transaction key alias");
   return keys;
@@ -299,7 +308,7 @@ function checkTokenBalances(
   ) => {
     const idx = keys.indexOf(address);
     requireReceipt(
-      Array.isArray(rows) && idx >= 0,
+      Array.isArray(rows) && rows.length === 1 + 3 * p.legs.length && idx >= 0,
       "Missing transaction token balances",
     );
     const entries = rows
