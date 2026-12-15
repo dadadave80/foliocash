@@ -240,6 +240,55 @@ test("input, target, runtime and credential drift are rejected before the first 
   }
 });
 
+test("configuration refusals disclose only a fixed stage and never use the network", async () => {
+  const reference = "${{synthetic-private.SECRET_ACCESS_KEY}}";
+  const cases: [string, Record<string, string | undefined>][] = [
+    ["worker_volume", { RAILWAY_VOLUME_ID: randomUUID() }],
+    ["worker_identity", { RAILWAY_DEPLOYMENT_ID: "synthetic-invalid" }],
+    ["worker_identity", { RAILWAY_ENVIRONMENT_NAME: "test" }],
+    ["worker_extra_setting", { UNEXPECTED_PRIVATE_NAME: "synthetic" }],
+    ["worker_extra_setting", { RELAYER_KEYPAIR_PATH: "forbidden", EXTRA: "" }],
+    ["worker_extra_empty_setting", { RAILWAY_TOKEN: "" }],
+    ["backup_target", { FOLIOCASH_BACKUP_S3_BUCKET: "wrong" }],
+    ["backup_target", { FOLIOCASH_BACKUP_S3_ENDPOINT: undefined }],
+    ["backup_access_id", { FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID: "" }],
+    ["backup_secret", { FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY: undefined }],
+    [
+      "backup_secret",
+      { FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY: "a".repeat(513) },
+    ],
+    ["backup_secret", { FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY: "not visible" }],
+    ["backup_reference", { FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY: reference }],
+    ["backup_reference", { FOLIOCASH_BACKUP_S3_ENDPOINT: reference }],
+    ["helius_http", { SOLANA_RPC_URL: env.SOLANA_RPC_URL + "#fragment" }],
+    ["helius_ws", { SOLANA_WS_URL: "wss://api.devnet.solana.com" }],
+    ["helius_pair", { SOLANA_WS_URL: env.SOLANA_WS_URL + "another" }],
+    ["coingecko_key", { COINGECKO_PRO_API_KEY: "wrong shape" }],
+    ["coingecko_key", { COINGECKO_PRO_API_KEY: undefined }],
+  ];
+  for (const [stage, changes] of cases) {
+    const { params, calls } = setup();
+    const result = await probeHost({ ...params, env: { ...env, ...changes } });
+    expect(result).toEqual({ status: "providers_unconfirmed", stage });
+    expect(calls).toEqual([]);
+  }
+});
+
+test("provider requests require all sensitive settings removed, even if deletion fails silently", async () => {
+  const { params, calls } = setup();
+  const settings = new Proxy(params.env, {
+    deleteProperty(target, name) {
+      if (name === "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY") return true;
+      return Reflect.deleteProperty(target, name);
+    },
+  });
+  expect(await probeHost({ ...params, env: settings })).toEqual({
+    status: "providers_unconfirmed",
+    stage: "worker_cleanup",
+  });
+  expect(calls).toEqual([]);
+});
+
 test("errors and untrusted provider data are reduced to a stage, with no retry or fallback", async () => {
   const blocked = setup();
   blocked.params.rpc = async () => {

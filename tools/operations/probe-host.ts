@@ -48,47 +48,107 @@ const required = [
 ];
 type Env = Record<string, string | undefined>;
 
+// Only a fixed check name can leave this process. Do not return variable names,
+// credentials, lengths, validation details or exception messages.
+type WorkerCheck =
+  | "worker_volume"
+  | "worker_identity"
+  | "worker_extra_setting"
+  | "worker_extra_empty_setting"
+  | "backup_target"
+  | "backup_access_id"
+  | "backup_secret"
+  | "backup_reference"
+  | "helius_http"
+  | "helius_ws"
+  | "helius_pair"
+  | "coingecko_key"
+  | "worker_cleanup";
+
 function providers(
   env: Env,
   mounts: string,
   uid: number | undefined,
   target: string,
   bucket: string,
+  checking: (check: WorkerCheck) => void,
 ) {
+  checking("worker_volume");
   verifiedVolume(env, mounts, target);
+  checking("worker_identity");
   z.uuid().parse(env.RAILWAY_DEPLOYMENT_ID);
-  const extras = unexpectedSetupVariables(env, true);
   if (
     uid === undefined ||
     !Number.isSafeInteger(uid) ||
     uid <= 0 ||
     env.RAILWAY_ENVIRONMENT !== "production" ||
-    env.RAILWAY_ENVIRONMENT_NAME !== env.RAILWAY_ENVIRONMENT ||
-    extras.length !== required.length ||
-    !required.every(
-      (n) => extras.includes(n) && /^[!-~]{1,512}$/.test(env[n]!),
-    ) ||
+    env.RAILWAY_ENVIRONMENT_NAME !== env.RAILWAY_ENVIRONMENT
+  )
+    throw Error();
+
+  checking("worker_extra_setting");
+  const extras = unexpectedSetupVariables(env, true);
+  const unknown = extras.filter((n) => !required.includes(n));
+  if (unknown.length) {
+    if (unknown.every((n) => env[n] === ""))
+      checking("worker_extra_empty_setting");
+    throw Error();
+  }
+  function setting(name: string) {
+    const value = env[name];
+    if (
+      !extras.includes(name) ||
+      typeof value !== "string" ||
+      !/^[!-~]{1,512}$/.test(value)
+    )
+      throw Error();
+    if (storage.includes(name) && /^\$\{\{.*\}\}$/.test(value)) {
+      checking("backup_reference");
+      throw Error();
+    }
+    return value;
+  }
+
+  checking("backup_target");
+  if (
     sha(
       JSON.stringify([
         "FolioCash:storage-target:v1",
-        env.FOLIOCASH_BACKUP_S3_ENDPOINT,
-        env.FOLIOCASH_BACKUP_S3_BUCKET,
+        setting("FOLIOCASH_BACKUP_S3_ENDPOINT"),
+        setting("FOLIOCASH_BACKUP_S3_BUCKET"),
       ]),
     ) !== bucket
   )
     throw Error();
-  const http = env.SOLANA_RPC_URL!,
-    ws = env.SOLANA_WS_URL!,
-    key = env.COINGECKO_PRO_API_KEY!;
+  checking("backup_access_id");
+  setting("FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID");
+  checking("backup_secret");
+  setting("FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY");
+
+  checking("helius_http");
+  const http = setting("SOLANA_RPC_URL");
   if (
     !/^https:\/\/devnet\.helius-rpc\.com\/\?api-key=[A-Za-z0-9_-]{1,256}$/.test(
       http,
-    ) ||
-    ws !== "wss:" + http.slice(6) ||
-    !/^[A-Za-z0-9_-]{1,256}$/.test(key)
+    )
   )
     throw Error();
+  checking("helius_ws");
+  const ws = setting("SOLANA_WS_URL");
+  if (
+    !/^wss:\/\/devnet\.helius-rpc\.com\/\?api-key=[A-Za-z0-9_-]{1,256}$/.test(
+      ws,
+    )
+  )
+    throw Error();
+  checking("helius_pair");
+  if (ws !== "wss:" + http.slice(6)) throw Error();
+  checking("coingecko_key");
+  const key = setting("COINGECKO_PRO_API_KEY");
+  if (!/^[A-Za-z0-9_-]{1,256}$/.test(key)) throw Error();
+  checking("worker_cleanup");
   for (const name of required) delete env[name];
+  if (required.some((name) => env[name] !== undefined)) throw Error();
   return { http, ws, key };
 }
 
@@ -152,8 +212,16 @@ export async function probeHost({
       throw Error();
     const launch = providerInput.parse(JSON.parse(input));
     if (JSON.stringify(launch) !== input) throw Error();
-    stage = "worker";
-    const { http, ws, key } = providers(env, mounts, uid, target, bucket);
+    const { http, ws, key } = providers(
+      env,
+      mounts,
+      uid,
+      target,
+      bucket,
+      (check) => {
+        stage = check;
+      },
+    );
     stage = "devnet";
     const slots = z
       .strictObject({

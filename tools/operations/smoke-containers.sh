@@ -405,10 +405,16 @@ provider_args=("${metadata_only[@]}" "${mount[@]}" --env RAILWAY_BETA_ENABLE_RUN
   --env FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID=synthetic --env FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=testing-only
   --env "SOLANA_RPC_URL=https://devnet.helius-rpc.com/?api-key=synthetic"
   --env "SOLANA_WS_URL=wss://devnet.helius-rpc.com/?api-key=synthetic" --env COINGECKO_PRO_API_KEY=fake-price-key)
-rejected=0
-denied=$(docker run --rm "${provider_args[@]}" --env RELAYER_KEYPAIR_PATH=forbidden "$id-providers:test") || rejected=$?
-test "$rejected" = 1
-test "$denied" = '{"status":"providers_unconfirmed","stage":"worker"}'
+check_provider_refusal() {
+  local rejected=0 denied
+  denied=$(docker run --rm "${provider_args[@]}" --env "$1" "$id-providers:test") || rejected=$?
+  test "$rejected" = 1
+  test "$denied" = "{\"status\":\"providers_unconfirmed\",\"stage\":\"$2\"}"
+}
+check_provider_refusal RELAYER_KEYPAIR_PATH=forbidden worker_extra_setting
+check_provider_refusal FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY= backup_secret
+check_provider_refusal "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=\${{synthetic.SECRET_ACCESS_KEY}}" backup_reference
+check_provider_refusal 'SOLANA_WS_URL=wss://devnet.helius-rpc.com/?api-key=different' helius_pair
 provider_entry=()
 while IFS= read -r arg; do
   if [[ -n $arg ]]; then provider_entry+=("$arg"); fi
