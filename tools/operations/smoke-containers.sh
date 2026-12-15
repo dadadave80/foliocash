@@ -19,6 +19,7 @@ cleanup() {
       network) docker network rm "$net" >/dev/null || failed=1 ;;
       volume) docker volume rm "$volume" >/dev/null || failed=1 ;;
       providers-image) docker image rm "$id-providers:test" >/dev/null || failed=1 ;;
+      sample-read-image) docker image rm "$id-sample-read:test" >/dev/null || failed=1 ;;
       save-image) docker image rm "$id-save:test" >/dev/null || failed=1 ;;
       verify-image) docker image rm "$id-verify:test" >/dev/null || failed=1 ;;
       test-bucket) docker container rm -f "$id-bucket" >/dev/null || failed=1 ;;
@@ -61,6 +62,7 @@ env -i PATH="$PATH" bun --no-env-file -e '
                       "tools/operations/inspect-volume.ts", "tools/operations/volume-environment.ts",
                       "tools/operations/metadata-volume.ts", "tools/operations/empty-settings.ts", "tools/operations/probe-host.ts",
                       "tools/operations/probe-host-rpc.ts", "tools/operations/stage-provider-check.ts",
+                      "tools/operations/read-sample.ts", "tools/operations/stage-sample-read.ts",
                       "tools/stage-handoff.ts", "tools/handoff-journal.ts", "tools/operations/journal-handoff.ts"])
       assert.ok(!files.has(p), "Unexpected operator tool " + p);
     assert.ok(files.get("Dockerfile")?.equals(readFileSync("Dockerfile." + role)));
@@ -409,6 +411,55 @@ docker exec "$id-bucket" bun --no-env-file -e '
   assert.deepEqual(await (await fetch("http://127.0.0.1:4501/counts")).json(),{puts:1,gets:2});
 '
 echo "Two isolated deployments verified one encrypted WAL snapshot, two downloads, a held restore and empty mount."
+
+# A third process only reads the same synthetic ciphertext. The fixture
+# transport sees all requests and never passes them to an external network.
+archive=$(printf '%s' "$attempt" | bun --no-env-file -e 'console.log((await Bun.stdin.json()).archiveSha256)')
+size=$(printf '%s' "$attempt" | bun --no-env-file -e 'console.log((await Bun.stdin.json()).bytes)')
+mkdir -m 700 "$stage/sample-read"
+# These disposable pins come from the running local fixture, never the private
+# installation's historical record required by the operator CLI.
+env -i PATH="$PATH" bun --no-env-file -e '
+  import {stagePayload} from "./tools/operations/release";
+  import {sampleReadPayload} from "./tools/operations/stage-sample-read";
+  const [dir,...args]=process.argv.slice(1);
+  const {payload,receipt}=sampleReadPayload(args);
+  stagePayload(dir,payload);
+  console.log(JSON.stringify(receipt));
+' "$stage/sample-read" "$target" "$bucket_pin" "$run" "$archive" "$size"
+docker build --network none --tag "$id-sample-read:test" "$stage/sample-read"
+created+=(sample-read-image)
+test "$(docker image inspect --format='{{.Config.User}}' "$id-sample-read:test")" = bun
+read_args=("${sample_args[@]}" --env RAILWAY_GIT_REPO_OWNER= --env SOLANA_RPC_URL=unread \
+  --env SOLANA_WS_URL=unread --env COINGECKO_PRO_API_KEY=unread)
+for extra in 'RAILWAY_GIT_REPO_OWNER=other' "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=\${{sample.SECRET}}" \
+  'PLANNER_KEYPAIR_PATH=unused' 'RAILWAY_PRIVATE_UNKNOWN='; do
+  blocked=0
+  failed_read=$(docker run --rm "${read_args[@]}" --env "$extra" "$id-sample-read:test" 2>&1) || blocked=$?
+  test "$blocked" = 1
+  test "$failed_read" = '{"status":"sample_unconfirmed","stage":"settings"}'
+done
+entry=()
+while IFS= read -r arg; do
+  if [[ -n $arg ]]; then entry+=("$arg"); fi
+done < <(docker image inspect --format '{{range .Config.Entrypoint}}{{println .}}{{end}}' "$id-sample-read:test")
+test "${entry[0]}" = bun
+test "${entry[1]}" = --no-env-file
+test "${entry[2]}" = /app/read-sample.ts
+sample_read=$(docker run --rm "${read_args[@]}" --entrypoint bun \
+  "$id-sample-read:test" --no-env-file --preload /test.mjs "${entry[@]:2}")
+printf '%s' "$sample_read" | bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  const [installationTargetSha256,bucketTargetSha256,archiveSha256,bytes]=process.argv.slice(1);
+  assert.deepEqual(await Bun.stdin.json(),{status:"sample_read",installationTargetSha256,
+    bucketTargetSha256,archiveSha256,bytes:Number(bytes),gets:1});
+' "$target" "$bucket_pin" "$archive" "$size"
+docker exec "$id-bucket" bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  assert.deepEqual(await (await fetch("http://127.0.0.1:4501/counts")).json(),{puts:1,gets:3});
+'
+inspect_disposable_volume empty --user bun
+echo "Private sample reader rejected four settings changes and verified one extra GET without a write."
 
 # Verify the provider image and both transport boundaries without egress.
 mkdir -m 700 "$stage/providers"

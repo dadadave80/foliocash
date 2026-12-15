@@ -11,12 +11,17 @@ export async function downloadArchive(
   client: Bun.S3Client,
   name: string,
   sha256: string,
+  expectedBytes?: number,
 ): Promise<Buffer> {
   try {
     if (
       typeof name !== "string" ||
       typeof sha256 !== "string" ||
-      objectName.exec(name)?.[1] !== sha256
+      objectName.exec(name)?.[1] !== sha256 ||
+      (expectedBytes !== undefined &&
+        (!Number.isSafeInteger(expectedBytes) ||
+          expectedBytes <= 44 ||
+          expectedBytes > MAX_HANDOFF_BYTES))
     )
       throw Error("INVALID_ARCHIVE_KEY");
     const response = await fetch(
@@ -42,6 +47,7 @@ export async function downloadArchive(
         (marker !== null && marker !== "false") ||
         !n ||
         !/^[1-9]\d{0,6}$/.test(n) ||
+        (expectedBytes !== undefined && n !== String(expectedBytes)) ||
         Number(n) <= 44 ||
         Number(n) > MAX_HANDOFF_BYTES ||
         !response.body

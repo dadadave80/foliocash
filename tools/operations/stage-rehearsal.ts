@@ -27,7 +27,9 @@ const required = new Set([
   ...contracts,
 ]);
 
-export async function rehearsalPayload(args: string[]) {
+// The original Dockerfile commits to the private run ID. Reproduce exactly
+// these bytes when authenticating a later read of the same rehearsal sample.
+export function rehearsalDockerfile(args: string[]) {
   const [operation, target, bucket, run, expectedReceipt] = z
     .union([
       z.tuple([z.literal("save"), pin, pin, pin]),
@@ -35,18 +37,8 @@ export async function rehearsalPayload(args: string[]) {
     ])
     .parse(args);
   if (new Set([target, bucket, run]).size !== 3) throw Error("PINS_REQUIRED");
-  const root = process.cwd();
-  const from = pinnedBase(root);
-  const migration = readFileSync(
-    safePath(root, "apps/worker/migrations/001_initial.sql"),
-  );
-  const code = await maintenanceCode(
-    root,
-    "tools/operations/rehearse-storage.ts",
-    required,
-  );
   const recipe = [
-    from,
+    pinnedBase(process.cwd()),
     "WORKDIR /app/tools/operations",
     "COPY rehearsal.mjs ./",
     "COPY 001_initial.sql ../migrations/",
@@ -65,9 +57,24 @@ export async function rehearsalPayload(args: string[]) {
       ]),
     "",
   ].join("\n");
+  return Buffer.from(recipe);
+}
+
+export async function rehearsalPayload(args: string[]) {
+  const recipe = rehearsalDockerfile(args);
+  const [operation, target, bucket, run, expectedReceipt] = args;
+  const root = process.cwd();
+  const migration = readFileSync(
+    safePath(root, "apps/worker/migrations/001_initial.sql"),
+  );
+  const code = await maintenanceCode(
+    root,
+    "tools/operations/rehearse-storage.ts",
+    required,
+  );
   const payload = new Map([
     ["001_initial.sql", migration],
-    ["Dockerfile", Buffer.from(recipe)],
+    ["Dockerfile", recipe],
     ["rehearsal.mjs", Buffer.from(code)],
   ]);
   return {
