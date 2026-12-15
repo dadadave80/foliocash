@@ -66,6 +66,8 @@ const receipt = await readExecutionReceipt(rpc, {
 
 A null result leaves the requested commitment unresolved. Treat a thrown validation failure as a discrepancy. Preserve the history and hold the reservation. Retry only the original signed bytes during validity when permitted. Follow the [reconciliation rules](worker-runbook.md#pending-signatures) before releasing any budget. Attribute a custom error to its actual failing program before calling `describeProgramError`.
 
+For a rejection, match the finalized signature, slot, signed message and error to the same transaction. Verify the exact payer fee and unchanged native balances on all other accounts. The SDK’s `isTransactionFailure` checks known lossless RPC error shapes and indices. `verifyRollbackTokens` binds reported token rows to their possible accounts and mints and verifies unchanged amounts and owners. Account loading can fail before any token observation. Both helpers require the caller to authenticate the original signed intent, resolve any lookup table and check finality.
+
 Index a successful receipt idempotently by mandate, execution sequence and signature. Reconcile each `debit` and `credit`, `raisedBefore`, `raisedAfter`, slot and cumulative spent totals to program state. Never replace raised cash with a wallet balance. A later payout withdrawal changes the wallet balance only. A grant, a vault donation or a log from a failed transaction creates no receipt.
 
 ## Recover during an outage

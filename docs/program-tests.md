@@ -103,6 +103,24 @@ All three simulations designated the owner as payout recipient and credited no c
 
 ## Guarded devnet probes
 
+### Read-only sizing
+
+`bun run devnet:price-probes` verifies the launch pins and reads the reserve and the three CPMM pools without a signer. It projects the eight fixed cases in order, including Raydium fees. The calculation discards the effects of a rejected batch and stops a successful Complete at its first qualifying prefix. An unavailable pool, stale snapshot, changed outcome or insufficient inventory stops the estimate. The command never adjusts a leg to rescue the target.
+
+At 08:31 UTC on 15 December, reserve slot 533282764 showed 5,000 units of each source. The following amounts use confirmed pool slot 533282767. Each row is a separate one-hour example with a 19/20 floor on every source and 1% surplus. All three pay the test reserve owner.
+
+| Example | Mode | Target in Test USD | Caps A / B / C | Projected proceeds in Test USD |
+| --- | --- | ---: | --- | ---: |
+| First Partial and three refusals | Patient | 10 | 3 / 2 / 2 | 1.994999 |
+| Refused Partial then three-leg Complete | Complete only | 10 | 4.1 / 4.1 / 2.1 | 10.024016 |
+| Two-leg Partial then Complete on the first leg | Patient | 4 | 2.1 / 1.6 / 1.1 | 4.013907 |
+
+The examples would lock 9.2 A, 7.7 B and 5.2 C. At the observed prices they would sell 8.025 A, 5 B and 3.05 C for 16.032922 Test USD. With the launch base fee of 5,000 lamports and observed deposits, the gross owner allowance is 19,895,075 lamports. It covers three setups at 4,351,600 each, one cancellation and nine recoveries at 759,475 each. This reserves every possible account deposit without relying on a refund. The eight execution attempts have a separate 80,000-lamport ceiling. The additional CLI payment, its stale probe and fee-payer funding are outside this estimate.
+
+This calculation uses manual enforcement examples. It neither ranks a benchmark portfolio nor establishes that a trade, failure or recovery took place. Recheck the amounts before requesting authorization. Resolve each relative duration to an absolute expiry once and review the precise signed terms and fee limits before proceeding.
+
+### Execution and independent verification
+
 The second loopback run uses the gate journal, signed simulations, transaction checks and role bindings for three separately funded mandates. It substitutes a local RPC adapter and ephemeral keypairs, never reads production keys and requires a non-devnet genesis. It reopened SQLite before every probe, reconciled a deliberately dropped acknowledgement after a history interruption and rejected an altered signed input. The test rejected an old SQLite snapshot after a fee-only failure. It cancelled the open mandate, recovered all nine vaults and ran a separate CLI payment and stale-sequence refusal. A final audit verified all eight original outcomes without signer access. Owner-as-recipient setup used 899 bytes and one signature. The two-signature execution messages used 817 bytes for one source and 1,033 for two without a table. Three used 634 bytes with a table. The local 80,000-lamport reservation covered eight test fees. These values are observations of this configuration. The Mac validator printed different source suffixes on consecutive version reads. The transcript records its stable CLI version and executable SHA-256.
 
 The [live runner](../tools/devnet-execution-gates.ts) requires a reviewed deployment and the matching production binary and sidecar. It verifies the genesis, both executable hashes, upgrade authorities, manifest, mints, pools, LP custody and frozen lookup table. A read-only public devnet check at finalized slot `533117521` matched the Raydium binary above, deployed at slot `515685818`. Its program data address was `3KvTa2fYhMxMZNfHho5oX34yLQLwRauoU2JScBkugvXF` and upgrade authority was `DRayw6sn9fCvbhx5ZLtAVGAgAk6qAAX7UT7urzkXTeM5`. This check covers the external executable alone. Set these entries from [the environment template](../.env.example) privately.
