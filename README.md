@@ -2,7 +2,7 @@
 
 Raise a specific amount of **additional Test USD** from a Solana devnet portfolio. Choose what can be sold, protect the rest, and review the maximum quantity, minimum rate, recipient, expiry and surplus before funding one mandate. Each fill has a receipt. The owner can cancel and recover unsold inventory independently.
 
-**FolioCash has executed both modes on Solana devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four successful sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All funded test vaults closed. The worker is stopped. [GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Real wallet prompts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md). The draft works without credentials. Test assets have no redemption value.
+**FolioCash has executed both modes on Solana devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four successful sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All eleven vaults in those journeys closed. The hosted worker is stopped. [GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Real wallet prompts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md). The draft works without credentials. Test assets have no redemption value.
 
 ![Light desktop cash request, before sign-in](artifacts/demo/draft-desktop.png)
 
@@ -26,6 +26,18 @@ bun run start -- --hostname 127.0.0.1 --port 3000
 ```
 
 Open [the local app](http://localhost:3000). Enter a cash target, choose a mode and check the expiry and surplus. Change the appearance or follow the evidence link. Use `bun run dev -- --hostname 127.0.0.1` during development. A missing deployment leaves authorization paused. If sign-in stalls, you can still save the draft and reload. On reconnect, the cash terms edited in that tab replace an older request. Sale limits remain tied to the wallet and market. A new draft starts with your own wallet as recipient.
+
+## Try the wallet demo
+
+The live walkthrough needs configured Privy sign-in and an active devnet worker. For a local session, keep the computer awake while the browser is closed. The [single-wallet demo](tools/demo/run.ts) uses separate starter and fee wallets, allows one claim and up to three execution attempts for one matching mandate, and stops after one hour. The draft alone cannot move tokens.
+
+1. **Sign in** and select a wallet you control. Choose **Claim starter assets** if needed. The starter pack includes Test A, B and C and devnet SOL. It adds zero Test USD.
+2. For a first run, try **100 Test USD**, **Complete only**, **15 minutes** and a maximum sale of **40** for each holding. Keep the minimum rates you are comfortable with and check the recipient.
+3. Choose **Compare plans** and **Review mandate**. Check the estimated sale, fixed limits, surplus and expiry. For this walkthrough, proceed only if the quote covers the target. Select **Approve and fund** once and check the transaction in your wallet.
+4. Wait for **Funding confirmed**, then close the browser. The local demo waits at least 30 seconds after detecting the funded mandate before trying the sale. Prices can change and a sale is never guaranteed.
+5. Return with the same wallet. Open **View mandate** from the raised-cash summary or use **Mandates**. Check the amount received and choose **Verify receipt on devnet**. If the worker stopped, **Check sales directly on devnet** can reconstruct recent finalized sales. After completion, cancellation or expiry, recover any unsold assets. Recovery uses separate owner transactions.
+
+To rehearse without a live wallet, follow the [isolated validator setup](docs/program-tests.md#reproduce) and run `bun --no-env-file tools/browser-loopback.ts --wallet-demo`. Chromium signs through a test adapter, closes before the first attempt, reconnects, checks the exact recipient credit, stops the service and rechecks the sale before recovery. This test cannot establish a real wallet’s prompt count.
 
 ## How a mandate works
 

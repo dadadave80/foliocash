@@ -1,4 +1,5 @@
 import { digest } from "@foliocash/planner";
+import type { MandateView } from "@foliocash/contracts";
 import { ServiceError } from "@foliocash/service-auth";
 import {
   PlannerDiscovery,
@@ -63,6 +64,7 @@ export class PlannerLoop {
     private keys: Signers,
     url?: string,
     private maintain?: Maintenance,
+    private readonly eligible?: (mandate: MandateView) => boolean,
   ) {
     if (url)
       this.#subscriptions = new Subscriptions(
@@ -289,7 +291,7 @@ export class PlannerLoop {
       this.#cursor = i + 1;
       const a = discovery[i],
         key = a.address;
-      if (jobs.busy(key)) continue;
+      if (jobs.busy(key) || (this.eligible && !this.eligible(a))) continue;
       try {
         const market = await m.snapshot(
           { mandateAddress: key, minContextSlot: pass.contextSlot },
@@ -298,7 +300,8 @@ export class PlannerLoop {
         if (
           !market.mandate ||
           market.mandate.planner !== config.planner ||
-          market.mandate.accounting.lifecycle !== "active"
+          market.mandate.accounting.lifecycle !== "active" ||
+          (this.eligible && !this.eligible(market.mandate))
         )
           continue;
         const fingerprint = digest([

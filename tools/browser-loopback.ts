@@ -2,7 +2,7 @@
  * or external RPC. Run in the same isolated environment as test:validator. */
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { chromium, type Page, type BrowserContext } from "@playwright/test";
 import { ComputeBudgetProgram } from "@solana/web3.js";
 import {
@@ -154,6 +154,10 @@ function automation(
       .getByRole("note")
       .filter({ hasText: "Isolated browser test" })
       .waitFor();
+    await page
+      .getByRole("banner")
+      .getByRole("button", { name: "Sign in", exact: true })
+      .click();
     return page;
   }
   return { open, close, signed, delivered, sizes };
@@ -326,7 +330,9 @@ async function scenario(
   source: string,
   html: string,
   soak = false,
+  captures?: string,
 ) {
+  const walletDemo = !!captures;
   return withServiceLab(async (h, lab) => {
     const patient = mode === "patient";
     const { db, config, budget, api } = lab;
@@ -359,6 +365,15 @@ async function scenario(
       const mandate = await request(draft, h, patient);
       assert.deepEqual(ui.sizes, [patient ? 933 : 901]);
       assert.deepEqual(ui.delivered, ui.signed);
+      if (walletDemo) {
+        await draft
+          .getByText(/Funding confirmed. You can close your browser/)
+          .waitFor({ timeout: 45000 });
+        await draft.screenshot({
+          path: join(captures!, mode + "-confirmed.png"),
+          fullPage: true,
+        });
+      }
       await ui.close();
       const closedAt = Date.now();
       assert.equal(db.attempts(mandate).length, 0);
@@ -411,7 +426,25 @@ async function scenario(
         receipt.raisedAfter,
       );
       const restartAt = Date.now();
-      const status = await ui.open("/mandates/" + mandate);
+      const status = await ui.open("/");
+      const summary = status.getByRole("region", { name: "Mandate progress" });
+      await summary
+        .getByText(
+          patient
+            ? "99.74801 of 750 Test USD raised"
+            : "700 of 700 Test USD raised",
+          { exact: true },
+        )
+        .waitFor();
+      const details = summary.getByRole("link", { name: /View mandate/ });
+      assert.equal(await details.getAttribute("href"), "/mandates/" + mandate);
+      if (captures)
+        await status.screenshot({
+          path: join(captures, mode + "-return.png"),
+          fullPage: true,
+        });
+      await details.click();
+      await status.waitForURL("**/mandates/" + mandate);
       const activity = status
         .locator(".activity-item")
         .filter({ hasText: "Fund mandate" });
@@ -426,15 +459,81 @@ async function scenario(
       await status
         .getByText("Receipt checked against devnet history")
         .waitFor();
+      if (captures)
+        await status.screenshot({
+          path: join(captures, mode + "-receipt.png"),
+          fullPage: true,
+        });
+      const credit = patient
+        ? "+99.74801 Test USD received"
+        : "+700 Test USD received";
+      if (walletDemo) {
+        await button(status, "Check sales directly on devnet").click();
+        await status.getByText("Finalized sales verified on devnet").waitFor();
+        assert.equal(
+          await status.getByText(credit, { exact: true }).count(),
+          1,
+        );
+        await button(status, "Show planner attempts").click();
+        await button(status, "Verify receipt on devnet").waitFor();
+        assert.equal(
+          await status.getByText(credit, { exact: true }).count(),
+          1,
+        );
+      }
       await lab.stop();
       lab.stale = true;
-      await status.reload();
+      if (walletDemo) {
+        await status.goto(origin + "/");
+        await summary.getByText("Read directly from devnet").waitFor();
+        assert.equal(
+          await details.getAttribute("href"),
+          "/mandates/" + mandate,
+        );
+        await summary
+          .getByText(
+            patient
+              ? "99.74801 of 750 Test USD raised"
+              : "700 of 700 Test USD raised",
+            { exact: true },
+          )
+          .waitFor();
+        await details.click();
+        await status.waitForURL("**/mandates/" + mandate);
+      } else await status.reload();
       await status
         .getByText("Check cash receipts and recover funds directly", {
           exact: false,
         })
         .first()
         .waitFor();
+      {
+        await button(status, "Check sales directly on devnet").click();
+        const direct = status.getByRole("region", {
+          name: "Verified devnet sales",
+        });
+        await direct.getByText("Finalized sales verified on devnet").waitFor();
+        await direct.getByText(credit, { exact: true }).waitFor();
+        assert.equal(
+          await status.getByText(credit, { exact: true }).count(),
+          1,
+        );
+        assert.equal(
+          await direct.getByRole("link").getAttribute("href"),
+          signatureURL(receipt.signature),
+        );
+        assert.equal(ui.signed.length, 1);
+        if (captures)
+          await status.screenshot({
+            path: join(captures, mode + "-direct.png"),
+            fullPage: true,
+          });
+        console.log(
+          "LOCAL",
+          mode,
+          "receipt independently verified after worker shutdown",
+        );
+      }
       if (patient) {
         await button(status, "Cancel mandate").click();
         await button(status, "Confirm cancellation").click();
@@ -548,18 +647,20 @@ async function scenario(
     } finally {
       await ui.close();
     }
-  });
+  }, walletDemo);
 }
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args[0] === "--") args.shift();
   const soak = args[0] === "--soak";
+  const walletDemo = args[0] === "--wallet-demo";
   assert(
     args.length === 0 ||
+      (walletDemo && args.length === 1) ||
       (soak &&
         (args.length === 1 || (args.length === 2 && args[1] === "--record"))),
-    "Expected no flags or --soak [--record]",
+    "Expected no flags, --wallet-demo or --soak [--record]",
   );
   const source = await walletBundle("validator");
   const css = (
@@ -569,13 +670,29 @@ if (import.meta.main) {
       ),
     )
   ).join("\n");
+  const font = Buffer.from(
+    await Bun.file(
+      require.resolve(
+        "@fontsource-variable/onest/files/onest-latin-wght-normal.woff2",
+      ),
+    ).arrayBuffer(),
+  ).toString("base64");
   const html =
     '<!doctype html><html lang="en"><head><title>Local validator test</title><style>' +
+    '@font-face{font-family:"Onest Variable";font-weight:100 900;src:url("data:font/woff2;base64,' +
+    font +
+    '") format("woff2")}' +
     css +
     ' #root{display:contents}</style></head><body><div id="root"></div><script type="module" src="/owner.js"></script></body></html>';
+  let captures: string | undefined;
+  if (walletDemo) {
+    await mkdir(".local/verification", { recursive: true, mode: 0o700 });
+    captures = await mkdtemp(".local/verification/wallet-rehearsal-");
+    console.log("LOCAL disposable validator screenshots", captures);
+  }
   const flows = [
-    await scenario("patient", source, html, soak),
-    await scenario("complete_only", source, html),
+    await scenario("patient", source, html, soak, captures),
+    await scenario("complete_only", source, html, false, captures),
   ];
   const record = {
     scope:

@@ -72,6 +72,12 @@ For a rejection, match the finalized signature, slot, signed message and error t
 
 Index a successful receipt idempotently by mandate, execution sequence and signature. Reconcile each `debit` and `credit`, `raisedBefore`, `raisedAfter`, slot and cumulative spent totals to program state. Never replace raised cash with a wallet balance. A later payout withdrawal changes the wallet balance only. A grant, a vault donation or a log from a failed transaction creates no receipt.
 
+## Verify recent sales without the worker
+
+Import `readFinalizedSales` from `@foliocash/sdk`. With the verified inputs from [the read-only example](#identify-the-deployment), call `await readFinalizedSales(rpc, mandate, registry)`. This needs no wallet connection. The SDK checks a finalized account against the displayed mandate, searches its 12 most recent signatures and verifies the entire sale sequence from zero. Receipts come back in execution order. Every sale must match its signed instructions, swap calls, balance changes and the mandate’s cumulative totals.
+
+An empty result means a verified mandate has no sales. A missing transaction, an incomplete sequence, a changed account or an unfinalized update prevents a complete result. Refresh the account before retrying. For a longer history, use the retained attempts and the individual receipt verifier. The direct check cannot reconstruct historical quotes or the worker’s reasons for skipping a sale.
+
 ## Recover during an outage
 
 Save the trusted program address, owner wallet identity and mandate address outside the dashboard. Keep control of the same signer. A CLI file signer works for a file-controlled owner. For a wallet-controlled owner, use the SDK through that wallet’s signing interface.

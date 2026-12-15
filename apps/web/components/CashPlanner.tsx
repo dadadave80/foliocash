@@ -1,7 +1,12 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import type { DevnetConfig, PlanResponse } from "@foliocash/contracts";
+import Link from "next/link";
+import type {
+  DevnetConfig,
+  PlanResponse,
+  Portfolio,
+} from "@foliocash/contracts";
 import { api, assertSameDeployment, sameDeployment } from "../lib/api";
 import {
   defaults,
@@ -21,12 +26,32 @@ import { useResource } from "../lib/useResource";
 import { useWallet } from "./PrivyProvider";
 import { PageHeading, HowItWorks, Loading, Notice } from "./Common";
 import { EmptyHoldings } from "./EmptyHoldings";
+import { DirectSummary, MandateSummary } from "./MandateSummary";
 import { CashRequestForm } from "./CashRequestForm";
 import { PortfolioTable } from "./PortfolioTable";
 import { PlanComparison } from "./PlanComparison";
 
 const currentDraft = (address?: string) =>
   "foliocash.current." + (address || "visitor");
+
+function emptyWalletHint(p: Portfolio) {
+  if (p.grant) {
+    switch (p.grant.progress.stage) {
+      case "confirmed":
+      case "finalized":
+        return "You’ve claimed starter assets. Refresh Wallet holdings or check Mandates for tokens in vaults.";
+      case "failed":
+        return "The starter claim failed. You need Test A, B or C in this wallet to compare plans.";
+      case "unknown":
+        return "Check the existing claim in Wallet holdings. Its outcome is still unknown.";
+      default:
+        return "Waiting for starter assets. Your wallet balances refresh automatically.";
+    }
+  }
+  return p.health.grantService === "available"
+    ? "If eligible, choose Claim starter assets in Wallet holdings, then wait for your tokens."
+    : "Starter claims are unavailable. You need Test A, B or C in this wallet to compare plans.";
+}
 
 function Workspace() {
   const { ready, account, delayed } = useWallet();
@@ -71,6 +96,20 @@ function Workspace() {
     ? "foliocash.limits." + p.owner + "." + p.config.registry.registryHash
     : null;
   const currentLimits = p ? (limits ?? initialLimits(p)) : null;
+  const emptyWallet = p && p.balances.every((amount) => amount === "0");
+  // A previous version could save empty-wallet defaults before a claim.
+  // They may also be intentional. Restore caps only on explicit request.
+  const savedZeroCaps =
+    p &&
+    !emptyWallet &&
+    limits?.every((limit) => limit.protected && limit.cap === "0");
+  const canCompare =
+    ready && !!p?.health.ready && !emptyWallet && !savedZeroCaps;
+  const limitHint = emptyWallet
+    ? emptyWalletHint(p)
+    : savedZeroCaps
+      ? "Your saved caps are zero. Edit individual holdings or use the full balance of each available token."
+      : undefined;
   useEffect(() => {
     try {
       // A draft edited while disconnected is newer than this wallet's
@@ -144,6 +183,14 @@ function Workspace() {
       /* Keep the draft in memory. */
     }
   }
+  function restoreWalletCaps() {
+    if (!p || !limits || !savedZeroCaps || working) return;
+    const next = initialLimits(p);
+    for (const [i, limit] of next.entries()) {
+      if (limits[i].floor) limit.floor = limits[i].floor;
+    }
+    editLimits(next);
+  }
   function invalidate() {
     setComparison(null);
     setIssue(null);
@@ -168,7 +215,7 @@ function Workspace() {
         change(draft);
         return;
       }
-      if (!p || !currentLimits || working) return;
+      if (!p || !currentLimits || working || !canCompare) return;
       recipientWallet(account.address, p.config, recipient);
       setWorking(true);
       // Freeze exactly the visible caps and floors. A balance refresh can invalidate
@@ -214,6 +261,8 @@ function Workspace() {
       >
         <HowItWorks />
       </PageHeading>
+      {p && p.mandates.length > 0 && <MandateSummary portfolio={p} />}
+      {account && pQuery.error && <DirectSummary account={account} />}
       <div className="planner-layout">
         {(!ready && !delayed) || pQuery.loading ? (
           <section className="panel inset">
@@ -233,7 +282,7 @@ function Workspace() {
           <section className="panel inset stack">
             <h2>Wallet holdings</h2>
             <Notice>{pQuery.error}</Notice>
-            <div>
+            <div className="row wrap">
               <button
                 className="btn secondary"
                 type="button"
@@ -241,6 +290,9 @@ function Workspace() {
               >
                 Retry holdings
               </button>
+              <Link href="/portfolio" className="text-link">
+                Find mandates on devnet
+              </Link>
             </div>
           </section>
         )}
@@ -255,7 +307,9 @@ function Workspace() {
             setRecipient(address);
           }}
           busy={working}
-          enabled={!account || (ready && !!p?.health.ready)}
+          enabled={!account || canCompare}
+          limitHint={limitHint}
+          restoreCaps={savedZeroCaps ? restoreWalletCaps : undefined}
           onSubmit={compare}
           error={issue}
         />

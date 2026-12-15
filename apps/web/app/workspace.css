@@ -120,6 +120,15 @@ button.text-link:disabled {
 .review-actions .credit {
   margin-top: 4px;
 }
+.mandate-summary {
+  margin-bottom: 20px;
+  padding: 12px var(--pad);
+  gap: 4px 18px;
+}
+.mandate-summary .text-link {
+  min-height: 36px;
+  overflow-wrap: anywhere;
+}
 .record-link {
   display: grid;
   gap: 6px;

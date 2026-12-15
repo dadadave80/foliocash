@@ -27,6 +27,8 @@ export function CashRequestForm({
   changeRecipient,
   busy,
   enabled,
+  limitHint,
+  restoreCaps,
   onSubmit,
   error,
 }: {
@@ -37,6 +39,8 @@ export function CashRequestForm({
   changeRecipient: (value: string | null) => void;
   busy: boolean;
   enabled: boolean;
+  limitHint?: string;
+  restoreCaps?: () => void;
   onSubmit: () => Promise<void>;
   error: string | null;
 }) {
@@ -261,6 +265,7 @@ export function CashRequestForm({
           type="submit"
           className="btn primary wide"
           disabled={busy || !enabled}
+          aria-describedby={signedIn ? "request-help" : undefined}
         >
           {signedIn ? (
             <>
@@ -307,9 +312,19 @@ export function CashRequestForm({
             )}
           </div>
         ) : (
-          <div className="help center">
-            Review the full mandate before any transfer.
+          <div className="help center" id="request-help" role="status">
+            {limitHint ?? "Review the full mandate before any transfer."}
           </div>
+        )}
+        {restoreCaps && (
+          <button
+            type="button"
+            className="btn secondary small"
+            disabled={busy}
+            onClick={restoreCaps}
+          >
+            Use wallet balances as caps
+          </button>
         )}
       </div>
     </form>

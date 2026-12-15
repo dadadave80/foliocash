@@ -286,6 +286,7 @@ for (const mode of ["Patient", "Complete only"]) {
         page.getByRole("heading", { name: "Wallet activity" }),
       ).toBeVisible();
       await expect(page.getByText("submitted", { exact: true })).toBeVisible();
+      await expect(page.getByText(/You can close your browser/)).toHaveCount(0);
       await expect(
         page.getByText("New cash receipts", { exact: true }),
       ).toHaveCount(0);
@@ -385,8 +386,11 @@ test("changing the operating wallet removes the previous balances, quotes and gr
 }) => {
   await openTestWallet(page, "quoted");
   await compare(page);
+  const summary = page.getByRole("region", { name: "Mandate progress" });
+  await expect(summary).toContainText("0 of 750 Test USD raised");
   await page.locator(".connected").click();
   await page.getByRole("button", { name: "Use this wallet" }).click();
+  await expect(summary).toHaveCount(0);
   await expect(
     page.getByText("No holdings in the second isolated wallet."),
   ).toBeVisible();
@@ -401,29 +405,231 @@ test("changing the operating wallet removes the previous balances, quotes and gr
     page.getByRole("button", { name: "Compare plans" }),
   ).toBeDisabled();
 });
-test("starter claim submission precedes finalized receipt and budget exhaustion is explicit", async ({
+test("an empty wallet keeps its draft and gets usable limits only once starter balances arrive", async ({
   page,
 }) => {
-  await openTestWallet(page, "quoted");
+  await openTestWallet(page, "first-visit");
+  const target = page.getByLabel("Additional cash target");
+  const submit = page.getByRole("button", { name: "Compare plans" });
+  const checkEmpty = async () => {
+    await expect(submit).toBeDisabled();
+    await expect(
+      page.getByRole("button", { name: /^No balance in/ }),
+    ).toHaveCount(3);
+    await page
+      .getByRole("form", { name: "Cash request" })
+      .evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    expect(
+      await page.evaluate(() =>
+        Object.keys(sessionStorage).some((key) =>
+          key.startsWith("foliocash.limits."),
+        ),
+      ),
+    ).toBe(false);
+    expect(await metric(page, "quotes")).toBeNull();
+  };
+  await target.fill("700.125");
+  await page.getByText("Complete only", { exact: true }).click();
+  await expect(submit).toHaveAccessibleDescription(
+    /choose Claim starter assets/,
+  );
+  await checkEmpty();
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await capture(page, "empty-wallet");
   await page.getByRole("button", { name: "Claim starter assets" }).click();
   await expect(page.getByText("submitted", { exact: true })).toBeVisible();
+  await expect(submit).toHaveAccessibleDescription(
+    /Waiting for starter assets/,
+  );
+  await checkEmpty();
   await expect(page.getByText(/^Received ·/)).toHaveCount(0);
   await expect(page.getByText("finalized", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Received ·/)).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await expect(target).toHaveValue("700.125");
+  await expect(page.getByLabel("Max surplus")).toHaveValue("7.00125");
+  await expect(
+    page.getByRole("radio", { name: "Complete only" }),
+  ).toBeChecked();
+  for (const token of ["Test A", "Test B", "Test C"]) {
+    await expect(page.getByLabel("Max sale · " + token)).toHaveValue("500");
+    await expect(page.getByLabel("Min Test USD per " + token)).toHaveValue(
+      "0.95",
+    );
+  }
+  await expect(
+    page.getByRole("region", { name: "Mandate progress" }),
+  ).toHaveCount(0);
+  await compare(page);
+  await expect(
+    page.getByRole("button", { name: "Review mandate" }),
+  ).toBeEnabled();
+  expect(await metric(page, "prompt")).toBeNull();
   expect(await metric(page, "claims")).toBe("1");
+  await page.evaluate(() =>
+    sessionStorage.setItem("scenario", "claimed-empty"),
+  );
+  await page.reload();
+  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveAccessibleDescription(
+    /You’ve claimed starter assets/,
+  );
+  await expect(
+    page.getByRole("button", { name: "Claim starter assets" }),
+  ).toHaveCount(0);
   await page.evaluate(() => sessionStorage.setItem("scenario", "exhausted"));
   await page.reload();
   await expect(page.getByText("Exhausted", { exact: true })).toBeVisible();
+  await expect(submit).toHaveAccessibleDescription(
+    /Starter claims are unavailable/,
+  );
+  await expect(submit).toBeDisabled();
   await expect(
     page.getByRole("button", { name: "Claim starter assets" }),
   ).toHaveCount(0);
 });
+test("saved empty-wallet caps are replaced only on request, keeping typed rates and the draft", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await openTestWallet(page, "quoted");
+  const target = page.getByLabel("Additional cash target");
+  const floor = page.getByLabel("Min Test USD per Test A");
+  const restore = page.getByRole("button", {
+    name: "Use wallet balances as caps",
+  });
+  await target.fill("42");
+  await floor.fill("99/100");
+  await page.evaluate(() => {
+    const key = Object.keys(sessionStorage).find((name) =>
+      name.startsWith("foliocash.limits."),
+    )!;
+    const limits = JSON.parse(sessionStorage.getItem(key)!);
+    for (const item of limits) {
+      item.cap = "0";
+      item.protected = true;
+    }
+    sessionStorage.setItem(key, JSON.stringify(limits));
+  });
+  await page.reload();
+  await expect(restore).toBeVisible();
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await capture(page, "saved-zero");
+  await expect(
+    page.getByRole("button", { name: /^Protected Test/ }),
+  ).toHaveCount(3);
+  await expect(
+    page.getByRole("button", { name: "Compare plans" }),
+  ).toBeDisabled();
+  await restore.click();
+  await expect(restore).toHaveCount(0);
+  await expect(target).toHaveValue("42");
+  await expect(floor).toHaveValue("99/100");
+  await expect(page.getByLabel("Max sale · Test A")).toHaveValue("500");
+  await page.getByLabel("Max sale · Test A").fill("145.004");
+  await page.getByRole("button", { name: "Protect Test C" }).click();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Protected Test C" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Max sale · Test A")).toHaveValue("145.004");
+  await expect(floor).toHaveValue("99/100");
+  await expect(restore).toHaveCount(0);
+  expect(await metric(page, "prompt")).toBeNull();
+});
+test("discovery order alone cannot identify the most recent mandate", async ({
+  page,
+}) => {
+  await openTestWallet(page, "unordered");
+  const all = page.getByRole("link", { name: "View all mandates" });
+  await expect(all).toHaveAttribute("href", "/portfolio");
+  await expect(
+    page.getByRole("region", { name: "Mandate progress" }),
+  ).toHaveCount(0);
+  await all.click();
+  await expect(page.locator(".record-link")).toHaveCount(2);
+});
+test("a service snapshot alone gives no confirmed funding or browser closure guidance", async ({
+  page,
+}) => {
+  await openTestWallet(page, "service-only");
+  await page.getByRole("link", { name: /View mandate/ }).click();
+  await expect(page.getByText(/Service snapshot/)).toBeVisible();
+  await expect(
+    page.getByText(/Funding confirmed|You can close your browser/),
+  ).toHaveCount(0);
+});
+test("a fresh tab matches the signed request to its sale proceeds and external recipient", async ({
+  page,
+  context,
+}) => {
+  await openTestWallet(page, "quoted");
+  const target = page.getByLabel("Additional cash target");
+  await target.fill("4");
+  await externalRecipient(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await page
+    .getByRole("checkbox", { name: /confirm this exact recipient/ })
+    .check();
+  const request = JSON.parse((await metric(page, "foliocash.review"))!).params;
+  await page.getByRole("button", { name: "Approve and fund" }).click();
+  await expect(page.getByText("submitted", { exact: true })).toBeVisible();
+  await expect(page.getByText(/You can close your browser/)).toHaveCount(0);
+  expect(await metric(page, "prompt")).toBe("1");
+  expect(await metric(page, "sends")).toBe("1");
+  const address = new URL(page.url()).pathname;
+  await page.close();
+
+  // Simulate a later portfolio read. Only the owner's IndexedDB journal
+  // survives the old tab. Discovery returns an older mandate first.
+  const back = await context.newPage();
+  await back.addInitScript((params) => {
+    sessionStorage.setItem("settledParams", JSON.stringify(params));
+  }, request);
+  await openTestWallet(back, "settled");
+  const summary = back.getByRole("region", { name: "Mandate progress" });
+  await expect(summary).toContainText("4.000001 of 4 Test USD raised");
+  await expect(summary).toContainText("completed");
+  await expect(summary).toContainText("Includes 0.000001 Test USD surplus");
+  await expect(summary.getByTitle(recipient)).toBeVisible();
+  const progress = summary.getByRole("link", { name: /View mandate/ });
+  await expect(progress).toHaveAttribute("href", address);
+  await checkLayout(back);
+  await checkAccessibility(back);
+  await capture(back, "return");
+  await back.setViewportSize({ width: 320, height: 720 });
+  await back.emulateMedia({ colorScheme: "dark" });
+  await checkLayout(back);
+  await checkAccessibility(back);
+  await capture(back, "return");
+  await progress.click();
+  await expect(back.locator(".cash-progress")).toContainText(
+    "4.000001 of 4 Test USD",
+  );
+  await expect(
+    back.getByText(recipient, { exact: true }).first(),
+  ).toBeVisible();
+  expect(await metric(back, "prompt")).toBeNull();
+  expect(await metric(back, "sends")).toBeNull();
+});
 test("confirmed mandate totals distinguish a fill from donations, spending and wallet cash", async ({
   page,
 }) => {
-  await openTestWallet(page, "receipt", "/portfolio");
+  await openTestWallet(page, "receipt");
+  const summary = page.getByRole("region", { name: "Mandate progress" });
+  await expect(summary).toContainText("99.5 of 750 Test USD raised");
+  await expect(summary).toContainText("active");
+  await expect(summary).not.toContainText("completed");
+  await page.goto("/portfolio");
   await expect(page.getByText(/Wallet cash · 42/)).toBeVisible();
   await page.locator(".record-link").click();
+  await expect(
+    page.getByText(/Funding confirmed. You can close your browser/),
+  ).toBeVisible();
   await expect(
     page.getByText("+99.5 Test USD received", { exact: true }),
   ).toBeVisible();
@@ -445,6 +651,15 @@ test("confirmed mandate totals distinguish a fill from donations, spending and w
   await expect(
     page.getByText("Receipt checked against devnet history"),
   ).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Check sales directly on devnet" })
+    .click();
+  await expect(page.getByText(/Couldn’t verify every sale/)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Verified devnet sales" }),
+  ).toHaveCount(0);
+  expect(await metric(page, "prompt")).toBeNull();
+  expect(await metric(page, "sends")).toBeNull();
 });
 for (const scenario of ["offline", "cancelled"]) {
   test(

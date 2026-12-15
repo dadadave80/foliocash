@@ -26,6 +26,7 @@ import {
   encodeMandate,
   decodeExecutionRecord,
   readExecutionReceipt,
+  readFinalizedSales,
 } from "../src";
 
 async function fixture(v0 = true, partial = false) {
@@ -220,6 +221,187 @@ async function fixture(v0 = true, partial = false) {
     read: () => readExecutionReceipt(rpc, req),
   };
 }
+
+async function recent(v0: boolean, partial: boolean) {
+  const f = await fixture(v0, partial);
+  const { latest, req, result } = f;
+  const row = {
+    signature: req.signature,
+    slot: result.slot,
+    confirmationStatus: "finalized",
+    err: null as unknown,
+  };
+  const rows = [row];
+  const landed = new Map([[row.signature, result]]);
+  const fetched: string[] = [];
+  const rpc = {
+    ...f.rpc,
+    request: async (method: string, params?: readonly unknown[]) => {
+      if (method === "getSignaturesForAddress") {
+        expect(params).toEqual([
+          latest.address,
+          { commitment: "finalized", minContextSlot: 100n, limit: 12 },
+        ]);
+        return rows;
+      }
+      expect(method).toBe("getTransaction");
+      const signature = String(params?.[0]);
+      expect(params?.[1]).toEqual({
+        commitment: "finalized",
+        encoding: "base64",
+        maxSupportedTransactionVersion: 0,
+      });
+      fetched.push(signature);
+      return landed.get(signature) ?? null;
+    },
+  };
+  return {
+    ...f,
+    rows,
+    row,
+    landed,
+    fetched,
+    verify: () => readFinalizedSales(rpc, latest, req.registry),
+  };
+}
+
+test("direct history checks signed legacy and lookup sales even after cancellation and ignores rejected attempts", async () => {
+  for (const v0 of [false, true]) {
+    const f = await recent(v0, !v0);
+    if (!v0) f.latest.accounting.lifecycle = "cancelled";
+    f.rows.unshift({
+      ...f.row,
+      err: { InstructionError: [1, "Custom"] },
+      signature: base58.encode(new Uint8Array(64)),
+    });
+    const receipt = await f.read();
+    if (!receipt) throw Error("Missing reference receipt");
+    expect(await f.verify()).toEqual([receipt]);
+    expect(f.fetched).toEqual([f.req.signature]);
+  }
+});
+
+test("unfinalized, missing, altered and unrelated transaction effects cannot supply a direct receipt", async () => {
+  const f = await recent(true, false);
+  f.row.confirmationStatus = "confirmed";
+  await expect(f.verify()).rejects.toThrow();
+  f.row.confirmationStatus = "finalized";
+  f.row.slot = "79";
+  await expect(f.verify()).rejects.toThrow();
+  f.row.slot = "80";
+  f.landed.clear();
+  await expect(f.verify()).rejects.toThrow();
+  f.landed.set(f.req.signature, (await fixture(false)).result);
+  await expect(f.verify()).rejects.toThrow();
+  f.landed.set(f.req.signature, f.result);
+  f.result.meta.postTokenBalances[0].uiTokenAmount.amount = "500000000";
+  await expect(f.verify()).rejects.toThrow();
+  f.rows.length = 0;
+  await expect(f.verify()).rejects.toThrow();
+  f.rows.push(...Array(13).fill(f.row));
+  await expect(f.verify()).rejects.toThrow();
+});
+
+test("direct history reconstructs two same-slot sales by sequence and refuses gaps or duplicate signatures", async () => {
+  const f = await recent(false, true);
+  const { req, latest, result } = f;
+  latest.terms.caps = ["600000000", "600000000", "500000000"];
+  latest.terms.target = "1000000000";
+  const tx = buildTransaction({
+    feePayer: payer.publicKey.toBase58(),
+    blockhash,
+    instructions: [
+      sdk.buildExecuteBatchInstruction(req.registry, latest, {
+        ...req.params,
+        expectedSequence: "1",
+      }),
+    ],
+    computeUnitLimit: 400000,
+  });
+  tx.sign([payer, planner]);
+  const bytes = tx.serialize();
+  const signature = await verifySignedTransaction(bytes);
+  const second = structuredClone(result);
+  second.transaction[0] = base64.encode(bytes);
+  const event = f.event.slice();
+  const view = new DataView(event.buffer);
+  view.setBigUint64(40, 1n, true);
+  view.setBigUint64(48, 500000000n, true);
+  const logs = second.meta.logMessages;
+  logs[logs.length - 2] = "Program data: " + base64.encode(event);
+  for (const [index, balance] of second.meta.preTokenBalances.entries()) {
+    const post = second.meta.postTokenBalances[index].uiTokenAmount;
+    const change = BigInt(post.amount) - BigInt(balance.uiTokenAmount.amount);
+    balance.uiTokenAmount.amount = post.amount;
+    post.amount = String(BigInt(post.amount) + change);
+  }
+  f.landed.set(signature, second);
+  latest.accounting = {
+    lifecycle: "completed",
+    sequence: "2",
+    raised: "1000000000",
+    spent: ["520000000", "520000000", "0"],
+  };
+  await expect(f.verify()).rejects.toThrow();
+  f.rows.push({ ...f.row, signature });
+  for (let order = 0; order < 2; order++) {
+    const verified = await f.verify();
+    expect(verified.map((r) => r.signature)).toEqual([
+      req.signature,
+      signature,
+    ]);
+    expect(verified.map((r) => r.raisedAfter)).toEqual([
+      "500000000",
+      "1000000000",
+    ]);
+    f.rows.reverse();
+  }
+  f.rows.unshift(f.row);
+  await expect(f.verify()).rejects.toThrow();
+});
+
+test("a transaction mentioning this account while executing a foreign mandate does not displace a valid sale", async () => {
+  const f = await recent(false, true);
+  const original = f.req.mandate;
+  const { owner, planner: signer, recipient, terms } = original;
+  const foreign = mandate(f.req.registry, {
+    owner,
+    planner: signer,
+    recipient,
+    terms,
+    nonceHex: "99".repeat(16),
+  });
+  const ix = sdk.buildExecuteBatchInstruction(
+    f.req.registry,
+    foreign,
+    f.req.params,
+  );
+  const tx = buildTransaction({
+    feePayer: payer.publicKey.toBase58(),
+    blockhash,
+    instructions: [
+      ix,
+      {
+        programAddress: key("other"),
+        data: Uint8Array.of(1),
+        accounts: [
+          { address: original.address, writable: false, signer: false },
+        ],
+      },
+    ],
+  });
+  tx.sign([payer, planner]);
+  const bytes = tx.serialize();
+  const signature = await verifySignedTransaction(bytes);
+  const unrelated = structuredClone(f.result);
+  unrelated.transaction[0] = base64.encode(bytes);
+  f.rows.unshift({ ...f.row, signature });
+  f.landed.set(signature, unrelated);
+  const receipt = await f.read();
+  if (!receipt) throw Error("Missing reference receipt");
+  expect(await f.verify()).toEqual([receipt]);
+  expect(f.fetched).toEqual([signature, f.req.signature]);
+});
 
 test("the local SVM swap log decodes to the program's actual observed effects", () => {
   // Captured from the T06 local fixture using the devnet CPMM binary. This is not a devnet receipt.

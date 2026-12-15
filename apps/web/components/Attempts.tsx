@@ -3,9 +3,11 @@ import { useState } from "react";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import type {
   AttemptStatus,
+  ExecutionReceipt,
   MandateView,
   RegistryView,
 } from "@foliocash/contracts";
+import { FINALIZED_SALES_WINDOW, readFinalizedSales } from "@foliocash/sdk";
 import { api } from "../lib/api";
 import { message } from "../lib/draft";
 import { assets, moment, positiveDifference, units } from "../lib/format";
@@ -14,12 +16,150 @@ import { previousState, verifyFill } from "../lib/receipts";
 import type { Account } from "../lib/session";
 import { useResource } from "../lib/useResource";
 import { Disclosure, Loading, Notice, Stage } from "./Common";
+import { TxLink } from "./Shell";
 
 type History = {
   current: MandateView;
   registry: RegistryView;
   history: AttemptStatus[];
 };
+function SaleAmounts({ receipt: r }: { receipt: ExecutionReceipt }) {
+  return (
+    <>
+      <strong>
+        +{units(positiveDifference(r.raisedAfter, r.raisedBefore))} Test USD
+        received
+      </strong>
+      {r.legs.map((leg) => (
+        <div key={leg.sourceIndex} className="row between wrap help">
+          <span>
+            {units(leg.debit)} {assets[leg.sourceIndex].short} sold
+          </span>
+          <span>{units(leg.credit)} Test USD net</span>
+        </div>
+      ))}
+      <p className="help">
+        Cumulative receipts after fill · {units(r.raisedAfter)} Test USD
+      </p>
+    </>
+  );
+}
+
+function SaleHistory({
+  current,
+  registry,
+  history,
+  unavailable,
+}: History & { unavailable: boolean }) {
+  const [checking, setChecking] = useState(false);
+  const [receipts, setReceipts] = useState<ExecutionReceipt[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  async function checkSales() {
+    if (checking) return;
+    setChecking(true);
+    setFailed(false);
+    try {
+      const sales = await readFinalizedSales(browserRpc(), current, registry);
+      setReceipts(sales.toReversed());
+    } catch {
+      setFailed(true);
+    } finally {
+      setChecking(false);
+    }
+  }
+  const count = BigInt(current.accounting.sequence);
+  const recorded = history.flatMap((a) => (a.receipt ? [a.receipt] : []));
+  const incomplete =
+    !unavailable &&
+    (BigInt(recorded.length) !== count ||
+      new Set(recorded.map((r) => r.sequenceAfter)).size !== recorded.length ||
+      new Set(recorded.map((r) => r.signature)).size !== recorded.length ||
+      recorded.some(
+        (r) => r.mandate !== current.address || BigInt(r.sequenceAfter) > count,
+      ));
+  if (!receipts)
+    return (
+      <>
+        {incomplete && (
+          <Notice>
+            The planner’s receipts don’t match the full history. The cash total
+            comes from the mandate account.
+          </Notice>
+        )}
+        {!unavailable && !history.length && count === 0n && (
+          <p className="help">No planner attempts recorded yet.</p>
+        )}
+        {history.map((a, i) => (
+          <Attempt
+            key={JSON.stringify([
+              a.progress.createdAt,
+              "signature" in a.progress && a.progress.signature,
+              a.progress.stage,
+              a.snapshot.id,
+              i,
+            ])}
+            attempt={a}
+            current={current}
+            registry={registry}
+            history={history}
+          />
+        ))}
+        {count > BigInt(FINALIZED_SALES_WINDOW)
+          ? (unavailable || incomplete) && (
+              <p className="help">
+                The full history is longer than the {FINALIZED_SALES_WINDOW}
+                -transaction direct check. Use the mandate’s onchain total.
+              </p>
+            )
+          : count > 0n && (
+              <button
+                className="text-link"
+                type="button"
+                disabled={checking}
+                onClick={checkSales}
+              >
+                {checking
+                  ? "Checking sales…"
+                  : "Check sales directly on devnet"}
+              </button>
+            )}
+        {failed && (
+          <Notice>
+            Couldn’t verify every sale in the last {FINALIZED_SALES_WINDOW}{" "}
+            transactions. Refresh the mandate and retry after finalization. The
+            cash total stays available on the mandate account.
+          </Notice>
+        )}
+      </>
+    );
+  return (
+    <div className="stack" role="region" aria-label="Verified devnet sales">
+      <span className="row verified" role="status">
+        <ShieldCheck /> Finalized sales verified on devnet
+      </span>
+      {receipts.map((r) => (
+        <div className="activity-item stack tight" key={r.signature}>
+          <div className="row between wrap">
+            <h3>{r.kind === "partial" ? "Partial sale" : "Complete sale"}</h3>
+            <TxLink signature={r.signature} />
+          </div>
+          <small>Slot {r.slot}</small>
+          <SaleAmounts receipt={r} />
+        </div>
+      ))}
+      {history.length > 0 && (
+        <button
+          type="button"
+          className="text-link"
+          onClick={() => setReceipts(null)}
+        >
+          Show planner attempts
+        </button>
+      )}
+    </div>
+  );
+}
+
 function Receipt({
   attempt,
   current,
@@ -61,21 +201,7 @@ function Receipt({
   }
   return (
     <div className="stack tight">
-      <strong>
-        +{units(positiveDifference(r.raisedAfter, r.raisedBefore))} Test USD
-        received
-      </strong>
-      {r.legs.map((leg) => (
-        <div key={leg.sourceIndex} className="row between wrap help">
-          <span>
-            {units(leg.debit)} {assets[leg.sourceIndex].short} sold
-          </span>
-          <span>{units(leg.credit)} Test USD net</span>
-        </div>
-      ))}
-      <p className="help">
-        Cumulative receipts after fill · {units(r.raisedAfter)} Test USD
-      </p>
+      <SaleAmounts receipt={r} />
       {verified ? (
         <span className="row verified">
           <ShieldCheck />
@@ -185,10 +311,6 @@ export function Attempts({
   const mismatch = history?.some(
     (a) => a.snapshot.registryHash !== registry.registryHash,
   );
-  const missing =
-    history &&
-    BigInt(current.accounting.sequence) >
-      BigInt(history.filter((a) => a.receipt).length);
   return (
     <section className="panel inset stack">
       <div className="row wrap between">
@@ -213,40 +335,23 @@ export function Attempts({
           {attempts.error} Check the mandate account for cumulative cash.
         </Notice>
       )}
-      {mismatch ? (
+      {mismatch && (
         <Notice tone="danger">
           Attempt history does not match this deployment.
         </Notice>
-      ) : (
-        history && (
-          <>
-            {missing && (
-              <Notice>
-                This service has only part of the receipt history. The cash
-                total comes from the mandate account.
-              </Notice>
-            )}
-            {!history.length && (
-              <p className="help">No planner attempts recorded yet.</p>
-            )}
-            {history.map((a) => (
-              <Attempt
-                key={
-                  a.progress.createdAt +
-                  ":" +
-                  (("signature" in a.progress && a.progress.signature) ||
-                    a.snapshot.id) +
-                  ":" +
-                  a.progress.stage
-                }
-                attempt={a}
-                current={current}
-                registry={registry}
-                history={history}
-              />
-            ))}
-          </>
-        )
+      )}
+      {!attempts.loading && (
+        <SaleHistory
+          key={JSON.stringify([
+            current.address,
+            current.registryHash,
+            current.accounting,
+          ])}
+          current={current}
+          registry={registry}
+          history={mismatch || !history ? [] : history}
+          unavailable={!!mismatch || !history}
+        />
       )}
     </section>
   );

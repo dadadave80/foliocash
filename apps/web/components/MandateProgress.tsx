@@ -179,6 +179,9 @@ function LiveMandate({
   const history = useJournal(account, address);
   const create = history.data?.find((e) => e.action.kind === "create");
   const pending = create && unresolved(create);
+  const fundingResolved =
+    history.data &&
+    (!create || create.stage === "confirmed" || create.stage === "finalized");
   const slot = history.data?.reduce(
     (max, e) => (e.slot && BigInt(e.slot) > BigInt(max) ? e.slot : max),
     "0",
@@ -242,6 +245,12 @@ function LiveMandate({
       ) : (
         <div className="planner-layout progress-layout">
           <div className="stack">
+            {chain.data && active && fundingResolved && (
+              <Notice tone="success">
+                Funding confirmed. You can close your browser. Return with this
+                wallet and open Mandates to check for new cash.
+              </Notice>
+            )}
             {!chain.data && (
               <Notice>
                 {chain.error} Showing the service’s last read. Owner

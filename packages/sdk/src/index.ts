@@ -45,3 +45,4 @@ export const sdk = {
 } satisfies FolioCashSdk;
 
 export * from "./receipts";
+export { readFinalizedSales, FINALIZED_SALES_WINDOW } from "./history";

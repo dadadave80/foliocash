@@ -6,6 +6,7 @@ import {
   SYSTEM_PROGRAM,
   TOKEN_PROGRAM,
   WALLET_HEADER,
+  CreateMandateParamsSchema,
   GrantStatusSchema,
   type MandateView,
 } from "@foliocash/contracts";
@@ -16,7 +17,15 @@ import {
   encodeRegistry,
   verifySignedTransaction,
 } from "@foliocash/sdk";
-import { params, portfolio, config, key, blockhash, owner } from "../fixtures";
+import {
+  params,
+  portfolio,
+  config,
+  key,
+  blockhash,
+  owner,
+  mandate,
+} from "../fixtures";
 import { active, funding, partial, plan, type Route } from "../flows";
 import { DEVNET_HTTP, browserRpc } from "../../lib/owner/chain";
 import { BrowserJournal } from "../../lib/owner/journal";
@@ -55,6 +64,21 @@ export async function interruptedCancellation() {
   store.setItem("interrupted", "1");
 }
 function position(): MandateView {
+  if (scenario() === "settled") {
+    const funded = mandate(
+      config.registry,
+      CreateMandateParamsSchema.parse(
+        JSON.parse(store.getItem("settledParams")!),
+      ),
+    );
+    funded.accounting = {
+      sequence: "1",
+      raised: "4000001",
+      spent: ["2000000", "2000000", "0"],
+      lifecycle: "completed",
+    };
+    return funded;
+  }
   const current = structuredClone(active);
   if (scenario() === "receipt" || scenario() === "cancelled")
     current.accounting = {
@@ -86,7 +110,10 @@ function wireAccount(address: string) {
   )
     return packed(SYSTEM_PROGRAM, undefined, true);
   if (address === r.address) return packed(r.programAddress, encodeRegistry(r));
-  if (address === m.address) return packed(r.programAddress, encodeMandate(m));
+  if (address === m.address)
+    return scenario() === "service-only"
+      ? null
+      : packed(r.programAddress, encodeMandate(m));
   if (address === SYSVAR_CLOCK_PUBKEY.toBase58()) {
     const data = new Uint8Array(40);
     new DataView(data.buffer).setBigUint64(0, 100n, true);
@@ -213,8 +240,31 @@ export const fixtureFetch = (async (
     return failure("Planner paused for this test.");
   if (wallet !== params.owner)
     return failure("No holdings in the second isolated wallet.");
-  p.mandates = [position()];
+  const current = position();
+  p.mandates = mode === "settled" ? [active, current] : [current];
   if (path === "/api/portfolio") {
+    if (
+      mode === "first-visit" ||
+      mode === "claimed-empty" ||
+      mode === "exhausted"
+    ) {
+      p.mandates = [];
+      p.settlement = "0";
+      const saved = mode !== "exhausted" && store.getItem("test-claim");
+      p.grant = saved ? GrantStatusSchema.parse(JSON.parse(saved)) : null;
+      if (mode === "first-visit" && p.grant?.progress.stage === "finalized") {
+        p.balances = p.grant.sourceAmounts;
+        p.nativeLamports = p.grant.lamports;
+      } else {
+        p.nativeLamports = "0";
+        p.balances = three(() => "0");
+        p.benchmarkValues = three(() => "0");
+      }
+    }
+    if (mode === "unordered")
+      p.mandates.push(
+        mandate(config.registry, { ...params, nonceHex: "01".repeat(16) }),
+      );
     if (mode === "rotated-planner") p.config.planner = key("new-planner");
     if (mode === "exhausted") p.health.grantService = "exhausted";
     return json(p);
@@ -249,29 +299,30 @@ export const fixtureFetch = (async (
       lastValidBlockHeight: "250",
       ...(first ? {} : { slot: "95" }),
     };
-    return json(
-      GrantStatusSchema.parse({
-        progress,
-        owner: params.owner,
-        idempotencyKey: "test-claim",
-        registryHash: config.registry.registryHash,
-        sourceAmounts: three(() => "500000000"),
-        lamports: "50000000",
-      }),
-    );
+    const claim = GrantStatusSchema.parse({
+      progress,
+      owner: params.owner,
+      idempotencyKey: "test-claim",
+      registryHash: config.registry.registryHash,
+      sourceAmounts: three(() => "500000000"),
+      lamports: "9952538",
+    });
+    store.setItem("test-claim", JSON.stringify(claim));
+    return json(claim);
   }
-  if (path === "/api/mandates/" + active.address)
+  if (path === "/api/mandates/" + current.address)
     return json({
-      mandate: position(),
+      mandate: current,
       contextSlot: p.contextSlot,
       unixTimestamp: p.unixTimestamp,
       vaults: p.balances,
       health: p.health,
-      lastObservation: "Waiting for new qualifying prices.",
+      lastObservation:
+        mode === "settled" ? null : "Waiting for new qualifying prices.",
     });
-  if (path === "/api/mandates/" + active.address + "/attempts")
+  if (path === "/api/mandates/" + current.address + "/attempts")
     return json({
-      mandate: active.address,
+      mandate: current.address,
       attempts: mode === "receipt" ? [partial()] : [],
     });
   return failure("No matching service fixture");

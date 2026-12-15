@@ -15,6 +15,7 @@ import { Markets } from "../apps/worker/src/market";
 import { PlannerLoop } from "../apps/worker/src/planner-loop";
 import { privateApi } from "../apps/worker/src/api";
 import { handleWebRequest } from "../apps/web/lib/server/handler";
+import { DemoJobs, DemoMarkets, durationMs } from "./demo/policy";
 export const origin = "http://localhost:3000";
 export const waitFor = async (
   predicate: () => boolean,
@@ -28,10 +29,25 @@ export const waitFor = async (
   }
 };
 
-async function startService(h: LocalValidator) {
-  const { config, budget } = await launchLab(h);
+async function startService(h: LocalValidator, walletDemo = false) {
+  const { config, budget: original } = await launchLab(h);
+  const budget = walletDemo
+    ? {
+        ...original,
+        claimLimit: "1",
+        sourceBudgets: original.sourceAmounts,
+        grantBudgetLamports: String(
+          BigInt(original.grantLamports) +
+            BigInt(original.grantFeeAndRentLamports),
+        ),
+        relayerBudgetLamports: "30000",
+      }
+    : original;
   const { rpc, ownerId, registry } = h;
-  const db = new Jobs(join(h.tmp, "service.sqlite"), budget, "initialize");
+  const path = join(h.tmp, "service.sqlite");
+  const db = walletDemo
+    ? new DemoJobs(path, budget, "initialize", [], Date.now() + durationMs)
+    : new Jobs(path, budget, "initialize");
   try {
     await labSigning(h.tmp)(db, "initialize");
     const appId = "isolated",
@@ -72,8 +88,19 @@ async function startService(h: LocalValidator) {
         throw Error("No external research in tests");
       },
     };
-    const markets = new Markets(db, rpc, config, data);
-    let loop = new PlannerLoop(markets, h);
+    const markets =
+      db instanceof DemoJobs
+        ? new DemoMarkets(db, rpc, config, data)
+        : new Markets(db, rpc, config, data);
+    const createLoop = () =>
+      new PlannerLoop(
+        markets,
+        h,
+        undefined,
+        undefined,
+        db instanceof DemoJobs ? (m) => db.observe(m) : undefined,
+      );
+    let loop = createLoop();
     const secret = randomBytes(32).toString("hex");
     const server = Bun.serve({
       hostname: "127.0.0.1",
@@ -144,7 +171,7 @@ async function startService(h: LocalValidator) {
       async restartLoop() {
         assert(!closed);
         await loop.stop();
-        loop = new PlannerLoop(markets, h);
+        loop = createLoop();
         await loop.runOnce();
       },
     };
@@ -156,9 +183,10 @@ async function startService(h: LocalValidator) {
 export type ServiceLab = Awaited<ReturnType<typeof startService>>;
 export function withServiceLab<T>(
   run: (h: LocalValidator, lab: ServiceLab) => Promise<T>,
+  walletDemo = false,
 ) {
   return withLocalValidator(labInputs, async (h) => {
-    const lab = await startService(h);
+    const lab = await startService(h, walletDemo);
     try {
       return await run(h, lab);
     } finally {
