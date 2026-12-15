@@ -19,7 +19,9 @@ In the [wallet demo](#try-the-wallet-demo), the owner funded three vaults with o
 
 **Both modes have executed on devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four earlier sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All eleven vaults in those earlier journeys closed.
 
-[GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Wallet prompt counts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md).
+In a [second run](#inspect-a-completed-run), the same wallet received **50 more Test USD** with one approval at funding. The three swaps settled together. The owner could take back 9.756283 unsold Test C.
+
+[GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Other wallet paths, a live sale with the browser closed, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md).
 
 [Desktop draft](artifacts/demo/draft-desktop.png) · [Mobile draft](artifacts/demo/draft-mobile.png) · [Holdings in an isolated browser test](artifacts/demo/holdings-isolated.png) · [Approval in an isolated browser test](artifacts/demo/review-isolated.png)
 
@@ -44,7 +46,7 @@ Open [the local planner](http://localhost:3000/planner). Enter a cash target, ch
 
 ## Try the wallet demo
 
-The live walkthrough needs configured Privy sign-in and an active devnet worker. For a local session, keep the computer awake while the browser is closed. The [single-wallet demo](tools/demo/run.ts) uses separate starter and fee wallets, allows one claim and up to three execution attempts for one matching mandate, and stops after one hour. The draft alone cannot move tokens.
+The live walkthrough needs configured Privy sign-in and an active devnet worker. For a local session, keep the computer awake while the browser is closed. The [single-wallet demo](tools/demo/run.ts) has a lifetime allowance of one starter pack and three signed execution attempts. Each authorized window lasts at most an hour and accepts one funded mandate. Saving a draft leaves your wallet unchanged.
 
 1. **Sign in** and select a wallet you control. Choose **Claim starter assets** if needed. The starter pack includes Test A, B and C and devnet SOL. It adds zero Test USD.
 2. For a first run, try **100 Test USD**, **Complete only** and **15 minutes**. Set **Max sale** in each of the three holdings to **40**. This deposits 40 A, 40 B and 40 C. Set **Max surplus** in the cash request to **1**. This allows a final receipt of up to 101 Test USD. Check the minimum rates and recipient.
@@ -55,7 +57,40 @@ The live walkthrough needs configured Privy sign-in and an active devnet worker.
 
 If the worker stops, the planner page can still read finalized wallet balances from devnet. **Check sales directly on devnet** can reconstruct recent finalized sales. Your wallet balance may include other funds or reflect later spending. The mandate counts only its own sales.
 
+### Test a second cash target
+
+Use this example only during an authorized follow-up session. Sign in to the [local planner](http://localhost:3000/planner) with the same account and wallet that received the starter pack. Leave the first completed mandate in place. No second pack is needed.
+
+| Field | Value |
+| --- | --- |
+| Max sale | 20 each of Test A, B and C |
+| Minimum rates | Review each 95% suggestion before accepting it |
+| Additional cash target | 50 Test USD |
+| Mode and time limit | Complete only, 15 minutes |
+| Max surplus | 0.5 Test USD |
+| Cash recipient | My wallet |
+
+Choose **Compare plans**. If the draft still asks for 100, change the **Additional cash target** to 50 and compare again. The previous 100 is already in your wallet. A new request for 100 asks FolioCash to raise another 100.
+
+Look for a **50 Test USD full goal** quote, then choose **Review mandate**. Check all three 20-token deposits, the minimum rates, the recipient and the deadline. If the comparison shows a shortfall or asks you to wait, leave the request unsigned for this walkthrough.
+
+Choose **Approve and fund** once. Wait for **Funding confirmed** before closing the browser. Reopen [Mandates](http://localhost:3000/portfolio) after a minute or two and select the **50 Test USD target**. If the sale completed, the receipt should show 50 to 50.5 Test USD. A wallet starting at 100 should then hold 150 to 150.5, assuming no other transfers. If the result is still pending, check the existing mandate before taking any further action.
+
+The one-time follow-up requires a finalized first sale using one attempt. It retains the original fee history and permits at most two more attempts at 10,000 lamports each. Failed or expired signatures count toward that limit.
+
+### Inspect a completed run
+
 In the [wallet demo on 15 December](docs/PROGRESS.md#local-verification-on-15-december-2026), a Patient mandate reached 100 Test USD in one automatic sale, 44 seconds after funding. It used one 901-byte setup transaction with one owner signature. The three swaps credited 39.899505, 39.898009 and 20.202486 Test USD. The owner could recover the unused 19.639884 Test C separately. Patient permits a full fill when prices allow one.
+
+In a second run, the owner asked for **50 more Test USD** in Complete only mode. The owner reported one wallet approval at funding. The three swaps settled together 43 seconds later. The wallet went from 100 to 150 Test USD, with no claim step. Browser closure before this sale was not demonstrated.
+
+| Token | Approved limit | Sold | Unsold at completion | Net Test USD |
+| --- | ---: | ---: | ---: | ---: |
+| Test A | 20 | 20 | 0 | 19.949513 |
+| Test B | 20 | 20 | 0 | 19.947809 |
+| Test C | 20 | 10.243717 | 9.756283 | 10.102678 |
+
+To inspect a completed sale, choose **Verify receipt on devnet**. **Recover** returns any unsold tokens to your wallet. **Close empty vault** returns the remaining account deposit. Neither action changes the sale receipt.
 
 To rehearse without a live wallet, follow the [isolated validator setup](docs/program-tests.md#reproduce) and run `bun --no-env-file tools/browser-loopback.ts --wallet-demo`. Chromium signs through a test adapter, closes before the first attempt, reconnects, checks the exact recipient credit, stops the service and rechecks the sale before recovery. This test cannot establish a real wallet’s prompt count.
 

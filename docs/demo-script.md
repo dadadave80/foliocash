@@ -8,6 +8,14 @@ Open the [public receipt](https://foliocash.up.railway.app/#receipt). Show the t
 
 For a technical audience, open [Evidence](https://foliocash.up.railway.app/evidence) and distinguish the onchain limits from the planner's choices. Only new proceeds from the approved sales count.
 
+## Show why a sale limit matters
+
+Use the [second local run](../README.md#inspect-a-completed-run) to explain the difference between a limit and a sale. Open the completed **50 Test USD target**, show **Vault balances and sales**, then choose **View sale receipts**. Leave the owner's identifiers out of any recording.
+
+> I already had 100 Test USD. I needed 50 more. I let FolioCash sell up to 20 of each of three tokens and approved once. It sold all 20 of the first two, but only about 10 of the third. My wallet reached 150. The rest of that third token was still mine to take back.
+
+The receipt shows 10.243717 Test C sold and 9.756283 left. All three swaps paid exactly 50 Test USD together, 43 seconds after funding. Show the separate recovery controls without asking the owner to sign again for the proceeds.
+
 ## Full walkthrough
 
 **Recording pending.** This is a script for an authorized devnet demonstration. No public video is available. Use only observed execution, genuine quotes and verified explorer links. Record with a natural, conversational voice, preferably a female narrator. Keep the finished video under three minutes including the closing frame.

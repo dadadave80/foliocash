@@ -9,8 +9,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 15777,
-      "sha256": "d403047895fc9810c62387cf2aae51a0dc664191ada6cb20897ef3928eac5c2b"
+      "bytes": 18593,
+      "sha256": "e48b0f8b55f908b8b6f508c49d0299178a27ecd1a7ff44963ccf4e6ff43255de"
     },
     {
       "path": "artifacts/acceptance.json",
@@ -135,7 +135,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "c19710c770a3dd1a1f7fa36acd72120423781db2c794d1ac6b74ec2ed0e82149"
+      "sha256": "d954d099287279c73a1986f49f7bfb8de06a9161e2cf8a5a1befdf1e02de9f63"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -179,8 +179,8 @@
     },
     {
       "path": "docs/acceptance.md",
-      "bytes": 16482,
-      "sha256": "825f78bc60b9b8391a906a447f8e14b36a1be75214d7635338a5b571740bd46a"
+      "bytes": 16587,
+      "sha256": "d330165af20bf98abf040688a0f1fb999f62ee419e6cae265b9415fb7f134d42"
     },
     {
       "path": "docs/data-semantics.md",
@@ -189,13 +189,13 @@
     },
     {
       "path": "docs/demo-script.md",
-      "bytes": 5471,
-      "sha256": "e45483618b2eef953b5cafefc3d9912389eb0106a7210cdf4ca9b4775977b1bd"
+      "bytes": 6289,
+      "sha256": "fc85c9fde36b306e2e8d611619a00236c81cf5fb00c842cd4c98949320b8b83b"
     },
     {
       "path": "docs/deployment.md",
-      "bytes": 67215,
-      "sha256": "a2fd6b58c2b4e9d503e6b611e594efd92337316332c57120b4ce01b95be9d699"
+      "bytes": 67237,
+      "sha256": "853fd1e473851194d9e997380ffedc88ee5dbc5ca6d6840af5a0e2e8303e919b"
     },
     {
       "path": "docs/funding.md",
@@ -214,8 +214,8 @@
     },
     {
       "path": "docs/preflight.md",
-      "bytes": 10414,
-      "sha256": "74c7c77119c0f097fde65b1344a9884648bb94f3a248fe317ca0fcc8ba4ad5b2"
+      "bytes": 10491,
+      "sha256": "6ad17c6505423d3f9a224aff064c09e672e0c380caafb81a4d89a1a46bc5a08a"
     },
     {
       "path": "docs/program-tests.md",
@@ -254,7 +254,7 @@
     }
   ],
   "source": {
-    "sha256": "0e855777e24000c6fc97629804eb0d471f039ca21032c110ef7e1098dcf8d9b4",
+    "sha256": "ba21f5528b2fa59a7cff5c10262f2f032fc514e9a452420d388eb0d5c02e1819",
     "files": 445
   }
 }

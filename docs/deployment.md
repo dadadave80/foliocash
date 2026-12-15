@@ -14,7 +14,7 @@ Do not rerun these jobs. Do not repeat setup. Keep automatic restarts disabled f
 
 ## Wallet demo limits
 
-These limits describe the funded [devnet launch](../config/launch-budget.json). The hosted worker is off. The separate local demonstration used its own wallets. Its one starter claim and sale do not reduce the hosted allowance.
+These limits describe the funded [devnet launch](../config/launch-budget.json). The hosted worker is off. The separate local demonstration used its own starter and fee wallets. Its one starter claim and two sales left the hosted allowance unchanged.
 
 | Item | Per action | Whole launch |
 | --- | --- | --- |
