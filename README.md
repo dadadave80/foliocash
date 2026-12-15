@@ -9,7 +9,7 @@
 
 **How do you raise $100 from several tokens without watching prices all day?** Tell FolioCash how much you need, which tokens it can sell and the lowest price you'll accept. Approve those limits once. The planner can complete a sale while you're away. You can cancel an open request and recover unsold tokens yourself.
 
-The public preview lets you save a draft in your browser and inspect a completed sale. Sign-in, starter packs and automatic sales are paused on the hosted site. FolioCash uses Solana devnet. Its test tokens have no cash value.
+Open the [planner](https://foliocash.up.railway.app/planner) and choose **Sign in** to view devnet SOL, FolioCash test tokens and existing mandates. You can save a draft and inspect the completed sale without signing in. Starter packs, quotes, funding and automatic sales are paused on the hosted site. Test tokens have no cash value.
 
 <a href="https://foliocash.up.railway.app/#receipt">
   <picture>

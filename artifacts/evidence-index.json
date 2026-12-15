@@ -4,13 +4,13 @@
   "entries": [
     {
       "path": ".env.example",
-      "bytes": 3975,
-      "sha256": "aeef702f701774261ebd113f1f34f722b309be06be4a10f8682c3706c19f3808"
+      "bytes": 4088,
+      "sha256": "f758facd14d9a4d7855f0d87a9a35860bf7a445fab6ca5bf8abf5c958b68b1ec"
     },
     {
       "path": "README.md",
-      "bytes": 23541,
-      "sha256": "62cb0ec187d583d747b227129f4b16d2b1bc7c5be7e38bf35fb73881af560c36"
+      "bytes": 23649,
+      "sha256": "b9c0d9d67e008899f8f9f8f8d573678b838a45f0da6e551c6f24b09cf30ab7bb"
     },
     {
       "path": "artifacts/acceptance.json",
@@ -104,8 +104,8 @@
     },
     {
       "path": "artifacts/hosting-gate.json",
-      "bytes": 35994,
-      "sha256": "6b1be1600f164dd65e58771a10b6382d3bbde2d677cfc436afa62104250f916f"
+      "bytes": 35993,
+      "sha256": "4ca3e5614b9256e273be01b0b7672f61cb0fb08c2d2508cfd1bbcb262e8c8bdc"
     },
     {
       "path": "artifacts/launch-rehearsal-local.json",
@@ -135,7 +135,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "5d3d021021d5ed13a0a231d13de46eda779702c773d1439f178ae45f084d09d3"
+      "sha256": "25a3b6c50d557a9520fdd9d58a55a775c7046128be5a9516cf71d7e2cae5d9e7"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -194,8 +194,8 @@
     },
     {
       "path": "docs/deployment.md",
-      "bytes": 67237,
-      "sha256": "853fd1e473851194d9e997380ffedc88ee5dbc5ca6d6840af5a0e2e8303e919b"
+      "bytes": 67687,
+      "sha256": "cf88379e27bdd5df216b1a23196eaf397be009f349a4f687ca37e985fbd06c37"
     },
     {
       "path": "docs/funding.md",
@@ -254,7 +254,7 @@
     }
   ],
   "source": {
-    "sha256": "e50809abbccfc8c067f60dddadaae40adb74d3ab1efeaa8d3444f798a6cd1414",
+    "sha256": "bf5dad3fcb405b0f0f7030de795319db3111b436b99ce7cd84a10fd45a601dc8",
     "files": 445
   }
 }

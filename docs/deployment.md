@@ -2,7 +2,9 @@
 
 ## Current status
 
-**[FolioCash is online](https://foliocash.up.railway.app) as a web preview.** Visitors can inspect the past sale, save a cash target on their device and check the evidence. Wallet access, grants and automatic sales are off. The public origin uses the Free web service on port 3000 with sleeping enabled. The image contains the signed public launch files. The only service variables are the port, program ID and bootstrap authority.
+**[FolioCash](https://foliocash.up.railway.app/planner) supports wallet access without the worker.** In this mode, **Sign in** opens Privy. The browser reads finalized SOL and test token balances, mandates and receipts directly from devnet. Visitors can also save a draft or inspect the past sale without signing in. The site disables transaction signing, grants, live quotes and sales.
+
+Use the Free web service on port 3000 with sleeping enabled. Keep the port, program ID and bootstrap authority. Set `NEXT_PUBLIC_PRIVY_APP_ID`, the exact HTTPS `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_WALLET_ONLY=true` on the web service at build time and runtime. Allow the same origin in Privy. The image includes the signed public launch files. This mode needs no worker credentials, signing keys or journal. Check the Sign in dialog on the deployed origin and confirm the worker stays stopped.
 
 At 21:06 UTC on 15 December 2026 Railway reported one running web replica, zero running worker replicas and US$0 billed and projected. The earlier inventory in the [hosting record](../artifacts/hosting-gate.json) predates the web deployment. The private worker has no public domain or TCP proxy. It has a 500 MB volume at `/data` and a private bucket. The [first GitHub Actions run](https://github.com/dadadave80/foliocash/actions/runs/49559022569) passed all four jobs on standard Linux runners. The hosting gate still requires evidence for ongoing costs, live worker operation, production journal recovery and hosted wallet journeys.
 
@@ -25,7 +27,7 @@ These limits describe the funded [devnet launch](../config/launch-budget.json). 
 
 A starter claim requires a signed-in user and their linked wallet. A second claim under the same account or wallet is blocked. Failed and expired signatures consume an attempt. Sending identical signed bytes again does not consume another attempt. Users approve the amounts, price floors, surplus, deadline, mode and recipient of their own request. The wallet pays for its own setup and any recovery transactions. These costs are separate from the service allowance. A sale is never guaranteed.
 
-The hosted origin is `https://foliocash.up.railway.app`. Before enabling wallet access, check the exact Privy origin, private service settings and worker startup requirements below. Preserve the sole journal and verify the matching stopped export before first start. The public preview needs no signing material.
+The hosted origin is `https://foliocash.up.railway.app`. Before enabling funded operations, check the private service settings and worker startup requirements below. Preserve the sole journal and verify the matching stopped export before first start. Enabling funded operations requires separate authorization.
 
 ## Verify locally
 

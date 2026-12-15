@@ -1,10 +1,10 @@
 # FolioCash implementation ledger
 
-**The [public preview](https://foliocash.up.railway.app) shows a real 100 Test USD Patient sale on Solana devnet.** One 901-byte setup with one owner signature funded all three vaults. A separate automatic sale credited the owner 100 Test USD. Four earlier mandates covered both modes and all eleven earlier funded vaults closed. Visitors can save a draft and inspect the receipt. The hosted worker remains stopped and its budget unused. No paid infrastructure or submission. The [public repository](https://github.com/dadadave80/foliocash) and [package gates](acceptance.md) track the remaining release evidence. All times are UTC.
+**The [public site](https://foliocash.up.railway.app) shows a real 100 Test USD Patient sale on Solana devnet.** One 901-byte setup with one owner signature funded all three vaults. A separate automatic sale credited the owner 100 Test USD. Four earlier mandates covered both modes and all eleven earlier funded vaults closed. Visitors can save a draft and inspect the receipt. The hosted worker remains stopped and its budget unused. No paid infrastructure or submission. The [public repository](https://github.com/dadadave80/foliocash) and [package gates](acceptance.md) track the remaining release evidence. All times are UTC.
 
 ## Current priority
 
-The same wallet completed both local devnet journeys. Patient raised 100 Test USD and Complete only raised another 50. The [public preview](https://foliocash.up.railway.app) shows the first receipt. The [second walkthrough](../README.md#test-a-second-cash-target) explains the separate 50 Test USD sale. Keep the [hosted budget](deployment.md#wallet-demo-limits) unused.
+The same wallet completed both local devnet journeys. Patient raised 100 Test USD and Complete only raised another 50. The [public site](https://foliocash.up.railway.app) shows the first receipt. The [second walkthrough](../README.md#test-a-second-cash-target) explains the separate 50 Test USD sale. Keep the [hosted budget](deployment.md#wallet-demo-limits) unused.
 
 ## Preserved release state
 
@@ -18,6 +18,8 @@ The same wallet completed both local devnet journeys. Patient raised 100 Test US
 
 | Task | Owner | Status | Evidence | Blocker | Next action |
 | --- | --- | --- | --- | --- | --- |
+| T11 wallet access without trading | Web + independent review | verified | At 0be5268 the production build opened Privy from **Sign in** on localhost. Privy allowed the Railway origin. All 43 [browser tests](../apps/web/tests/browser/authenticated.pw.ts), 3 offline wallet checks and 6 [web API tests](../tools/tests/web-api.test.ts) passed. Test wallets verified SOL, tokens, mandates and separate drafts without worker calls or transaction prompts. | No personal sign-in during QA | Check the deployed dialog |
+| T14 wallet access without trading | Web | in review | [Web-only configuration](deployment.md#current-status) separates wallet access from the funded worker. | Public deployment check pending | Confirm the production dialog and zero running worker replicas |
 | T11 draft startup | Web + independent review | verified | [Regression tests](../apps/web/tests/browser/public.pw.ts) reproduced early editing before the fix. All 42 Chromium tests passed at 5d33172. With scripts delayed, the form exposed no fields for submission. A 100 Test USD draft survived a browser restart. Blocked storage showed a warning. | None locally | Repeat the delayed start and restart checks on the public planner after each release. |
 | T10–T11 second local journey | Worker + independent review | verified | [Complete only](../README.md#inspect-a-completed-run) funded in 901 bytes with one signature. Three swaps added 50 Test USD to the original 100 in one attempt. Both local services stopped at 22:10. | Live recovery was optional and remains unverified for these two mandates. | Preserve the journal and receipts. The owner chose to finish here. |
 | T10–T11 wallet settlement | Web + worker + independent review | verified | Real starter claim, 901-byte owner setup, one automatic attempt, three matching credits, completed Patient account, final 100 Test USD balance | None for this settlement | Preserve the receipt and owner access to unsold assets |
@@ -44,6 +46,8 @@ The same wallet completed both local devnet journeys. Patient raised 100 Test US
 | T15 acceptance | Lead + evidence review | in review | [Evidence inventory](../artifacts/evidence-index.json), 797 local tests at aedc2ce, [all four public CI jobs](https://github.com/dadadave80/foliocash/actions/runs/49651157121) at c3e20ad and [27 earlier finalized actions](program-tests.md#replay-the-public-transactions) verified with the public RPC | [G0–G8](../artifacts/acceptance.json), wallet paths and outstanding release records | Preserve the signed evidence for the remaining wallet and service checks |
 
 ## Local verification on 15 December 2026
+
+At 23:26 the wallet-only release passed 798 Bun tests, 43 Chromium journeys, three offline wallet checks, type checking and production builds with and without Privy. The [container checks](../artifacts/hosting-gate.json) used isolated, disposable data. The browser opened the real Privy dialog on an allowed local origin without submitting credentials. Separately, the app’s direct readers checked [a public demonstration account](../artifacts/devnet/cli.json) on devnet. One finalized read at slot 533506799 returned SOL and four token balances. The reader found four mandates for that owner and verified the selected mandate at slot 533506803. No transaction was submitted.
 
 At 22:10 the owner chose to finish with the verified 150 Test USD balance. The worker exited cleanly and the local site stopped on request. Neither port 3000 nor 4100 had a listener afterward. A read-only journal check still found exactly the two finalized sales, each charged 10,000 lamports. No additional mandate, recovery, grant, funding or hosted activation took place. The local evidence check covered 50 indexed files and 445 source inputs at aedc2ce. The full release check still blocks G0–G8.
 
