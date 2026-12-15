@@ -62,24 +62,34 @@ export function openingMarker(key: Uint8Array, scope: string, origin?: string) {
   }
 }
 
-// A backup must match the retained position exactly. Unlike startup, this
-// check cannot advance a restored journal, create markers or issue permits.
-export async function verifyHandoffPosition(
+// Read-only authentication. A release export may consume retained positions
+// before snapshotting. Its final check at PUT still requires exact equality.
+export async function verifiedMarkerHigh(
   journal: EvidenceStore,
   key: Uint8Array,
   remote: Pick<AttemptStore, "scope" | "highest" | "get">,
+  mode: "exact" | "catch-up",
 ) {
   const { scope, high } = signingPosition(journal);
   const origin = HashSchema.parse(journal.read(HANDOFF_ORIGIN));
   if (scope !== remote.scope) throw Error("Attempt store changed");
   const derived = signingKey(key, scope, origin);
   try {
+    const latest = await remote.highest();
     if (
-      (await remote.highest()) !== high ||
+      !Number.isSafeInteger(latest) ||
+      latest < high ||
+      latest > limit ||
+      (mode === "exact" && latest !== high) ||
       (await remote.get(0)) !== marker(derived, 0) ||
       (high > 0 && (await remote.get(high)) !== marker(derived, high))
     )
       throw Error("Signing marker history missing or changed");
+    for (let index = high + 1; index <= latest; index++) {
+      if ((await remote.get(index)) !== marker(derived, index))
+        throw Error("Signing marker history missing or changed");
+    }
+    return latest;
   } finally {
     derived.fill(0);
   }

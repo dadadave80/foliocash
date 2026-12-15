@@ -26,6 +26,7 @@ cleanup() {
       metadata-image) docker image rm "$id-metadata:test" >/dev/null || failed=1 ;;
       inspection-image) docker image rm "$id-inspection:test" >/dev/null || failed=1 ;;
       web-image) docker image rm "$web:test" >/dev/null || failed=1 ;;
+      export-image) docker image rm "$id-export:test" >/dev/null || failed=1 ;;
       worker-image) docker image rm "$worker:test" >/dev/null || failed=1 ;;
     esac
   done
@@ -44,7 +45,7 @@ env -i PATH="$PATH" bun --no-env-file -e '
   import { lstatSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
   import { join } from "node:path";
   import { privateDirectory } from "./tools/operations/backup";
-  import { payload, stagePayload } from "./tools/operations/release";
+  import { exportPayload, payload, stagePayload } from "./tools/operations/release";
   const base = privateDirectory(process.argv[1]);
   for (const role of ["web", "worker"]) {
     const dir = join(base, role);
@@ -69,6 +70,11 @@ env -i PATH="$PATH" bun --no-env-file -e '
       else assert.notEqual(p, "artifacts/proof-status.json");
     }
     stagePayload(dir, files);
+    if (role === "worker") {
+      const backup = join(base,"export");
+      mkdirSync(backup,{mode:0o700});
+      stagePayload(backup,exportPayload(files,"1".repeat(64),"none","2".repeat(64)));
+    }
     // Inspect the actual Docker contexts before allowing either build.
     assert.equal(lstatSync(dir).mode & 0o777, 0o700);
     let count = 0;
@@ -94,6 +100,31 @@ created+=(web-image)
 docker build --tag "$worker:test" "$stage/worker"
 created+=(worker-image)
 docker image inspect --format='{{.Id}} bytes={{.Size}} arch={{.Architecture}}' "$web:test" "$worker:test"
+# An export is the same public worker bundle with a signer-free maintenance
+# command. It must exit without serving when the approved volume is absent.
+docker build --tag "$id-export:test" "$stage/export"
+created+=(export-image)
+test "$(docker image inspect --format='{{.Config.User}}' "$id-export:test")" = bun
+docker image inspect --format='{{json .Config.Cmd}}' "$id-export:test" | bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  assert.deepEqual(JSON.parse(await Bun.stdin.text()),[
+    "backup:db","--","--pre-deploy","--target-sha256","1".repeat(64),
+    "--previous-sha256","none","--release-sha256","2".repeat(64)
+  ]);
+'
+assert_export_refused() {
+  local output status=0 pattern=$1
+  shift
+  output=$(docker run --rm --network none --cap-drop=ALL --security-opt=no-new-privileges \
+    "$@" "$id-export:test" 2>&1) || status=$?
+  test "$status" = 1
+  grep -q "$pattern" <<<"$output"
+  if grep -Eq 'Worker listening|synthetic-private|"saved"' <<<"$output"; then exit 1; fi
+}
+assert_export_refused 'Backup unconfirmed'
+assert_export_refused 'Worker launch failed' --env PLANNER_KEYPAIR_PATH=/run/synthetic-private
+assert_export_refused 'Worker launch failed' --env FOLIOCASH_GRANT_TREASURY_KEY_B64=synthetic-private
+echo "Signer-free export command verified. Unmounted exports and both signer input forms blocked."
 # Exercise the same image command used before enabling grants. No volume,
 # signing material, operator environment or network is available to this run.
 preflight_status=0

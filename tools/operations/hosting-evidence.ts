@@ -8,6 +8,11 @@ import {
   restoreCapacity,
   retainedBackupBytes,
 } from "../check-budget";
+import {
+  EXPORT_KIND,
+  exportJobDigest,
+  journalDigest,
+} from "../../apps/worker/src/release-export";
 import { providerJson } from "./railway-policy";
 
 const target = z
@@ -60,9 +65,7 @@ export function verifiedHosting(
   if (gate.status !== "verified") throw Error("HOSTING_BLOCKED");
   const m = HostingMeasurement.parse(measurement);
   const { backup } = m.recovery;
-  const launchSha256 = createHash("sha256")
-    .update(JSON.stringify(LaunchBudgetSchema.parse(budget)))
-    .digest("hex");
+  const launchSha256 = launchDigest(budget);
   const prepared = h.volumePreparation;
   const readyAt = Math.max(
     Date.parse(prepared.observedAt),
@@ -82,6 +85,71 @@ export function verifiedHosting(
   return m;
 }
 
+const envelope = z.strictObject({
+  kind: z.literal(EXPORT_KIND),
+  releaseSha256: target,
+  journalSha256: target,
+  jobSha256: target,
+  receipt: BackupReceipt,
+});
+export type PredeployEnvelope = z.infer<typeof envelope>;
+
+function launchDigest(budget: unknown) {
+  return createHash("sha256")
+    .update(JSON.stringify(LaunchBudgetSchema.parse(budget)))
+    .digest("hex");
+}
+
+type Settings = Record<string, string | undefined>;
+function readExport(env: Settings, fingerprint: string, now: number) {
+  const data = env.FOLIOCASH_PREDEPLOY_RECEIPT;
+  if (!data || data.length > 2048) throw Error("PRE_DEPLOY_RECEIPT_REQUIRED");
+  const evidence = envelope.parse(providerJson(data));
+  const age = now - evidence.receipt.lastBackupAt;
+  if (
+    evidence.releaseSha256 !== fingerprint ||
+    !Number.isSafeInteger(now) ||
+    age < 0 ||
+    age >= 86_400_000
+  )
+    throw Error("PRE_DEPLOY_EXPORT_MISMATCH");
+  return evidence;
+}
+
+// Manual verification is also available before a measured service exists.
+// This checks receipt provenance against reviewed inputs, never provider state.
+export function checkExportBinding(
+  input: unknown,
+  budget: unknown,
+  fingerprint: string,
+  installationTargetSha256: string,
+  env: Settings,
+  now = Date.now(),
+) {
+  const { volumePreparation: volume, storageProbe: bucket } = host
+    .omit({
+      status: true,
+      unverified: true,
+    })
+    .parse(input);
+  const proof = readExport(env, fingerprint, now);
+  const b = proof.receipt;
+  if (
+    b.lastBackupAt <
+      Math.max(Date.parse(volume.observedAt), Date.parse(bucket.observedAt)) ||
+    b.launchSha256 !== launchDigest(budget) ||
+    b.installationTargetSha256 !== installationTargetSha256 ||
+    installationTargetSha256 !== volume.targetSha256 ||
+    installationTargetSha256 !== volume.receipt.installationTargetSha256 ||
+    b.bucketTargetSha256 !== bucket.targetSha256 ||
+    proof.journalSha256 !== journalDigest(env.DATABASE_PATH ?? "") ||
+    proof.jobSha256 !==
+      exportJobDigest(env.FOLIOCASH_EXPORT_DEPLOYMENT_ID ?? "", proof)
+  )
+    throw Error("EXPORT_BINDING_MISMATCH");
+  return proof.jobSha256;
+}
+
 // The protected environment holds the independently reviewed, redacted
 // worker receipt. Dispatch supplies just the archive hash and export time.
 export function checkPredeployReceipt(
@@ -89,15 +157,10 @@ export function checkPredeployReceipt(
   env: Record<string, string | undefined>,
   now = Date.now(),
 ) {
-  const data = env.FOLIOCASH_PREDEPLOY_RECEIPT;
-  if (!data || data.length > 2048) throw Error("PRE_DEPLOY_RECEIPT_REQUIRED");
-  const b = BackupReceipt.parse(providerJson(data));
+  const evidence = readExport(env, m.deploymentFingerprint, now);
+  const b = evidence.receipt;
   const expected = m.recovery.backup;
-  const age = now - b.lastBackupAt;
   if (
-    !Number.isSafeInteger(now) ||
-    age < 0 ||
-    age >= 86_400_000 ||
     b.lastBackupAt < Date.parse(m.measuredUntil) ||
     [
       expected.sha256,
@@ -114,4 +177,5 @@ export function checkPredeployReceipt(
     restoreCapacity(m, b.bytes) > m.projectedVolumePeakBytes
   )
     throw Error("PRE_DEPLOY_EXPORT_MISMATCH");
+  return evidence;
 }

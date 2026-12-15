@@ -1,5 +1,6 @@
 import { lstatSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { missingExportPin } from "../../apps/worker/src/release-export";
 
 const inputs = {
   FOLIOCASH_PLANNER_KEY_B64: "PLANNER_KEYPAIR_PATH",
@@ -13,7 +14,19 @@ const inputs = {
 export function materializeKeys(
   directory: string,
   env: Record<string, string | undefined>,
+  command = "worker",
 ) {
+  checkMaintenanceKeys(command, env);
+  // A signer-free health check may still start in its unready state.
+  if (
+    command === "worker" &&
+    missingExportPin(env) &&
+    Object.entries(inputs).some(
+      ([encoded, path]) =>
+        path !== "FOLIOCASH_BACKUP_KEY_PATH" && (env[encoded] || env[path]),
+    )
+  )
+    throw Error("Missing verified export pin");
   const dir = lstatSync(directory);
   if (!dir.isDirectory() || dir.uid !== process.getuid?.() || dir.mode & 0o077)
     throw Error("Unsafe secret directory");
@@ -58,20 +71,29 @@ export function materializeKeys(
   }
 }
 
-// Recovery must be possible without providing a transaction signer. Reject
-// signer settings before creating even a temporary file in the container.
+// Initialization, manual backup and recovery need only the encryption key. Check before
+// creating or replacing any temporary key files in the container.
 export function checkMaintenanceKeys(
   command: string,
   env: Record<string, string | undefined>,
 ) {
   if (
-    ["handoff:install", "restore:db", "restore:audit"].includes(command) &&
-    Object.entries(inputs).some(
-      ([encoded, path]) =>
-        path !== "FOLIOCASH_BACKUP_KEY_PATH" && (env[encoded] || env[path]),
+    [
+      "worker:init",
+      "backup:db",
+      "handoff:install",
+      "restore:db",
+      "restore:audit",
+    ].includes(command) &&
+    Object.keys(env).some(
+      (name) =>
+        name !== "FOLIOCASH_BACKUP_KEY_B64" &&
+        (name.endsWith("_KEYPAIR_PATH") ||
+          /^FOLIOCASH_.*_KEY_B64$/.test(name)) &&
+        (command === "backup:db" ? env[name] !== undefined : !!env[name]),
     )
   )
-    throw Error("Remove signing keys for recovery");
+    throw Error("Remove signing keys for maintenance");
 }
 
 if (import.meta.main) {
@@ -91,8 +113,7 @@ if (import.meta.main) {
       ((command.startsWith("worker") || command === "preflight") && args.length)
     )
       throw Error();
-    checkMaintenanceKeys(command, process.env);
-    materializeKeys("/run/foliocash", process.env);
+    materializeKeys("/run/foliocash", process.env, command);
     // Replace this launcher so the worker receives neither base64 keys nor a
     // shell with access to them. Never place key material on the command line.
     process.execve!(

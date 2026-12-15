@@ -6,6 +6,7 @@ import {
   lstatSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -110,12 +111,120 @@ test("only the worker receives ephemeral owner-only paths and no encoded key val
   }
 });
 
-test("handoff, restore and reconciliation reject transaction signer inputs before materialization", () => {
-  for (const command of ["handoff:install", "restore:db", "restore:audit"]) {
+test("a hosted start missing its approved export pin never materializes signers", () => {
+  const dir = mkdtempSync(join(tmpdir(), "folio-worker-launch-"));
+  try {
+    const signer = Buffer.from(JSON.stringify([...randomBytes(64)])).toString(
+      "base64",
+    );
+    const env = { NODE_ENV: "production", FOLIOCASH_PLANNER_KEY_B64: signer };
+    for (const marker of [
+      { NODE_ENV: "production" },
+      { RAILWAY_SERVICE_ID: randomUUID() },
+      { RAILWAY_DEPLOYMENT_ID: randomUUID() },
+    ]) {
+      for (const pin of [
+        undefined,
+        "",
+        "0".repeat(64),
+        "A".repeat(64),
+        "bad",
+      ]) {
+        for (const settings of [
+          { FOLIOCASH_PLANNER_KEY_B64: signer },
+          { GRANT_TREASURY_KEYPAIR_PATH: "/private/key" },
+          { FOLIOCASH_RELAYER_KEY_B64: signer },
+        ]) {
+          expect(() =>
+            materializeKeys(dir, {
+              ...marker,
+              ...settings,
+              FOLIOCASH_RESUME_EXPORT_SHA256: pin,
+            }),
+          ).toThrow("Missing verified export pin");
+          expect(readdirSync(dir)).toEqual([]);
+        }
+      }
+    }
+    materializeKeys(dir, { NODE_ENV: "production" });
+    expect(readdirSync(dir)).toEqual([]);
+    materializeKeys(dir, {
+      ...env,
+      FOLIOCASH_RESUME_EXPORT_SHA256: "a".repeat(64),
+    });
+    expect(readdirSync(dir)).toEqual(["PLANNER_KEYPAIR_PATH"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a manual backup rejects signer settings before touching any key file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "folio-backup-launch-"));
+  try {
+    const existing = join(dir, "PLANNER_KEYPAIR_PATH");
+    writeFileSync(existing, "unchanged", { mode: 0o600 });
+    const backup = randomBytes(32).toString("base64");
+    for (const signer of [
+      "PLANNER",
+      "RELAYER",
+      "GRANT_TREASURY",
+      "OWNER",
+      "CLI_PLANNER",
+      "CLI_RELAYER",
+      "BOOTSTRAP",
+      "MINT_AUTHORITY",
+      "LIQUIDITY_AUTHORITY",
+    ]) {
+      for (const name of [
+        signer + "_KEYPAIR_PATH",
+        "FOLIOCASH_" + signer + "_KEY_B64",
+      ]) {
+        for (const value of ["present", ""]) {
+          const env = { FOLIOCASH_BACKUP_KEY_B64: backup, [name]: value };
+          expect(() => materializeKeys(dir, env, "backup:db")).toThrow(
+            "Remove signing keys",
+          );
+          expect(env).toEqual({
+            FOLIOCASH_BACKUP_KEY_B64: backup,
+            [name]: value,
+          });
+          expect(readdirSync(dir)).toEqual(["PLANNER_KEYPAIR_PATH"]);
+          expect(readFileSync(existing, "utf8")).toBe("unchanged");
+        }
+      }
+    }
+    const allowed = { FOLIOCASH_BACKUP_KEY_B64: backup };
+    materializeKeys(dir, allowed, "backup:db");
+    expect(readdirSync(dir)).toEqual(["FOLIOCASH_BACKUP_KEY_PATH"]);
+    expect(
+      readFileSync(join(dir, "FOLIOCASH_BACKUP_KEY_PATH")).toString("base64"),
+    ).toBe(backup);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("initialization, handoff, restore and reconciliation reject transaction signer inputs before materialization", () => {
+  for (const command of [
+    "worker:init",
+    "handoff:install",
+    "restore:db",
+    "restore:audit",
+  ]) {
     expect(() =>
       checkMaintenanceKeys(command, { FOLIOCASH_BACKUP_KEY_B64: "fixture" }),
     ).not.toThrow();
-    for (const signer of ["PLANNER", "RELAYER", "GRANT_TREASURY"]) {
+    for (const signer of [
+      "PLANNER",
+      "RELAYER",
+      "GRANT_TREASURY",
+      "OWNER",
+      "CLI_PLANNER",
+      "CLI_RELAYER",
+      "BOOTSTRAP",
+      "MINT_AUTHORITY",
+      "LIQUIDITY_AUTHORITY",
+    ]) {
       for (const name of [
         "FOLIOCASH_" + signer + "_KEY_B64",
         signer + "_KEYPAIR_PATH",
@@ -126,6 +235,17 @@ test("handoff, restore and reconciliation reject transaction signer inputs befor
       }
     }
   }
+  for (const variable of ["RELAYER_KEYPAIR_PATH", "FOLIOCASH_PLANNER_KEY_B64"])
+    expect(() =>
+      materializeKeys(
+        "/not-a-real-directory",
+        { [variable]: "fixture" },
+        "worker:init",
+      ),
+    ).toThrow("Remove signing keys");
+  expect(() =>
+    checkMaintenanceKeys("preflight", { FOLIOCASH_PLANNER_KEY_B64: "fixture" }),
+  ).not.toThrow();
   expect(() =>
     checkMaintenanceKeys("worker", { FOLIOCASH_PLANNER_KEY_B64: "fixture" }),
   ).not.toThrow();

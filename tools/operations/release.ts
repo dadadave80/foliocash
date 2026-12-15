@@ -18,7 +18,17 @@ import {
   DevnetConfigSchema,
   LaunchBudgetSchema,
 } from "@foliocash/contracts";
-import { checkPredeployReceipt, verifiedHosting } from "./hosting-evidence";
+import {
+  checkPredeployReceipt,
+  checkExportBinding,
+  verifiedHosting,
+  type PredeployEnvelope,
+} from "./hosting-evidence";
+import {
+  deploymentDigest,
+  exportJobDigest,
+} from "../../apps/worker/src/release-export";
+import { verifyStoppedExport, verifyServingScope } from "./release-status";
 import { installationTarget } from "./volume-target";
 import { privateDirectory } from "./backup";
 import {
@@ -193,7 +203,9 @@ const deployment = z.object({
   id: uuid,
   status: z.string(),
   deploymentStopped: z.boolean(),
-  instances: z.array(z.object({ id: z.string().min(1), status: z.string() })),
+  instances: z.array(
+    z.object({ id: z.string().min(1).optional(), status: z.string() }),
+  ),
   meta: z
     .object({
       ...noCommands,
@@ -216,7 +228,7 @@ const service = placement.extend({
   latestDeployment: deployment.nullable(),
   activeDeployments: z.array(deployment).max(1),
   environmentId: uuid,
-  numReplicas: z.literal(1),
+  numReplicas: z.literal(1).nullable(),
   cronSchedule: z.null(),
   startCommand: z.null(),
   tcpProxies: z.array(z.unknown()).optional(),
@@ -246,7 +258,7 @@ const Project = z.object({
       domains: service.shape.domains.optional(),
       tcpProxies: z.tuple([]).optional(),
       latestDeployment: deployment.optional(),
-      activeDeployments: z.tuple([deployment]).optional(),
+      activeDeployments: z.array(deployment).max(1).optional(),
     }),
   ).optional(),
   volumes: edges(
@@ -260,18 +272,135 @@ const Project = z.object({
       id: uuid,
       deletedAt: z.null(),
       canAccess: z.literal(true),
-      unmergedChangesCount: z.literal(0),
+      unmergedChangesCount: z.literal(0).nullable(),
       serviceInstances: edges(service),
       volumeInstances: edges(volume),
     }),
   ),
 });
 
+// The status query omits staged work and may report null legacy fork and
+// replica counts. Read only the corroborating fields, never a settings blob.
+const configurationQuery = `query FolioRelease($project: String!, $env: String!) {
+  project(id: $project) { id isPublic prDeploys }
+  environment(id: $env, projectId: $project) {
+    id projectId sourceEnvironment { id } unmergedChangesCount
+    serviceInstances(first: 3) {
+      pageInfo { hasNextPage }
+      edges { node { serviceId environmentId serviceName numReplicas region
+        restartPolicyType restartPolicyMaxRetries healthcheckPath healthcheckTimeout sleepApplication
+        latestDeployment { id status deploymentStopped }
+      } }
+    }
+  }
+  environmentPendingWork(environmentId: $env) { __typename }
+}`;
+export function configurationRead(target: Target) {
+  return [
+    "api",
+    configurationQuery,
+    "--variables",
+    JSON.stringify({
+      project: target.RAILWAY_PROJECT_ID,
+      env: target.RAILWAY_ENVIRONMENT_ID,
+    }),
+    "--compact",
+  ];
+}
+
+const currentSettings = z.strictObject({
+  serviceId: uuid,
+  environmentId: uuid,
+  serviceName: z.enum(["worker", "web"]),
+  numReplicas: z.literal(1).nullable(),
+  region: placement.shape.region,
+  restartPolicyType: z.literal("ON_FAILURE"),
+  restartPolicyMaxRetries: z.literal(3),
+  healthcheckPath: z.enum(["/healthz", "/api/healthz"]),
+  healthcheckTimeout: z.literal(120),
+  sleepApplication: z.literal(true),
+  latestDeployment: z.strictObject({
+    id: uuid,
+    status: z.literal("SUCCESS"),
+    deploymentStopped: z.boolean(),
+  }),
+});
+const configuration = z.strictObject({
+  data: z.strictObject({
+    project: z.strictObject({
+      id: uuid,
+      isPublic: z.literal(false),
+      prDeploys: z.literal(false),
+    }),
+    environment: z.strictObject({
+      id: uuid,
+      projectId: uuid,
+      sourceEnvironment: z.null(),
+      unmergedChangesCount: z.literal(0).nullable(),
+      serviceInstances: z.strictObject({
+        pageInfo: z.strictObject({ hasNextPage: z.literal(false) }),
+        edges: z.array(z.strictObject({ node: currentSettings })).length(2),
+      }),
+    }),
+    environmentPendingWork: z.tuple([]),
+  }),
+});
+function confirmConfiguration(
+  target: Target,
+  env: z.infer<typeof Project>["environments"][number],
+  raw: unknown,
+) {
+  const { project, environment } = configuration.parse(raw).data;
+  check(
+    project.id === target.RAILWAY_PROJECT_ID &&
+      environment.projectId === project.id &&
+      environment.id === env.id &&
+      environment.unmergedChangesCount === env.unmergedChangesCount,
+    "ENVIRONMENT_CHANGED",
+  );
+  for (const service of env.serviceInstances) {
+    const current = environment.serviceInstances.edges.find(
+      ({ node }) => node.serviceId === service.serviceId,
+    )?.node;
+    const latest = service.latestDeployment;
+    const deployed = latest?.meta?.serviceManifest?.deploy;
+    const regions = Object.entries(deployed?.multiRegionConfig ?? {}).filter(
+      ([, config]) => config !== null,
+    );
+    check(
+      current &&
+        latest &&
+        current.environmentId === env.id &&
+        current.serviceName === service.serviceName &&
+        current.healthcheckPath ===
+          (service.serviceName === "worker" ? "/healthz" : "/api/healthz") &&
+        current.latestDeployment.id === latest.id &&
+        current.latestDeployment.deploymentStopped ===
+          latest.deploymentStopped &&
+        current.numReplicas === service.numReplicas &&
+        consistentPlacement(service, current, deployed ?? {}),
+      "SERVICE_SETTINGS_CHANGED",
+    );
+    // An unknown legacy count only passes with positive evidence of one
+    // replica in one region on this exact revision plus one observed instance.
+    if (service.numReplicas === null)
+      check(
+        deployed?.numReplicas === 1 &&
+          regions.length === 1 &&
+          regions[0][1]?.numReplicas === 1 &&
+          latest.instances.length === 1,
+        "REPLICA_COUNT_UNVERIFIED",
+      );
+  }
+}
+
 export function verifyTarget(
   target: Target,
   response: unknown,
   workerTcp: unknown,
   submitted: Partial<Record<Role, string>> = {},
+  exported?: { proof: PredeployEnvelope; workerStatus: unknown },
+  current?: unknown,
 ) {
   const project = Project.parse(response);
   const [env] = project.environments;
@@ -328,13 +457,23 @@ export function verifyTarget(
       ),
       "INCONSISTENT_REGION",
     );
-    // A production release replaces two known, running services. Initial
-    // provisioning and maintenance use separate, non-deploying checks.
     const expected = submitted[role] ?? latest?.id;
-    check(
-      expected && latest?.id === expected && active?.id === expected,
-      "SUPERSEDED_DEPLOYMENT",
-    );
+    check(expected && latest?.id === expected, "SUPERSEDED_DEPLOYMENT");
+    // The signer must stay stopped throughout the web rollout. Require
+    // the same successful export in both independent provider views.
+    if (role === "worker" && exported) {
+      check(
+        !summary?.domains || isDeepStrictEqual(summary.domains, s.domains),
+        "INCONSISTENT_PROJECT_SUMMARY",
+      );
+      check(
+        exportJobDigest(expected, exported.proof) === exported.proof.jobSha256,
+        "EXPORT_JOB_MISMATCH",
+      );
+      verifyStoppedExport(target, response, exported.workerStatus, expected);
+      continue;
+    }
+    check(active?.id === expected, "SUPERSEDED_DEPLOYMENT");
     check(
       (!summary?.domains || isDeepStrictEqual(summary.domains, s.domains)) &&
         (!summary?.latestDeployment ||
@@ -356,6 +495,7 @@ export function verifyTarget(
       latest.instances[0].id === active.instances[0].id,
       "INCONSISTENT_DEPLOYMENT",
     );
+    verifyServingScope(target, response, s.serviceId, expected);
   }
   check(
     noPublicTcp.safeParse(workerTcp).success &&
@@ -388,6 +528,14 @@ export function verifyTarget(
     worker: worker.latestDeployment!.id,
   };
   check(deployments.web !== deployments.worker, "INCONSISTENT_DEPLOYMENT");
+  if (current !== undefined) confirmConfiguration(target, env, current);
+  else
+    check(
+      env.unmergedChangesCount === 0 &&
+        web.numReplicas === 1 &&
+        worker.numReplicas === 1,
+      "CONFIRM_CONFIGURATION",
+    );
   return {
     deployments,
     installationTargetSha256: name
@@ -416,6 +564,7 @@ export function inspectTarget(
   target: Target,
   read: (args: string[]) => unknown,
   submitted: Partial<Record<Role, string>> = {},
+  proof?: PredeployEnvelope,
 ) {
   const scope = providerScope(target);
   const status = read(["status", ...scope]);
@@ -426,7 +575,35 @@ export function inspectTarget(
     target.RAILWAY_WORKER_SERVICE_ID,
     ...scope,
   ]);
-  return verifyTarget(target, status, workerTcp, submitted);
+  const exported = proof
+    ? {
+        proof,
+        workerStatus: read([
+          "service",
+          "status",
+          "--service",
+          target.RAILWAY_WORKER_SERVICE_ID,
+          ...scope,
+        ]),
+      }
+    : undefined;
+  const current = read(configurationRead(target));
+  check(current !== undefined, "CONFIRM_CONFIGURATION");
+  const actual = verifyTarget(
+    target,
+    status,
+    workerTcp,
+    submitted,
+    exported,
+    current,
+  );
+  if (proof)
+    check(
+      actual.installationTargetSha256 ===
+        proof.receipt.installationTargetSha256,
+      "RECOVERY_VOLUME_MISMATCH",
+    );
+  return actual;
 }
 
 export function deploymentState(expected: string, response: unknown) {
@@ -496,6 +673,45 @@ export function stagePayload(dir: string, files: Payload) {
   }
 }
 
+// The exact allowlisted worker with a non-serving default command. A
+// service-level start override would outlive the export and is forbidden.
+export function exportPayload(
+  worker: Payload,
+  volume: string,
+  previous: string,
+  fingerprint: string,
+) {
+  const recipe = worker.get("Dockerfile")?.toString("utf8");
+  const entry =
+    'USER bun\nENTRYPOINT ["bun", "--no-env-file", "tools/operations/start-worker.ts"]\n';
+  const normal = 'CMD ["worker"]\n';
+  check(
+    recipe &&
+      recipe.endsWith(entry + normal) &&
+      recipe.split("\nCMD ").length === 2,
+    "WORKER_RECIPE_CHANGED",
+  );
+  const args = [
+    "backup:db",
+    "--",
+    "--pre-deploy",
+    "--target-sha256",
+    sha256.parse(volume),
+    "--previous-sha256",
+    previous === "none" ? previous : sha256.parse(previous),
+    "--release-sha256",
+    sha256.parse(fingerprint),
+  ];
+  const staged = new Map(worker);
+  staged.set(
+    "Dockerfile",
+    Buffer.from(
+      recipe.slice(0, -normal.length) + "CMD " + JSON.stringify(args) + "\n",
+    ),
+  );
+  return staged;
+}
+
 async function release() {
   const target = Target.parse(process.env);
   const files = {
@@ -506,6 +722,36 @@ async function release() {
   const args = process.argv.slice(2);
   if (args.length === 1 && args[0] === "--fingerprint") {
     console.log(fingerprint);
+    return;
+  }
+  if (args.length === 1 && args[0] === "--verify-export") {
+    const pin = checkExportBinding(
+      providerJson(readFileSync("artifacts/hosting-gate.json", "utf8")),
+      providerJson(files.worker.get("config/launch-budget.json")!.toString()),
+      fingerprint,
+      installationTarget(
+        target.RAILWAY_PROJECT_ID,
+        target.RAILWAY_ENVIRONMENT_ID,
+        target.RAILWAY_WORKER_SERVICE_ID,
+        process.env.RAILWAY_VOLUME_NAME ?? "",
+        target.RAILWAY_VOLUME_ID,
+      ),
+      process.env,
+    );
+    console.log(
+      JSON.stringify({ status: "binding_matched_locally", jobSha256: pin }),
+    );
+    return;
+  }
+  if (args.length === 4 && args[0] === "--stage-export") {
+    const job = exportPayload(files.worker, args[2], args[3], fingerprint);
+    stagePayload(args[1], job);
+    const contextSha256 = hash(
+      JSON.stringify([...job].map(([p, v]) => [p, hash(v)])),
+    );
+    console.log(
+      JSON.stringify({ fingerprint, contextSha256, files: job.size }),
+    );
     return;
   }
   if (args.length === 2 && args[0] === "--stage") {
@@ -546,18 +792,19 @@ async function release() {
     fingerprint === gate.deploymentFingerprint,
     "BUDGET_OR_SOURCE_MISMATCH",
   );
-  checkPredeployReceipt(gate, process.env);
+  const exportProof = checkPredeployReceipt(gate, process.env);
   const token = z.string().min(16).parse(process.env.RAILWAY_TOKEN);
   const scope = providerScope(target);
   // Establish both identities at the first successful inspection. An external
   // worker rollout during the web build must never become our new baseline.
   const pinnedDeployments: Partial<Record<Role, string>> = {};
   const seen = new Set<string>();
-  const inspect = () => {
+  const inspect = (phase: "exported" | "serving") => {
     const actual = inspectTarget(
       target,
       (args) => railway(args, token),
       pinnedDeployments,
+      phase === "exported" ? exportProof : undefined,
     );
     check(
       actual.installationTargetSha256 ===
@@ -580,8 +827,14 @@ async function release() {
     let deployment: string;
     try {
       stagePayload(dir, files[role]);
-      inspect();
-      checkPredeployReceipt(gate, process.env);
+      inspect("exported");
+      check(
+        isDeepStrictEqual(
+          checkPredeployReceipt(gate, process.env),
+          exportProof,
+        ),
+        "EXPORT_CHANGED",
+      );
       const response = railway(
         [
           "up",
@@ -618,14 +871,14 @@ async function release() {
     console.log(
       JSON.stringify({
         role,
-        deployment,
+        deploymentSha256: deploymentDigest(deployment),
         commit,
         fingerprint,
         providerStatus: "SUCCESS",
       }),
     );
   }
-  inspect();
+  inspect("serving");
   async function get(path: string) {
     const r = await fetch(target.NEXT_PUBLIC_APP_URL + path, {
       redirect: "error",
@@ -664,7 +917,7 @@ async function release() {
     check(Date.now() < deadline, "WORKER_NOT_READY");
     await Bun.sleep(5000);
   }
-  inspect();
+  inspect("serving");
   console.log(
     "Verified public manifest, core proof summary, live web process and worker readiness",
   );

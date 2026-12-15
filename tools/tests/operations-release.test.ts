@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
+import { exportEnvelope } from "../../apps/worker/src/release-export";
+import { productionBackupArgs } from "../backup-db";
 import { providerJson } from "../operations/railway-policy";
 import { installationTarget } from "../operations/volume-target";
 import {
@@ -13,7 +15,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
+  configurationRead,
   deploymentFingerprint,
+  exportPayload,
   deploymentState,
   freshWorker,
   inspectTarget,
@@ -51,7 +55,12 @@ function project() {
     instances: [{ id: randomUUID(), status: "RUNNING" }],
     meta: {
       serviceManifest: {
-        deploy: { multiRegionConfig: { east: { numReplicas: 1 } } },
+        deploy: {
+          multiRegionConfig: { east: { numReplicas: 1 } },
+          numReplicas: 1,
+          restartPolicyType: "ON_FAILURE",
+          restartPolicyMaxRetries: 3,
+        },
       },
     },
   });
@@ -107,6 +116,59 @@ function project() {
   };
 }
 
+function configuration(p: ReturnType<typeof project>) {
+  return {
+    data: {
+      project: {
+        id: target.RAILWAY_PROJECT_ID,
+        isPublic: false,
+        prDeploys: false,
+      },
+      environment: {
+        id: target.RAILWAY_ENVIRONMENT_ID,
+        projectId: target.RAILWAY_PROJECT_ID,
+        sourceEnvironment: null,
+        unmergedChangesCount: p.env.unmergedChangesCount,
+        serviceInstances: {
+          pageInfo: { hasNextPage: false },
+          edges: p.env.serviceInstances.edges.map(({ node: s }) => ({
+            node: {
+              serviceId: s.serviceId,
+              environmentId: s.environmentId,
+              serviceName: s.serviceName,
+              numReplicas: s.numReplicas,
+              region: null,
+              restartPolicyType: "ON_FAILURE",
+              restartPolicyMaxRetries: 3,
+              healthcheckPath:
+                s.serviceName === "worker" ? "/healthz" : "/api/healthz",
+              healthcheckTimeout: 120,
+              sleepApplication: true,
+              latestDeployment: {
+                id: s.latestDeployment.id,
+                status: s.latestDeployment.status,
+                deploymentStopped: s.latestDeployment.deploymentStopped,
+              },
+            },
+          })),
+        },
+      },
+      environmentPendingWork: [],
+    },
+  };
+}
+function fixtureReader(
+  p: ReturnType<typeof project>,
+  tcp: unknown = { proxies: [] },
+) {
+  return (args: string[]) =>
+    args[0] === "status"
+      ? p.response
+      : args[0] === "api"
+        ? configuration(p)
+        : tcp;
+}
+
 test("release target refuses a public or replicated worker, detached volume, unreviewed domain or pending changes", () => {
   verifyTarget(target, project().response, { proxies: [] });
   for (const mutate of [
@@ -134,8 +196,7 @@ test("the running service must expose the same immutable installation target as 
     verifyTarget(target, p.response, { proxies: [] }).installationTargetSha256,
   ).toBeNull();
   Object.assign(p.volume.volume, { name: "worker-data" });
-  const read = (args: string[]) =>
-    args[0] === "status" ? p.response : { proxies: [] };
+  const read = fixtureReader(p);
   expect(inspectTarget(target, read).installationTargetSha256).toBe(
     installationTarget(
       target.RAILWAY_PROJECT_ID,
@@ -153,10 +214,9 @@ test("the running service must expose the same immutable installation target as 
   expect(() => inspectTarget(target, read)).toThrow("INCONSISTENT_VOLUME_NAME");
 });
 
-test("the baseline pins both running deployments, including the worker throughout a web upload", () => {
+test("serving inspections pin both running deployments", () => {
   const run = project();
-  const read = (args: string[]) =>
-    args[0] === "status" ? run.response : { proxies: [] };
+  const read = fixtureReader(run);
   const baseline = inspectTarget(target, read).deployments;
   expect(baseline).toEqual({
     web: run.web.node.latestDeployment.id,
@@ -187,8 +247,7 @@ test("a rollout must still be the only active, running revision before and after
     web: run.web.node.latestDeployment.id,
     worker: run.worker.node.latestDeployment.id,
   };
-  const read = (args: string[]) =>
-    args[0] === "status" ? run.response : { proxies: [] };
+  const read = fixtureReader(run);
   inspectTarget(target, read, { web: ids.web });
   inspectTarget(target, read, ids);
   run.web.node.latestDeployment.id = randomUUID();
@@ -430,12 +489,335 @@ test("public TCP inventory must be explicit, empty and consistent even when the 
   );
 });
 
+function exportedProject() {
+  const run = project();
+  const worker = run.worker.node;
+  const deployment = worker.latestDeployment;
+  const id = deployment.id;
+  deployment.deploymentStopped = true;
+  deployment.instances[0].status = "EXITED";
+  Object.assign(deployment.meta.serviceManifest.deploy, {
+    restartPolicyType: "NEVER",
+  });
+  worker.activeDeployments = [];
+  const name = "worker-volume";
+  Object.assign(run.volume.volume, { name });
+  const receipt = {
+    status: "saved",
+    lastBackupAt: 1800000000000,
+    backupUtc: new Date(1800000000000).toISOString(),
+    offVolume: true,
+    readbackVerified: true,
+    sha256: "1".repeat(64),
+    bytes: 127020,
+    launchSha256: "2".repeat(64),
+    bucketTargetSha256: "3".repeat(64),
+    installationTargetSha256: installationTarget(
+      target.RAILWAY_PROJECT_ID,
+      target.RAILWAY_ENVIRONMENT_ID,
+      target.RAILWAY_WORKER_SERVICE_ID,
+      name,
+      target.RAILWAY_VOLUME_ID,
+    ),
+  } as const;
+  const proof = exportEnvelope(
+    id,
+    "/data/worker/journal.sqlite",
+    "4".repeat(64),
+    receipt,
+  );
+  const service = {
+    id: worker.serviceId,
+    name: "worker",
+    deploymentId: id,
+    stopped: true,
+    status: "SUCCESS",
+  };
+  const calls: string[][] = [];
+  const read = (args: string[]) => {
+    calls.push(args);
+    if (args[0] === "service") return service;
+    if (args[0] === "tcp-proxy") return { proxies: [] };
+    if (args[0] === "status") return run.response;
+    if (args[0] === "api") return configuration(run);
+    throw Error("Unexpected command");
+  };
+  return { run, worker, proof, service, read, calls };
+}
+
+test("only the exact stopped export can bridge both uploads, then both new services must be running", () => {
+  const { run, worker, proof, read, calls } = exportedProject();
+  expect(() => inspectTarget(target, read)).toThrow();
+  const beforeWeb = inspectTarget(target, read, {}, proof);
+  expect(beforeWeb.installationTargetSha256).toBe(
+    proof.receipt.installationTargetSha256,
+  );
+  const web = run.web.node;
+  web.latestDeployment.id = randomUUID();
+  web.activeDeployments = [structuredClone(web.latestDeployment)];
+  const beforeWorker = {
+    ...beforeWeb.deployments,
+    web: web.latestDeployment.id,
+  };
+  worker.activeDeployments = [structuredClone(worker.latestDeployment)];
+  expect(inspectTarget(target, read, beforeWorker, proof).deployments).toEqual(
+    beforeWorker,
+  );
+  expect(calls.filter((args) => args[0] === "service")).toEqual(
+    Array(2).fill([
+      "service",
+      "status",
+      "--service",
+      target.RAILWAY_WORKER_SERVICE_ID,
+      "--project",
+      target.RAILWAY_PROJECT_ID,
+      "--environment",
+      target.RAILWAY_ENVIRONMENT_ID,
+      "--json",
+    ]),
+  );
+  expect(() => inspectTarget(target, read, beforeWorker)).toThrow();
+  worker.latestDeployment = project().worker.node.latestDeployment;
+  worker.activeDeployments = [structuredClone(worker.latestDeployment)];
+  const serving = { ...beforeWorker, worker: worker.latestDeployment.id };
+  expect(() => inspectTarget(target, read, beforeWorker, proof)).toThrow();
+  expect(() => inspectTarget(target, read, serving, proof)).toThrow();
+  expect(inspectTarget(target, read, serving).deployments).toEqual(serving);
+});
+
+test("changed journal, receipt, job, volume, or provider responses abort the web-to-worker transition", () => {
+  const { run, worker, proof, read, service } = exportedProject();
+  const baseline = inspectTarget(target, read, {}, proof).deployments;
+  for (const tamper of [
+    { journalSha256: "c".repeat(64) },
+    { jobSha256: "c".repeat(64) },
+    { releaseSha256: "c".repeat(64) },
+    ...Object.keys(proof.receipt).map((field) => ({
+      receipt: { ...proof.receipt, [field]: "changed" },
+    })),
+  ]) {
+    expect(() =>
+      inspectTarget(target, read, baseline, { ...proof, ...tamper }),
+    ).toThrow("EXPORT_JOB_MISMATCH");
+  }
+  for (const changed of [
+    undefined,
+    {},
+    null,
+    { ...service, stopped: false },
+    { ...service, deploymentId: randomUUID() },
+    { ...service, status: "FAILED" },
+  ])
+    expect(() =>
+      inspectTarget(
+        target,
+        (args) => (args[0] === "service" ? changed : read(args)),
+        baseline,
+        proof,
+      ),
+    ).toThrow();
+  const wrong = exportEnvelope(
+    service.deploymentId,
+    "/data/worker/journal.sqlite",
+    proof.releaseSha256,
+    { ...proof.receipt, installationTargetSha256: "9".repeat(64) },
+  );
+  expect(() => inspectTarget(target, read, baseline, wrong)).toThrow(
+    "RECOVERY_VOLUME_MISMATCH",
+  );
+  expect(() =>
+    inspectTarget(
+      target,
+      (args) => (args[0] === "tcp-proxy" ? { proxies: [{}] } : read(args)),
+      baseline,
+      proof,
+    ),
+  ).toThrow("WORKER_TCP");
+  const old = structuredClone(worker.latestDeployment);
+  worker.activeDeployments = [project().worker.node.latestDeployment];
+  expect(() => inspectTarget(target, read, baseline, proof)).toThrow();
+  worker.activeDeployments = [];
+  worker.latestDeployment.id = service.deploymentId = randomUUID();
+  expect(() => inspectTarget(target, read, baseline, proof)).toThrow(
+    "SUPERSEDED",
+  );
+  expect(() => inspectTarget(target, read, {}, proof)).toThrow(
+    "EXPORT_JOB_MISMATCH",
+  );
+  worker.latestDeployment = old;
+  service.deploymentId = old.id;
+  run.web.node.latestDeployment.deploymentStopped = true;
+  expect(() => inspectTarget(target, read, baseline, proof)).toThrow();
+});
+
+test("one-off export staging replaces only the worker command and passes exactly the pinned backup arguments", () => {
+  const worker = payload(process.cwd(), "worker");
+  const recipe = worker.get("Dockerfile")!.toString();
+  const volume = "2".repeat(64),
+    fingerprint = "1".repeat(64);
+  for (const previous of ["none", "3".repeat(64)]) {
+    const job = exportPayload(worker, volume, previous, fingerprint);
+    expect([...job.keys()]).toEqual([...worker.keys()]);
+    expect(
+      [...worker]
+        .filter(([path, bytes]) => !job.get(path)!.equals(bytes))
+        .map(([path]) => path),
+    ).toEqual(["Dockerfile"]);
+    const staged = job.get("Dockerfile")!.toString();
+    const args = JSON.parse(staged.split("\nCMD ")[1]);
+    expect(args.slice(0, 2)).toEqual(["backup:db", "--"]);
+    expect(productionBackupArgs(args.slice(2))).toEqual({
+      targetSha256: volume,
+      previousSha256: previous,
+      releaseSha256: fingerprint,
+    });
+    expect(recipe).toBe(staged.replace(/CMD .+\n$/, 'CMD ["worker"]\n'));
+  }
+  expect(worker.get("Dockerfile")!.toString()).toBe(recipe);
+  for (const invalid of ["0".repeat(64), "invalid", 'none\nCMD ["worker"]']) {
+    expect(() => exportPayload(worker, invalid, "none", fingerprint)).toThrow();
+    expect(() => exportPayload(worker, volume, invalid, fingerprint)).toThrow();
+    expect(() => exportPayload(worker, volume, "none", invalid)).toThrow();
+  }
+  const modified = new Map(worker);
+  modified.set(
+    "Dockerfile",
+    Buffer.from(recipe.replace("USER bun", "USER root")),
+  );
+  expect(() => exportPayload(modified, volume, "none", fingerprint)).toThrow(
+    "WORKER_RECIPE_CHANGED",
+  );
+});
+
+test("null legacy counters require a complete independent no-fork, no-pending-work response and the effective one-replica manifest", () => {
+  const { run, worker, read, proof } = exportedProject();
+  Object.assign(run.env, { unmergedChangesCount: null });
+  for (const { node } of run.env.serviceInstances.edges)
+    Object.assign(node, { numReplicas: null });
+  const inspected = inspectTarget(target, read, {}, proof);
+  expect(inspected.deployments.worker).toEqual(worker.latestDeployment.id);
+  const raw = configuration(run);
+  const inspect = (data: unknown) =>
+    inspectTarget(
+      target,
+      (args) => (args[0] === "api" ? data : read(args)),
+      {},
+      proof,
+    );
+  const { project: projectState, environment } = raw.data;
+  const { serviceInstances } = environment;
+  const settings = serviceInstances.edges[1].node;
+  const serving = run.web.node.latestDeployment.meta.serviceManifest.deploy;
+  for (const [view, patch] of [
+    [run.response, { isPublic: true }],
+    [run.response, { prDeploys: true }],
+    [run.env, { sourceEnvironment: { id: randomUUID() } }],
+    [worker, { restartPolicyType: "NEVER" }],
+    [worker, { restartPolicyMaxRetries: 0 }],
+    [worker, { healthcheckPath: "/other" }],
+    [serving, { sleepApplication: false }],
+    [serving, { healthcheckPath: "/other" }],
+    [serving, { healthcheckTimeout: 2 }],
+  ] as const) {
+    Object.assign(view, patch);
+    expect(() => inspect(raw)).toThrow();
+    for (const key of Object.keys(patch)) Reflect.deleteProperty(view, key);
+    expect(inspect(raw)).toEqual(inspected);
+  }
+  for (const override of [
+    undefined,
+    null,
+    {},
+    { ...raw, errors: [] },
+    { ...raw, errors: [{}] },
+    {
+      data: {
+        ...raw.data,
+        environmentPendingWork: [{ __typename: "PendingWork" }],
+      },
+    },
+    ...[{ id: randomUUID() }, { isPublic: true }, { prDeploys: true }].map(
+      (c) => ({ data: { ...raw.data, project: { ...projectState, ...c } } }),
+    ),
+    ...[
+      { id: randomUUID() },
+      { projectId: randomUUID() },
+      { sourceEnvironment: { id: randomUUID() } },
+      { unmergedChangesCount: 1 },
+      {
+        serviceInstances: {
+          ...serviceInstances,
+          pageInfo: { hasNextPage: true },
+        },
+      },
+      {
+        serviceInstances: {
+          ...serviceInstances,
+          edges: [serviceInstances.edges[0]],
+        },
+      },
+    ].map((c) => ({
+      data: { ...raw.data, environment: { ...environment, ...c } },
+    })),
+  ])
+    expect(() => inspect(override)).toThrow();
+  for (const override of [
+    { region: "elsewhere" },
+    { numReplicas: 2 },
+    { numReplicas: 1 },
+    { sleepApplication: false },
+    { serviceId: randomUUID() },
+    { serviceName: "web" },
+    { environmentId: randomUUID() },
+    { healthcheckPath: "/readyz" },
+    { healthcheckTimeout: 5 },
+    { restartPolicyType: "NEVER" },
+    { restartPolicyMaxRetries: 10 },
+    ...[
+      { id: randomUUID() },
+      { deploymentStopped: false },
+      { status: "FAILED" },
+    ].map((p) => ({
+      latestDeployment: { ...settings.latestDeployment, ...p },
+    })),
+  ]) {
+    const changed = structuredClone(raw);
+    Object.assign(
+      changed.data.environment.serviceInstances.edges[1].node,
+      override,
+    );
+    expect(() => inspect(changed)).toThrow();
+  }
+  const deploy = worker.latestDeployment.meta.serviceManifest.deploy;
+  for (const change of [
+    { numReplicas: null },
+    { numReplicas: undefined },
+    { multiRegionConfig: null },
+    { multiRegionConfig: {} },
+    { multiRegionConfig: { east: null } },
+  ]) {
+    worker.latestDeployment.meta.serviceManifest.deploy = Object.assign(
+      { ...deploy },
+      change,
+    );
+    expect(() => inspect(raw)).toThrow("REPLICA_COUNT_UNVERIFIED");
+  }
+  const api = configurationRead(target);
+  expect(api[0]).toBe("api");
+  expect(api[1]).not.toMatch(/mutation|patch|variables|config|secret|token/i);
+  expect(JSON.parse(api[3])).toEqual({
+    project: target.RAILWAY_PROJECT_ID,
+    env: target.RAILWAY_ENVIRONMENT_ID,
+  });
+});
+
 test("every inspection fetches a new scoped inventory for the exact worker, even after an earlier clean read", () => {
   const calls: string[][] = [];
+  const instance = project();
   let result: unknown = { proxies: [] };
   const read = (args: string[]) => {
     calls.push(args);
-    return args[0] === "status" ? project().response : result;
+    return fixtureReader(instance, result)(args);
   };
   inspectTarget(target, read);
   const scope = [
@@ -454,6 +836,7 @@ test("every inspection fetches a new scoped inventory for the exact worker, even
       target.RAILWAY_WORKER_SERVICE_ID,
       ...scope,
     ],
+    configurationRead(target),
   ];
   expect(calls).toEqual(expected);
   result = { proxies: [{ applicationPort: 4100 }] };

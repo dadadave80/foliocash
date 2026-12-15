@@ -2,11 +2,13 @@ import { deploymentId } from "../../apps/worker/src/db";
 import { b as launch } from "../../apps/worker/tests/fixtures";
 import {
   verifiedHosting,
+  checkExportBinding,
   checkPredeployReceipt,
 } from "../operations/hosting-evidence";
 import { expect, test } from "bun:test";
 import { checkBudget, recoveryEvidenceDigest } from "../check-budget";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { exportEnvelope } from "../../apps/worker/src/release-export";
 
 const now = Date.parse("2026-12-14T00:00:00.000Z");
 const at = (secondsBefore: number) =>
@@ -438,6 +440,86 @@ test("the protected release pins the actual launch, prepared storage and success
     expect(() => verifiedHosting(bad, launch, now)).toThrow();
   }
 });
+test("first-start receipt verification needs a current export from this exact job, journal, build and prepared storage", () => {
+  const r = reviewed();
+  const host = {
+    ...r,
+    status: "blocked",
+    unverified: ["production measurement"],
+    measurement: null,
+  };
+  const path = "/data/worker/recovered.sqlite";
+  const id = randomUUID();
+  const release = r.measurement.deploymentFingerprint;
+  const target = r.volumePreparation.targetSha256;
+  const receipt = {
+    ...r.measurement.recovery.backup,
+    status: "saved",
+    offVolume: true,
+    readbackVerified: true,
+  } as const;
+  const proof = exportEnvelope(id, path, release, receipt);
+  const env = {
+    FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(proof),
+    FOLIOCASH_EXPORT_DEPLOYMENT_ID: id,
+    DATABASE_PATH: path,
+  };
+  const verify = (changed = {}, time = now, storage: unknown = host) =>
+    checkExportBinding(
+      storage,
+      launch,
+      release,
+      target,
+      { ...env, ...changed },
+      time,
+    );
+  expect(verify()).toBe(proof.jobSha256);
+  expect(() => verifiedHosting(host, launch, now)).toThrow();
+  expect(() => verify({}, receipt.lastBackupAt - 1)).toThrow();
+  expect(() => verify({}, receipt.lastBackupAt + 86400000)).toThrow();
+  expect(() =>
+    checkExportBinding(host, launch, release, "a".repeat(64), env, now),
+  ).toThrow();
+  for (const options of [
+    { FOLIOCASH_EXPORT_DEPLOYMENT_ID: randomUUID() },
+    { FOLIOCASH_EXPORT_DEPLOYMENT_ID: undefined },
+    { DATABASE_PATH: "/data/worker/original.sqlite" },
+    { DATABASE_PATH: undefined },
+    ...[
+      receipt,
+      { ...proof, jobSha256: "2".repeat(64) },
+      exportEnvelope(id, path, "c".repeat(64), receipt),
+      ...[
+        { bucketTargetSha256: "3".repeat(64) },
+        { installationTargetSha256: "8".repeat(64) },
+        { launchSha256: "a".repeat(64) },
+        { readbackVerified: false },
+        { offVolume: false },
+        { bytes: 0 },
+      ].map((patch) =>
+        exportEnvelope(id, path, release, { ...receipt, ...patch }),
+      ),
+    ].map((x) => ({ FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(x) })),
+  ])
+    expect(() => verify(options)).toThrow();
+  for (const storage of [
+    { ...host, storageProbe: { ...host.storageProbe, observedAt: at(0) } },
+    { ...host, storageProbe: { ...host.storageProbe, status: "pending" } },
+    {
+      ...host,
+      volumePreparation: { ...host.volumePreparation, providerStopped: false },
+    },
+    {
+      ...host,
+      volumePreparation: {
+        ...host.volumePreparation,
+        targetSha256: "9".repeat(64),
+      },
+    },
+  ])
+    expect(() => verify({}, now, storage)).toThrow();
+});
+
 test("dispatch parameters alone cannot attest to the latest backup or to another deployment", () => {
   const r = reviewed();
   const m = verifiedHosting(r, launch, now);
@@ -447,18 +529,38 @@ test("dispatch parameters alone cannot attest to the latest backup or to another
     backupUtc: at(0),
     sha256: "8".repeat(64),
   };
+  const id = randomUUID();
+  const proof = exportEnvelope(
+    id,
+    "/data/worker/journal.sqlite",
+    m.deploymentFingerprint,
+    {
+      ...receipt,
+      status: "saved",
+      offVolume: true,
+      readbackVerified: true,
+    } as const,
+  );
   const env = {
     PRE_DEPLOY_BACKUP_SHA256: receipt.sha256,
     PRE_DEPLOY_BACKUP_UTC: receipt.backupUtc,
-    FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(receipt),
+    FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(proof),
   };
-  expect(() => checkPredeployReceipt(m, env, now)).not.toThrow();
+  expect(checkPredeployReceipt(m, env, now)).toEqual(proof);
   for (const override of [
     { FOLIOCASH_PREDEPLOY_RECEIPT: undefined },
+    ...[
+      receipt,
+      { ...proof, extra: true },
+      { ...proof, kind: "measurement" },
+      { ...proof, releaseSha256: "5".repeat(64) },
+      { ...proof, jobSha256: "0".repeat(64) },
+      { ...proof, journalSha256: null },
+    ].map((x) => ({ FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(x) })),
     {
-      FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(receipt).replace(
-        "{",
-        '{"offVolume":false,',
+      FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(proof).replace(
+        '"offVolume":true',
+        '"offVolume":false,"offVolume":true',
       ),
     },
     { PRE_DEPLOY_BACKUP_SHA256: "4".repeat(64) },
@@ -482,7 +584,7 @@ test("dispatch parameters alone cannot attest to the latest backup or to another
       return {
         PRE_DEPLOY_BACKUP_SHA256: x.sha256,
         PRE_DEPLOY_BACKUP_UTC: x.backupUtc,
-        FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(x),
+        FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify({ ...proof, receipt: x }),
       };
     }),
   ])
@@ -515,7 +617,14 @@ test("a larger predeploy backup must fit on the already occupied volume alongsid
       {
         PRE_DEPLOY_BACKUP_SHA256: receipt.sha256,
         PRE_DEPLOY_BACKUP_UTC: receipt.backupUtc,
-        FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify({ ...receipt, bytes }),
+        FOLIOCASH_PREDEPLOY_RECEIPT: JSON.stringify(
+          exportEnvelope(
+            randomUUID(),
+            "/data/worker/journal.sqlite",
+            m.deploymentFingerprint,
+            { ...receipt, status: "saved", bytes },
+          ),
+        ),
       },
       now,
     );

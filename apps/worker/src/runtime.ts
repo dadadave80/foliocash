@@ -1,5 +1,5 @@
-import { lstatSync, realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { Keypair } from "@solana/web3.js";
 import { DevnetRpc, type RpcFetch } from "@foliocash/sdk";
 import { CoinGeckoClient } from "@foliocash/planner";
@@ -9,13 +9,20 @@ import {
   validServiceKey,
 } from "@foliocash/service-auth";
 import { backupIfDue, checkBackupSettings } from "../../../tools/backup-db";
-import { readKey } from "../../../tools/operations/backup";
+import { privateDirectory, readKey } from "../../../tools/operations/backup";
+import { verifiedVolume } from "../../../tools/operations/volume-target";
 import { attemptStore } from "./attempt-store";
-import { deploymentId } from "./db";
+import { deploymentId, provisionedLaunch } from "./db";
 import { checkLaunch } from "./launch";
 import { Jobs } from "./jobs";
 import { Markets } from "./market";
 import { PlannerLoop } from "./planner-loop";
+import {
+  deploymentDigest,
+  journalDigest,
+  requiresExport,
+  missingExportPin,
+} from "./release-export";
 import type { WorkerApi } from "./api";
 
 export type Env = Record<string, string | undefined>;
@@ -37,10 +44,15 @@ const runtimeRequirements = [
   "GRANT_TREASURY_KEYPAIR_PATH",
   "RELAYER_KEYPAIR_PATH",
 ];
+// Never fall back to an unfenced first journal when both the database
+// override and the approved export pin were omitted on the host.
 export function missingSettings(env: Env, init = false) {
-  return (init ? rpcRequirements : runtimeRequirements).filter(
+  const missing = (init ? rpcRequirements : runtimeRequirements).filter(
     (k) => !env[k]?.trim(),
   );
+  if (!init && missingExportPin(env))
+    missing.push("FOLIOCASH_RESUME_EXPORT_SHA256");
+  return missing;
 }
 export async function signer(path: string, expected: string) {
   if (!isAbsolute(path)) throw Error("An absolute signer path is required");
@@ -102,6 +114,12 @@ async function settings(env: Env, init = false) {
   )
     throw Error("Missing devnet settings");
   const launch = await readLaunch(env, process.cwd());
+  if (
+    !init &&
+    deploymentId(launch.budget) === provisionedLaunch &&
+    !env.FOLIOCASH_RESUME_EXPORT_SHA256
+  )
+    throw Error("The provisioned launch requires a verified release export");
   const rpc = new DevnetRpc(env.SOLANA_RPC_URL!, {
     fetch: meteredFetch(env.SOLANA_RPC_REQUESTS_PER_MINUTE),
     timeoutMs: 8_000,
@@ -124,6 +142,8 @@ async function connectAttempts(
   }
 }
 export async function initialize(env: Env) {
+  if (env.FOLIOCASH_RESUME_EXPORT_SHA256 !== undefined)
+    throw Error("A release export requires the existing journal");
   const {
     rpc,
     launch: { budget, report },
@@ -156,6 +176,22 @@ export async function initialize(env: Env) {
   }
 }
 
+export function resumeWorkerExport(
+  jobs: Jobs,
+  env: Env,
+  mounts: string,
+  uid: number | undefined,
+) {
+  if (uid === undefined || !Number.isSafeInteger(uid) || uid <= 0)
+    throw Error("Private release worker required");
+  jobs.resumeExport(
+    env.FOLIOCASH_RESUME_EXPORT_SHA256 ?? "",
+    journalDigest(env.DATABASE_PATH ?? ""),
+    deploymentDigest(env.RAILWAY_DEPLOYMENT_ID ?? ""),
+    (target) => verifiedVolume(env, mounts, target),
+  );
+}
+
 export async function runtime(env: Env): Promise<WorkerApi> {
   if (!validServiceKey(env.WORKER_SHARED_SECRET))
     throw Error("Invalid service key");
@@ -171,6 +207,17 @@ export async function runtime(env: Env): Promise<WorkerApi> {
   const cg = CoinGeckoClient.fromEnvironment(env);
   const jobs = new Jobs(databasePath, budget);
   try {
+    if (requiresExport(env) || deploymentId(budget) === provisionedLaunch) {
+      const dir = dirname(databasePath);
+      if (databasePath !== env.DATABASE_PATH || privateDirectory(dir) !== dir)
+        throw Error("Private release journal required");
+      resumeWorkerExport(
+        jobs,
+        env,
+        readFileSync("/proc/self/mountinfo", "utf8"),
+        process.getuid?.(),
+      );
+    }
     jobs.assertWritable();
     await connectAttempts(jobs, env, "resume");
     const markets = new Markets(jobs, rpc, config, {

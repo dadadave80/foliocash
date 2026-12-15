@@ -35,11 +35,20 @@ import {
   backupDatabase,
   backupIfDue,
   previousPredeploy,
+  preparePredeploy,
+  confirmPredeploy,
+  releaseExportSource,
   productionBackupArgs,
   productionBackupSettings,
   verifyBackupMarker,
   savePredeployArchive,
 } from "../backup-db";
+import {
+  deploymentDigest,
+  EXPORT_FENCE,
+  exportJobDigest,
+  journalDigest,
+} from "../../apps/worker/src/release-export";
 import { restoreDatabase } from "../restore-db";
 import { digest } from "../operations/backup";
 
@@ -393,6 +402,51 @@ test("production backup binds the provisioned launch, immutable volume and dedic
     ).toThrow();
 });
 
+test("the production exporter refuses every signing role even when called without the launcher", () => {
+  for (const signer of [
+    "PLANNER",
+    "RELAYER",
+    "GRANT_TREASURY",
+    "OWNER",
+    "CLI_PLANNER",
+    "CLI_RELAYER",
+    "BOOTSTRAP",
+    "MINT_AUTHORITY",
+    "LIQUIDITY_AUTHORITY",
+  ]) {
+    for (const name of [
+      signer + "_KEYPAIR_PATH",
+      "FOLIOCASH_" + signer + "_KEY_B64",
+    ]) {
+      for (const value of ["present", ""]) {
+        expect(() =>
+          productionBackupSettings(
+            { ...production, [name]: value },
+            budget,
+            mount,
+            1000,
+          ),
+        ).toThrow("Remove signing keys");
+      }
+    }
+  }
+});
+
+test("daily rotation still accepts the running worker's signer settings without opening those files", async () => {
+  const { snapshot, env } = fixture();
+  const result = await backupIfDue({
+    ...snapshot,
+    env: {
+      ...env,
+      PLANNER_KEYPAIR_PATH: "unused-planner",
+      RELAYER_KEYPAIR_PATH: "unused-relayer",
+      GRANT_TREASURY_KEYPAIR_PATH: "unused-treasury",
+    },
+  });
+  expect(result.status).toBe("saved");
+  expect(result.offVolume).toBeFalse();
+});
+
 test("pre-deploy requires explicit independent volume and prior-slot approval", () => {
   const { installationTargetSha256: target } = productionBackupSettings(
     production,
@@ -443,6 +497,127 @@ test("pre-deploy requires explicit independent volume and prior-slot approval", 
     ["--pre-deploy", "--previous-sha256", digest, "--target-sha256", target],
   ])
     expect(() => productionBackupArgs(bad)).toThrow();
+});
+
+test("a controlled export locks its journal before PUT and binds only the exact verified readback", () => {
+  const { jobs, reopen } = db();
+  const id = randomUUID();
+  const releaseSha256 = "3".repeat(64);
+  const scope = "1".repeat(64);
+  const target = productionBackupSettings(production, budget, mount, 1000);
+  const args = [
+    "--pre-deploy",
+    "--target-sha256",
+    target.installationTargetSha256,
+    "--previous-sha256",
+    "none",
+    "--release-sha256",
+  ];
+  expect(productionBackupArgs([...args, releaseSha256])).toEqual({
+    targetSha256: target.installationTargetSha256,
+    previousSha256: "none",
+    releaseSha256,
+  });
+  for (const invalid of [
+    args,
+    [...args, ""],
+    [...args, "0".repeat(64)],
+    [...args, releaseSha256, "extra"],
+    [...args.slice(0, -1), "--release", releaseSha256],
+  ])
+    expect(() => productionBackupArgs(invalid)).toThrow();
+  const create = (overrides: Record<string, string | undefined>) =>
+    releaseExportSource(
+      { ...production, RAILWAY_DEPLOYMENT_ID: id, ...overrides },
+      releaseSha256,
+      target.installationTargetSha256,
+    );
+  for (const RAILWAY_DEPLOYMENT_ID of [undefined, "", id + "x"])
+    expect(() => create({ RAILWAY_DEPLOYMENT_ID })).toThrow();
+  for (const DATABASE_PATH of [
+    undefined,
+    "/tmp/live.sqlite",
+    "/data/worker/../live.sqlite",
+    "/data/worker/sub/live.sqlite",
+  ])
+    expect(() => create({ DATABASE_PATH })).toThrow();
+  const source = create({});
+  const next = {
+    lastBackupAt: 1800000000000,
+    sha256: "b".repeat(64),
+    bytes: 127020,
+  };
+  const receipt = {
+    ...next,
+    status: "saved",
+    offVolume: true,
+    readbackVerified: true,
+    backupUtc: new Date(next.lastBackupAt).toISOString(),
+    launchSha256: target.launchSha256,
+    installationTargetSha256: target.installationTargetSha256,
+    bucketTargetSha256: target.bucketTargetSha256,
+  } as const;
+  const check = () => {};
+  preparePredeploy(jobs, scope, "none", next, check, source);
+  const resumed = reopen();
+  expect(resumed.read(EXPORT_FENCE)).toMatchObject({
+    state: "pending",
+    archiveSha256: next.sha256,
+  });
+  expect(resumed.read("predeploy_backup")).toBeUndefined();
+  expect(() => confirmPredeploy(resumed, scope, next, check)).toThrow();
+  expect(() => preparePredeploy(resumed, scope, "none", next, check)).toThrow();
+  for (const change of [
+    { deployment: randomUUID() },
+    { path: "/data/worker/old.sqlite" },
+    { releaseSha256: "f".repeat(64) },
+  ])
+    expect(() =>
+      confirmPredeploy(resumed, scope, next, check, {
+        source: { ...source, ...change },
+        receipt,
+      }),
+    ).toThrow();
+  for (const change of [
+    { offVolume: false },
+    { readbackVerified: false },
+    { sha256: scope },
+    { bytes: next.bytes + 512 },
+    { installationTargetSha256: scope },
+    { lastBackupAt: 1 },
+    { backupUtc: new Date(0).toISOString() },
+  ])
+    expect(() =>
+      confirmPredeploy(resumed, scope, next, check, {
+        source,
+        receipt: { ...receipt, ...change },
+      }),
+    ).toThrow();
+  expect(resumed.read(EXPORT_FENCE)).toMatchObject({ state: "pending" });
+  const proof = confirmPredeploy(resumed, scope, next, check, {
+    source,
+    receipt,
+  })!;
+  expect(proof.jobSha256).toBe(exportJobDigest(id, proof));
+  expect(proof.journalSha256).toBe(journalDigest(production.DATABASE_PATH));
+  expect(proof.releaseSha256).toEqual(releaseSha256);
+  expect(proof.receipt).toEqual(receipt);
+  expect(JSON.stringify(proof)).not.toContain(id);
+  expect(JSON.stringify(proof)).not.toContain(production.DATABASE_PATH);
+  expect(jobs.read(EXPORT_FENCE)).toEqual({
+    state: "exported",
+    lastBackupAt: next.lastBackupAt,
+    archiveSha256: next.sha256,
+    jobSha256: proof.jobSha256,
+    journalSha256: proof.journalSha256,
+    installationTargetSha256: target.installationTargetSha256,
+    exporterSha256: deploymentDigest(id),
+  });
+  expect(jobs.read("pendingExport:latest")).toBeUndefined();
+  expect(jobs.read("predeploy_backup")).toMatchObject(next);
+  expect(() =>
+    confirmPredeploy(resumed, scope, next, check, { source, receipt }),
+  ).toThrow();
 });
 
 test("a previous hash must agree with the same local key, bucket and off-volume checkpoint", () => {

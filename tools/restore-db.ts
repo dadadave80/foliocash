@@ -12,6 +12,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { HashSchema, type LaunchBudget } from "@foliocash/contracts";
 import { readLaunch } from "@foliocash/service-auth";
+import { EXPORT_FENCE } from "../apps/worker/src/release-export";
 import {
   checkDatabaseFile,
   deploymentId,
@@ -267,6 +268,9 @@ export async function restoreOnVolume(
           throw Error("Archive identity mismatch");
         // The snapshot predates its own export checkpoint. This candidate
         // requires a successful chain audit and a matching remote slot.
+        // Never inherit a deployment's permission to sign from an archive.
+        // Even the very first export was snapshotted before its own fence.
+        source.checkpoint(EXPORT_FENCE, { state: "restored", archiveSha256 });
         source.checkpoint(RECOVERED_EXPORT, {
           scope: exportScope,
           sha256: authenticated.archiveSha256,

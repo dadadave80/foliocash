@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -26,6 +26,7 @@ import {
   validity,
 } from "../../apps/worker/tests/fixtures";
 import { Jobs } from "../../apps/worker/src/jobs";
+import { EXPORT_FENCE } from "../../apps/worker/src/release-export";
 import { deploymentId, RETIRED } from "../../apps/worker/src/db";
 import {
   ATTEMPT_LEDGER,
@@ -40,6 +41,9 @@ import {
   predeployScope,
   previousPredeploy,
   preparePredeploy,
+  releaseExportSource,
+  reconcileExportMarkers,
+  verifyBackupMarker,
   confirmPredeploy,
   RECOVERED_EXPORT,
 } from "../backup-db";
@@ -470,7 +474,7 @@ test("Railway cannot silently take the local CLI path and failure output is reda
   }
 });
 
-test("a restored archive becomes an eligible predecessor only after the real audit of that same archive", async () => {
+test("a restored archive requires its own audit, verified marker catch-up and a fresh bound export", async () => {
   const s = await sample();
   const receipt = await s.run();
   const copy = new Jobs(s.destination, b);
@@ -497,6 +501,33 @@ test("a restored archive becomes an eligible predecessor only after the real aud
     previousPredeploy(copy, scopePin, digest, Date.now() + 100);
   try {
     expect(copy.read("predeploy_backup")).toBeUndefined();
+    expect(copy.read(EXPORT_FENCE)).toEqual({
+      state: "restored",
+      archiveSha256: s.saved.sha256,
+    });
+    const key = readFileSync(s.keyPath);
+    const derived = createHmac("sha256", key)
+      .update("FolioCash:attempts:v1:" + s.store.scope + ":handoff:" + origin)
+      .digest();
+    const indexes: number[] = [];
+    const remote = {
+      scope: s.store.scope,
+      offVolume: true,
+      highest: async () => 5,
+      get: async (index: number) => {
+        indexes.push(index);
+        return createHmac("sha256", derived)
+          .update("index:" + index)
+          .digest("hex");
+      },
+    };
+    const guard = () => {
+      expect(copy.read("restoreHold")).toBeUndefined();
+    };
+    const sync = () => reconcileExportMarkers(copy, key, remote, guard);
+    await expect(
+      reconcileExportMarkers(copy, key, remote, () => {}),
+    ).rejects.toThrow("held");
     expect(() => chosen()).toThrow("held");
     await beginAudit(copy, rpc, receipt.archiveSha256);
     expect(() => chosen()).toThrow("held");
@@ -507,7 +538,66 @@ test("a restored archive becomes an eligible predecessor only after the real aud
       archiveSha256: "7".repeat(64),
     });
     expect(() => chosen()).toThrow("reconciliation");
+    await expect(sync()).rejects.toThrow("audit");
+    expect(indexes).toEqual([]);
     copy.checkpoint("restoreReview", review);
+    expect(() => copy.assertWritable()).toThrow("release export");
+    const restarted = new Jobs(s.destination, b);
+    try {
+      expect(() => restarted.assertWritable()).toThrow("release export");
+    } finally {
+      restarted.close();
+    }
+    await expect(verifyBackupMarker(copy, key, remote)).rejects.toThrow();
+    for (const highest of [2, 501, Number.NaN]) {
+      await expect(
+        reconcileExportMarkers(
+          copy,
+          key,
+          { ...remote, highest: async () => highest },
+          guard,
+        ),
+      ).rejects.toThrow();
+    }
+    for (const bad of [0, 3, 4, 5]) {
+      await expect(
+        reconcileExportMarkers(
+          copy,
+          key,
+          {
+            ...remote,
+            get: async (index) => (index === bad ? null : remote.get(index)),
+          },
+          guard,
+        ),
+      ).rejects.toThrow("marker");
+      expect(copy.read(ATTEMPT_LEDGER)).toEqual({
+        scope: s.store.scope,
+        high: 3,
+      });
+    }
+    let checks = 0;
+    await expect(
+      reconcileExportMarkers(copy, key, remote, () => {
+        if (++checks === 2) throw Error("changed");
+      }),
+    ).rejects.toThrow("changed");
+    expect(copy.read(ATTEMPT_LEDGER)).toEqual({
+      scope: s.store.scope,
+      high: 3,
+    });
+    indexes.length = 0;
+    await sync();
+    expect(indexes).toEqual([0, 3, 4, 5]);
+    expect(copy.read(ATTEMPT_LEDGER)).toEqual({
+      scope: s.store.scope,
+      high: 5,
+    });
+    expect(() => copy.assertWritable()).toThrow("release export");
+    await verifyBackupMarker(copy, key, remote);
+    await expect(
+      verifyBackupMarker(copy, key, { ...remote, highest: async () => 6 }),
+    ).rejects.toThrow("marker");
     expect(chosen()).toEqual({ bytes: s.saved.bytes, sha256: s.saved.sha256 });
     expect(() => chosen(s.saved.sha256, "f".repeat(64))).toThrow(
       "reconciliation",
@@ -520,15 +610,40 @@ test("a restored archive becomes an eligible predecessor only after the real aud
       budget: b,
       now: Date.now() + 1,
     });
-    preparePredeploy(copy, scope, s.saved.sha256, next, () =>
-      copy.assertWritable(),
+    const release = releaseExportSource(
+      {
+        RAILWAY_DEPLOYMENT_ID: randomUUID(),
+        DATABASE_PATH: "/data/worker/recovered.sqlite",
+      },
+      "b".repeat(64),
+      s.target.installationTargetSha256,
     );
+    expect(() =>
+      preparePredeploy(copy, scope, s.saved.sha256, next, guard),
+    ).toThrow("bound export");
+    preparePredeploy(copy, scope, s.saved.sha256, next, guard, release);
     expect(chosen()).toEqual({ bytes: s.saved.bytes, sha256: s.saved.sha256 });
     expect(chosen(next.sha256)).toEqual({
       bytes: next.bytes,
       sha256: next.sha256,
     });
-    confirmPredeploy(copy, scope, next, () => copy.assertWritable());
+    const proof = confirmPredeploy(copy, scope, next, guard, {
+      source: release,
+      receipt: {
+        ...next,
+        ...s.target,
+        status: "saved",
+        readbackVerified: true,
+        offVolume: true,
+        backupUtc: new Date(next.lastBackupAt).toISOString(),
+      },
+    });
+    expect(proof?.receipt.sha256).toBe(next.sha256);
+    expect(copy.read(EXPORT_FENCE)).toMatchObject({
+      state: "exported",
+      jobSha256: proof?.jobSha256,
+    });
+    expect(() => copy.assertWritable()).toThrow("release export");
     expect(chosen(next.sha256)).toEqual({
       bytes: next.bytes,
       sha256: next.sha256,

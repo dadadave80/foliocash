@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import {
   AddressSchema,
   AttemptStatusSchema,
@@ -35,6 +36,28 @@ import {
   signingPosition,
 } from "./attempt-ledger";
 import type { AttemptStore } from "./attempt-store";
+import { EXPORT_FENCE } from "./release-export";
+
+const pin = HashSchema.refine((value) => !/^0+$/.test(value));
+const exported = z.strictObject({
+  state: z.literal("exported"),
+  lastBackupAt: z.int().positive(),
+  archiveSha256: pin,
+  jobSha256: pin,
+  journalSha256: pin,
+  installationTargetSha256: pin,
+  exporterSha256: pin,
+  workerSha256: pin.optional(),
+});
+
+function exportHold() {
+  return new ServiceError(
+    503,
+    "RESTORE_HOLD",
+    "The journal requires a matching release export.",
+    false,
+  );
+}
 
 const IntentSchema = z.strictObject({
   mandate: MandateViewSchema,
@@ -110,6 +133,7 @@ function read(row: DbJob): Job {
 const pending = "('created','prepared','submitted','unknown','confirmed')";
 export class Jobs extends EvidenceStore {
   #ledger?: AttemptLedger;
+  #resumed?: z.infer<typeof exported>;
   async connectAttempts(
     store: AttemptStore,
     key: Uint8Array,
@@ -134,6 +158,23 @@ export class Jobs extends EvidenceStore {
       ),
     );
   }
+  // The release exporter also takes an immediate writer lock. A new pause
+  // cannot be committed between this check and the treasury signature.
+  signGrant(id: string, owner: string, sign: () => Uint8Array) {
+    return this.db
+      .transaction(() => {
+        this.assertWritable();
+        const j = this.get(id);
+        if (
+          j.kind !== "grant" ||
+          j.owner !== owner ||
+          j.progress.stage !== "created"
+        )
+          throw Error("Grant reservation changed");
+        return sign();
+      })
+      .immediate();
+  }
   async signAttempt(
     id: string,
     message: Uint8Array,
@@ -154,7 +195,7 @@ export class Jobs extends EvidenceStore {
     this.#ledger?.close();
     this.db.close();
   }
-  assertWritable() {
+  #checkHolds() {
     if (this.read(RETIRED) !== undefined)
       throw new ServiceError(
         503,
@@ -162,13 +203,77 @@ export class Jobs extends EvidenceStore {
         "This journal was permanently retired.",
         false,
       );
-    if (this.read("restoreHold") !== undefined)
+    if (
+      this.read("restoreHold") !== undefined ||
+      this.read("restoreQuarantine") !== undefined
+    )
       throw new ServiceError(
         503,
         "RESTORE_HOLD",
         "The restored journal requires reconciliation.",
         false,
       );
+  }
+  #checkArchive(fence: z.infer<typeof exported>) {
+    const saved = this.read<{
+      sha256: string;
+      offVolume: boolean;
+      lastBackupAt: number;
+    }>("predeploy_backup");
+    if (
+      saved?.sha256 !== fence.archiveSha256 ||
+      saved.lastBackupAt !== fence.lastBackupAt ||
+      saved.offVolume !== true ||
+      this.read("pendingExport:latest") !== undefined
+    )
+      throw exportHold();
+  }
+  // Only the first matching deployment can claim this export. Restarting
+  // even that deployment requires the same explicit pin on each process.
+  resumeExport(
+    jobSha256: string,
+    journalSha256: string,
+    workerSha256: string,
+    verifyTarget: (expected: string) => void,
+  ) {
+    if (this.#resumed || this.#ledger) throw exportHold();
+    this.#resumed = this.db
+      .transaction(() => {
+        this.#checkHolds();
+        const result = exported.safeParse(this.read(EXPORT_FENCE));
+        if (!result.success) throw exportHold();
+        const fence = result.data;
+        if (
+          !pin.safeParse(workerSha256).success ||
+          fence.jobSha256 !== jobSha256 ||
+          fence.journalSha256 !== journalSha256 ||
+          fence.exporterSha256 === workerSha256 ||
+          (fence.workerSha256 !== undefined &&
+            fence.workerSha256 !== workerSha256)
+        )
+          throw exportHold();
+        this.#checkArchive(fence);
+        verifyTarget(fence.installationTargetSha256);
+        const bound = { ...fence, workerSha256 };
+        if (!fence.workerSha256) {
+          // A queued deployment can outlive the export approval. Recheck
+          // under the claim lock, without expiring a running deployment.
+          const age = Date.now() - fence.lastBackupAt;
+          if (!Number.isSafeInteger(age) || age < 0 || age >= 86_400_000)
+            throw exportHold();
+          this.checkpoint(EXPORT_FENCE, bound);
+        }
+        return bound;
+      })
+      .immediate();
+  }
+  assertWritable() {
+    this.#checkHolds();
+    // Re-read at every signing gate. A new export revokes the old writer
+    // immediately, including while it is reserving a remote attempt marker.
+    if (!isDeepStrictEqual(this.read(EXPORT_FENCE), this.#resumed))
+      throw exportHold();
+    if (this.#resumed) this.#checkArchive(this.#resumed);
   }
   get(id: string): Job {
     const row = this.db.query<DbJob, [string]>(select + "WHERE j.id=?").get(id);

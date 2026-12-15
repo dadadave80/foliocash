@@ -76,16 +76,16 @@ jobs:
       - name: Require private worker HTTP and TCP, deploy reviewed files, poll both IDs and check readiness
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
-          RAILWAY_PROJECT_ID: ${{ vars.RAILWAY_PROJECT_ID }}
-          RAILWAY_ENVIRONMENT_ID: ${{ vars.RAILWAY_ENVIRONMENT_ID }}
-          RAILWAY_WEB_SERVICE_ID: ${{ vars.RAILWAY_WEB_SERVICE_ID }}
-          RAILWAY_WORKER_SERVICE_ID: ${{ vars.RAILWAY_WORKER_SERVICE_ID }}
-          RAILWAY_VOLUME_ID: ${{ vars.RAILWAY_VOLUME_ID }}
+          RAILWAY_PROJECT_ID: ${{ secrets.RAILWAY_PROJECT_ID }}
+          RAILWAY_ENVIRONMENT_ID: ${{ secrets.RAILWAY_ENVIRONMENT_ID }}
+          RAILWAY_WEB_SERVICE_ID: ${{ secrets.RAILWAY_WEB_SERVICE_ID }}
+          RAILWAY_WORKER_SERVICE_ID: ${{ secrets.RAILWAY_WORKER_SERVICE_ID }}
+          RAILWAY_VOLUME_ID: ${{ secrets.RAILWAY_VOLUME_ID }}
           NEXT_PUBLIC_APP_URL: ${{ vars.NEXT_PUBLIC_APP_URL }}
           NEXT_PUBLIC_PRIVY_APP_ID: ${{ vars.NEXT_PUBLIC_PRIVY_APP_ID }}
           NEXT_PUBLIC_PRIVY_CLIENT_ID: ${{ vars.NEXT_PUBLIC_PRIVY_CLIENT_ID }}
           FOLIOCASH_HOSTING_EVIDENCE_SHA256: ${{ vars.FOLIOCASH_HOSTING_EVIDENCE_SHA256 }}
-          FOLIOCASH_PREDEPLOY_RECEIPT: ${{ vars.FOLIOCASH_PREDEPLOY_RECEIPT }}
+          FOLIOCASH_PREDEPLOY_RECEIPT: ${{ secrets.FOLIOCASH_PREDEPLOY_RECEIPT }}
           PRE_DEPLOY_BACKUP_SHA256: ${{ inputs.backup_sha256 }}
           PRE_DEPLOY_BACKUP_UTC: ${{ inputs.backup_utc }}
         run: bun --no-env-file tools/operations/release.ts --deploy

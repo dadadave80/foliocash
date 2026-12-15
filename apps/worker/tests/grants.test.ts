@@ -4,6 +4,7 @@ import { decodeTransaction, deriveAta } from "@foliocash/sdk";
 import { TOKEN_PROGRAM } from "@foliocash/contracts";
 import { grantTx } from "../src/grants";
 import { Jobs } from "../src/jobs";
+import { EXPORT_FENCE } from "../src/release-export";
 import {
   b,
   r,
@@ -90,6 +91,35 @@ test("signed source transfers, settlement ATA setup and native grant fit in one 
   );
   expect(after.reserveGrant(principal, funds).id).toBe(j.id);
   expect(after.grantCapacity(funds)).toBe(1n);
+});
+test("a pending release and a grant signature cannot cross the same writer lock", () => {
+  const { jobs, reopen } = db();
+  const grant = jobs.reserveGrant(principal, funds);
+  const otherWriter = reopen();
+  otherWriter.db.exec("PRAGMA busy_timeout=0");
+  const pause = () =>
+    otherWriter.checkpoint(EXPORT_FENCE, {
+      state: "pending",
+      archiveSha256: "a".repeat(64),
+    });
+  let signatures = 0;
+  const sign = () => {
+    expect(jobs.db.inTransaction).toBeTrue();
+    expect(pause).toThrow(/locked|busy/);
+    signatures++;
+    const tx = grantTx(grant.owner, r, b, validity.blockhash);
+    tx.sign([treasury]);
+    return tx.serialize();
+  };
+  expect(() => jobs.signGrant(grant.id, other.owner, sign)).toThrow(
+    "reservation changed",
+  );
+  expect(jobs.signGrant(grant.id, grant.owner, sign)).toHaveLength(774);
+  pause();
+  expect(() => jobs.signGrant(grant.id, grant.owner, sign)).toThrow(
+    "release export",
+  );
+  expect(signatures).toBe(1);
 });
 test("a signer cannot consume its minimum rent even at a one-lamport boundary", () => {
   expect(spendable("0", 329600n)).toBe("0");

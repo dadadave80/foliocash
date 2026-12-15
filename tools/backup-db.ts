@@ -13,9 +13,17 @@ import {
   rmSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import { isDeepStrictEqual } from "node:util";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { HashSchema, type LaunchBudget } from "@foliocash/contracts";
 import { readLaunch } from "@foliocash/service-auth";
+import {
+  EXPORT_FENCE,
+  deploymentDigest,
+  exportEnvelope,
+  journalDigest,
+  type ExportReceipt,
+} from "../apps/worker/src/release-export";
 import {
   checkDatabaseFile,
   EvidenceStore,
@@ -26,7 +34,9 @@ import {
 } from "../apps/worker/src/db";
 import {
   signingPosition,
-  verifyHandoffPosition,
+  ATTEMPT_LEDGER,
+  HANDOFF_ORIGIN,
+  verifiedMarkerHigh,
 } from "../apps/worker/src/attempt-ledger";
 import {
   attemptStore,
@@ -34,6 +44,7 @@ import {
   type InspectableAttemptStore,
 } from "../apps/worker/src/attempt-store";
 import { installationTarget, verifiedVolume } from "./operations/volume-target";
+import { checkMaintenanceKeys } from "./operations/start-worker";
 import {
   cliArgs,
   digest,
@@ -264,12 +275,14 @@ export function productionBackupArgs(args: string[]) {
     command !== "--pre-deploy" ||
     targetFlag !== "--target-sha256" ||
     previousFlag !== "--previous-sha256" ||
-    extra.length
+    (extra.length !== 0 &&
+      (extra.length !== 2 || extra[0] !== "--release-sha256"))
   )
     throw Error("Invalid production backup arguments");
   return {
     targetSha256: pin.parse(target),
     previousSha256: previous === "none" ? previous : pin.parse(previous),
+    ...(extra.length ? { releaseSha256: pin.parse(extra[1]) } : {}),
   };
 }
 
@@ -282,6 +295,7 @@ export function productionBackupSettings(
   uid: number | undefined,
   approvedTarget?: string,
 ) {
+  checkMaintenanceKeys("backup:db", env);
   const launchSha256 = deploymentId(budget);
   const database = env.DATABASE_PATH ?? "";
   const key = env.FOLIOCASH_BACKUP_KEY_PATH ?? "";
@@ -400,6 +414,43 @@ function predecessor(
   return previous;
 }
 
+// A release binds the job and the journal path before touching the bucket.
+// Measurement exports use the same archive format but cannot authorize an upload.
+type ReleaseExport = {
+  deployment: string;
+  path: string;
+  releaseSha256: string;
+  installationTargetSha256: string;
+};
+
+export function releaseExportSource(
+  env: Environment,
+  releaseSha256: string,
+  installationTargetSha256: string,
+): ReleaseExport {
+  const deployment = env.RAILWAY_DEPLOYMENT_ID ?? "";
+  const path = env.DATABASE_PATH ?? "";
+  deploymentDigest(deployment);
+  journalDigest(path);
+  return {
+    deployment,
+    path,
+    releaseSha256: pin.parse(releaseSha256),
+    installationTargetSha256: pin.parse(installationTargetSha256),
+  };
+}
+
+function pendingFence(source: ReleaseExport, archiveSha256: string) {
+  return {
+    state: "pending",
+    archiveSha256,
+    releaseSha256: source.releaseSha256,
+    installationTargetSha256: source.installationTargetSha256,
+    exporterSha256: deploymentDigest(source.deployment),
+    journalSha256: journalDigest(source.path),
+  };
+}
+
 // Invoked only after the previous ciphertext has matched, immediately before
 // PUT. Preserve both possibilities if a successful response never arrives.
 export function preparePredeploy(
@@ -408,13 +459,22 @@ export function preparePredeploy(
   approved: string,
   next: Pick<Receipt, "bytes" | "sha256" | "lastBackupAt">,
   guard: () => void,
+  release?: ReleaseExport,
 ) {
   journal.db
     .transaction(() => {
       guard();
+      if (!release && journal.read(EXPORT_FENCE) !== undefined)
+        throw Error("Release journal requires a bound export");
       const prior = predecessor(journal, scope, approved, next.lastBackupAt);
       if (prior)
         journal.checkpoint("predeploy_backup", prior, prior.lastBackupAt);
+      if (release)
+        journal.checkpoint(
+          EXPORT_FENCE,
+          pendingFence(release, next.sha256),
+          next.lastBackupAt,
+        );
       journal.checkpoint(
         "pendingExport:latest",
         next.sha256,
@@ -433,8 +493,9 @@ export function confirmPredeploy(
   scope: string,
   next: Pick<Receipt, "bytes" | "sha256" | "lastBackupAt">,
   guard: () => void,
+  release?: { source: ReleaseExport; receipt: ExportReceipt },
 ) {
-  journal.db
+  return journal.db
     .transaction(() => {
       guard();
       const pending = journal.read<Receipt>(pendingName(next.sha256));
@@ -448,12 +509,50 @@ export function confirmPredeploy(
         pending.offVolume !== true
       )
         throw Error("Predeploy intent changed");
+      const fence = journal.read(EXPORT_FENCE);
+      let envelope;
+      if (release) {
+        const { source, receipt } = release;
+        if (
+          !isDeepStrictEqual(fence, pendingFence(source, next.sha256)) ||
+          receipt.status !== "saved" ||
+          receipt.offVolume !== true ||
+          receipt.readbackVerified !== true ||
+          receipt.installationTargetSha256 !==
+            source.installationTargetSha256 ||
+          receipt.sha256 !== next.sha256 ||
+          receipt.bytes !== next.bytes ||
+          receipt.lastBackupAt !== next.lastBackupAt ||
+          receipt.backupUtc !== new Date(next.lastBackupAt).toISOString()
+        )
+          throw Error("Release export changed");
+        envelope = exportEnvelope(
+          source.deployment,
+          source.path,
+          source.releaseSha256,
+          receipt,
+        );
+        journal.checkpoint(
+          EXPORT_FENCE,
+          {
+            state: "exported",
+            lastBackupAt: receipt.lastBackupAt,
+            archiveSha256: receipt.sha256,
+            jobSha256: envelope.jobSha256,
+            journalSha256: envelope.journalSha256,
+            installationTargetSha256: source.installationTargetSha256,
+            exporterSha256: deploymentDigest(source.deployment),
+          },
+          next.lastBackupAt,
+        );
+      } else if (fence !== undefined) throw Error("Release export required");
       journal.checkpoint("predeploy_backup", pending, next.lastBackupAt);
       journal.db
         .query(
           "DELETE FROM checkpoints WHERE name GLOB 'pendingExport:*' OR name=?",
         )
         .run(RECOVERED_EXPORT);
+      return envelope;
     })
     .immediate();
 }
@@ -490,7 +589,58 @@ export async function verifyBackupMarker(
   >,
 ) {
   requireBackupJournal(journal, remote);
-  await verifyHandoffPosition(journal, key, remote);
+  await verifiedMarkerHigh(journal, key, remote, "exact");
+}
+
+// A restore can predate an off-volume reservation that never reached the
+// chain. Consume authenticated positions before snapshotting, with no
+// signer or remote write. Only the matching audited copy is eligible.
+export async function reconcileExportMarkers(
+  journal: EvidenceStore,
+  key: Uint8Array,
+  remote: Pick<
+    InspectableAttemptStore,
+    "offVolume" | "scope" | "highest" | "get"
+  >,
+  guard: () => void,
+) {
+  function check() {
+    guard();
+    requireBackupJournal(journal, remote);
+    const recovered = journal.read<Receipt>(RECOVERED_EXPORT);
+    if (recovered !== undefined) {
+      const review = journal.read<{
+        archiveSha256: string;
+        status: string;
+        checkedAt: number;
+      }>("restoreReview");
+      if (
+        !pin.safeParse(recovered?.sha256).success ||
+        review?.status !== "reconciled" ||
+        review.archiveSha256 !== recovered.sha256 ||
+        !Number.isSafeInteger(review.checkedAt) ||
+        review.checkedAt < recovered.lastBackupAt ||
+        review.checkedAt > Date.now()
+      )
+        throw Error("Recovery audit required");
+    }
+  }
+  check();
+  const before = signingPosition(journal);
+  const origin = journal.read(HANDOFF_ORIGIN);
+  const high = await verifiedMarkerHigh(journal, key, remote, "catch-up");
+  journal.db
+    .transaction(() => {
+      check();
+      if (
+        journal.read(HANDOFF_ORIGIN) !== origin ||
+        !isDeepStrictEqual(signingPosition(journal), before)
+      )
+        throw Error("Signing position changed");
+      if (high > before.high)
+        journal.checkpoint(ATTEMPT_LEDGER, { scope: before.scope, high });
+    })
+    .immediate();
 }
 
 // One conditional PUT and a complete readback. A replacement also requires
@@ -680,6 +830,13 @@ async function productionPredeploy(
     process.getuid?.(),
     approval.targetSha256,
   );
+  const release = approval.releaseSha256
+    ? releaseExportSource(
+        env,
+        approval.releaseSha256,
+        target.installationTargetSha256,
+      )
+    : undefined;
   const databasePath = env.DATABASE_PATH!;
   const keyPath = env.FOLIOCASH_BACKUP_KEY_PATH!;
   const dir = dirname(databasePath);
@@ -696,6 +853,8 @@ async function productionPredeploy(
   try {
     const journal = new EvidenceStore(db);
     requireBackupJournal(journal, markers);
+    if (!release && journal.read(EXPORT_FENCE) !== undefined)
+      throw Error("Release journal requires a bound export");
     const version = () =>
       db.query<{ data_version: number }, []>("PRAGMA data_version").get()!
         .data_version;
@@ -723,6 +882,8 @@ async function productionPredeploy(
         approval.previousSha256,
         now,
       );
+      if (release)
+        await reconcileExportMarkers(journal, key, markers, unchanged);
       unchanged();
       const temp = mkdtempSync(join(destination.scratch, ".folio-seal-"));
       try {
@@ -746,12 +907,19 @@ async function productionPredeploy(
               approval.previousSha256,
               result,
               unchanged,
+              release,
             ),
           previous,
           () => verifyBackupMarker(journal, key, markers),
         );
-        confirmPredeploy(journal, scope, result, unchanged);
-        return receipt;
+        const bound = confirmPredeploy(
+          journal,
+          scope,
+          result,
+          unchanged,
+          release ? { source: release, receipt } : undefined,
+        );
+        return bound ?? receipt;
       } finally {
         rmSync(temp, { recursive: true, force: true });
       }
