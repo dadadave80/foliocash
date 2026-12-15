@@ -356,53 +356,129 @@ test("blocked inspection identifies its phase without exposing settings or paths
   expect(phase).toBe("open_root");
 });
 
-test("field identification can expose one ordinary platform name, never arbitrary names or values", () => {
-  const env = {
-    ...runtime,
-    RAILWAY_RUNTIME_INDEX: "must-not-appear",
-    RAILWAY_ENVIRONMENT: "production",
-    RAILWAY_ENVIRONMENT_NAME: "production",
-  };
-  expect(runtimeField(env, target, 1000)).toEqual({
-    status: "platform_field",
-    installationTargetSha256: target,
-    name: "RAILWAY_RUNTIME_INDEX",
+const diagnostic = {
+  ...runtime,
+  RAILWAY_RUNTIME_INDEX: "must-not-appear",
+  RAILWAY_ENVIRONMENT: "production",
+  RAILWAY_ENVIRONMENT_NAME: "production",
+};
+
+test("the diagnostic distinguishes missing pins, public settings and root without emitting names", () => {
+  for (const uid of [0, undefined, -1, NaN])
+    expect(runtimeField(diagnostic, target, uid)).toEqual({
+      status: "withheld",
+      phase: "user",
+    });
+  for (const [change, phase] of [
+    [{ RAILWAY_PROJECT_ID: undefined }, "target_metadata"],
+    [{ RAILWAY_VOLUME_ID: "malformed" }, "target_metadata"],
+    [{ RAILWAY_SERVICE_NAME: "web" }, "target_match"],
+    [{ RAILWAY_PROJECT_ID: randomUUID() }, "target_match"],
+    [{ RAILWAY_VOLUME_ID: randomUUID() }, "target_match"],
+    [{ RAILWAY_DEPLOYMENT_ID: "" }, "deployment"],
+    [{ NODE_ENV: "development" }, "deployment"],
+    [{ RAILWAY_VOLUME_MOUNT_PATH: "/different" }, "mount_path"],
+    [{ RAILWAY_ENVIRONMENT: "mismatch" }, "environment"],
+    [
+      { RAILWAY_ENVIRONMENT: undefined, RAILWAY_ENVIRONMENT_NAME: undefined },
+      "environment",
+    ],
+    ...[
+      "RAILWAY_RUN_UID",
+      "RAILWAY_PUBLIC_DOMAIN",
+      "RAILWAY_STATIC_URL",
+      "RAILWAY_TCP_APPLICATION_PORT",
+      "RAILWAY_TCP_PROXY_DOMAIN",
+      "RAILWAY_TCP_PROXY_PORT",
+    ].map((k) => [{ [k]: "set" }, "privacy"] as const),
+  ] as const)
+    expect(runtimeField({ ...diagnostic, ...change }, target, 1000)).toEqual({
+      status: "withheld",
+      phase,
+    });
+  expect(runtimeField(diagnostic, "wrong", 1000)).toEqual({
+    status: "withheld",
+    phase: "arguments",
   });
-  for (const uid of [0, undefined])
-    expect(() => runtimeField(env, target, uid)).toThrow();
-  for (const change of [
-    { RAILWAY_SERVICE_NAME: "web" },
-    { RAILWAY_PROJECT_ID: randomUUID() },
-    { RAILWAY_VOLUME_ID: randomUUID() },
-    { RAILWAY_RUN_UID: "0" },
-    { OTHER_SETTING: "injected" },
-    { RAILWAY_ENVIRONMENT: "mismatch" },
-    { RAILWAY_ENVIRONMENT: undefined, RAILWAY_ENVIRONMENT_NAME: undefined },
-    { OTHER_EMPTY: "" },
-    { RAILWAY_RUNTIME_INDEX: "" },
-    { RAILWAY_OTHER: "also" },
-  ])
-    expect(() => runtimeField({ ...env, ...change }, target, 1000)).toThrow();
-  for (const name of [
+});
+
+test("the field report separates empty keys and unrelated settings without echoing values", () => {
+  const settings = {
+    ...diagnostic,
+    RAILWAY_PRIVATE_RUNTIME_LABEL: "never-log",
+    RAILWAY_RUNTIME_URL: "never-log",
+    RAILWAY_EMPTY: "",
+    RAILWAY_TCP_PROXY_DOMAIN: "",
+    OTHER_EMPTY: "",
+    USER_DEFINED_SECRET: "never-log",
+    RAILWAY_lowercase: "never-log",
+    ["RAILWAY_FIELD\n"]: "never-log",
+    ["RAILWAY_" + "A".repeat(62)]: "never-log",
+  };
+  const result = runtimeField(settings, target, 1000);
+  expect(result).toEqual({
+    status: "platform_fields",
+    installationTargetSha256: target,
+    empty: 3,
+    unrelated: 1,
+    unreported: 3,
+    platformNames: [
+      "RAILWAY_PRIVATE_RUNTIME_LABEL",
+      "RAILWAY_RUNTIME_INDEX",
+      "RAILWAY_RUNTIME_URL",
+    ],
+  });
+  expect(JSON.stringify(result)).not.toMatch(
+    /never-log|must-not-appear|USER_DEFINED|lowercase|FIELD|OTHER_EMPTY/,
+  );
+  expect(() => setupMount(settings, mount, 0, target)).toThrow();
+  expect(
+    runtimeField({ ...diagnostic, RAILWAY_RUNTIME_INDEX: "" }, target, 1000),
+  ).toEqual({
+    status: "platform_fields",
+    installationTargetSha256: target,
+    empty: 1,
+    unrelated: 0,
+    unreported: 0,
+    platformNames: [],
+  });
+});
+
+test("the diagnostic caps reported names independently of the setup allowlist", () => {
+  const settings = {
+    ...diagnostic,
+    RAILWAY_AUTH: "never-log",
+    RAILWAY_TOKEN: "never-log",
+    RAILWAY_PRIVATE_KEY: "never-log",
+    RAILWAY_DATABASE_URL: "never-log",
+    RAILWAY_ANY: "never-log",
+  };
+  expect(runtimeField(settings, target, 1000)).toEqual({
+    status: "platform_fields",
+    installationTargetSha256: target,
+    empty: 0,
+    unrelated: 0,
+    unreported: 2,
+    platformNames: [
+      "RAILWAY_ANY",
+      "RAILWAY_AUTH",
+      "RAILWAY_DATABASE_URL",
+      "RAILWAY_PRIVATE_KEY",
+    ],
+  });
+  for (const key of [
     "RAILWAY_TOKEN",
     "RAILWAY_PRIVATE_KEY",
     "RAILWAY_AUTH",
     "RAILWAY_DATABASE_URL",
-    "RAILWAY_TCP_PROXY_DOMAIN",
-    "RAILWAY_PUBLIC_DOMAIN",
-    "RAILWAY_RUN_UID",
-    "PRIVATE_KEY",
-    "RAILWAY_abc",
-    "RAILWAY_FIELD\n",
-    "RAILWAY_" + "A".repeat(64),
+    "RAILWAY_ANY",
   ])
     expect(() =>
-      runtimeField(
-        { ...env, RAILWAY_RUNTIME_INDEX: undefined, [name]: "private" },
-        target,
-        1000,
-      ),
-    ).toThrow("FIELD_WITHHELD");
+      setupMount({ ...runtime, [key]: "any" }, mount, 0, target),
+    ).toThrow();
+});
+
+test("the metadata-only image has no filesystem or network client", () => {
   const files = volumePayload(root, target, "metadata");
   expect([...files.keys()]).toEqual([
     "Dockerfile",

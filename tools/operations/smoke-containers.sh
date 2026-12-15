@@ -19,6 +19,7 @@ cleanup() {
       network) docker network rm "$net" >/dev/null || failed=1 ;;
       volume) docker volume rm "$volume" >/dev/null || failed=1 ;;
       setup-image) docker image rm "$id-setup:test" >/dev/null || failed=1 ;;
+      metadata-image) docker image rm "$id-metadata:test" >/dev/null || failed=1 ;;
       inspection-image) docker image rm "$id-inspection:test" >/dev/null || failed=1 ;;
       web-image) docker image rm "$web:test" >/dev/null || failed=1 ;;
       worker-image) docker image rm "$worker:test" >/dev/null || failed=1 ;;
@@ -52,6 +53,7 @@ env -i PATH="$PATH" bun --no-env-file -e '
       assert.ok(files.has(p), "Missing " + role + " input " + p);
     for (const p of ["tools/operations/prepare-volume.ts", "tools/operations/probe-storage.ts",
                       "tools/operations/inspect-volume.ts", "tools/operations/volume-environment.ts",
+                      "tools/operations/metadata-volume.ts",
                       "tools/stage-handoff.ts", "tools/handoff-journal.ts", "tools/operations/journal-handoff.ts"])
       assert.ok(!files.has(p), "Unexpected operator tool " + p);
     assert.ok(files.get("Dockerfile")?.equals(readFileSync("Dockerfile." + role)));
@@ -145,6 +147,11 @@ env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
   --stage-inspection "$stage/inspection" --target-sha256 "$target"
 docker build --network none --tag "$id-inspection:test" "$stage/inspection"
 created+=(inspection-image)
+mkdir -m 700 "$stage/metadata"
+env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
+  --stage-metadata "$stage/metadata" --target-sha256 "$target"
+docker build --network none --tag "$id-metadata:test" "$stage/metadata"
+created+=(metadata-image)
 metadata_only=(--network none --cap-drop=ALL --security-opt=no-new-privileges --read-only
   --env "RAILWAY_PROJECT_ID=$sample_project" --env "RAILWAY_ENVIRONMENT_ID=$sample_environment"
   --env "RAILWAY_SERVICE_ID=$sample_service" --env RAILWAY_SERVICE_NAME=worker
@@ -152,6 +159,32 @@ metadata_only=(--network none --cap-drop=ALL --security-opt=no-new-privileges --
   --env RAILWAY_REPLICA_ID=70a56aae-4c76-4ad2-b868-23a91b6f197d
   --env "RAILWAY_VOLUME_ID=$sample_volume" --env RAILWAY_VOLUME_NAME=worker-data --env RAILWAY_VOLUME_MOUNT_PATH=/data
   --env RAILWAY_DEPLOYMENT_ID=667d79b8-0828-4e26-90f7-d174d063ef0a)
+# The diagnostic has no mount, capabilities, application or network.
+field_report=$(docker run --rm "${metadata_only[@]}" \
+  --env RAILWAY_PRIVATE_RUNTIME_LABEL=must-not-log \
+  --env RAILWAY_TEST_EMPTY= --env OTHER_SETTING=must-not-log "$id-metadata:test")
+printf '%s' "$field_report" | bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  const line = await Bun.stdin.text();
+  assert.doesNotMatch(line,/must-not-log|OTHER_SETTING|RAILWAY_TEST_EMPTY/);
+  assert.deepEqual(JSON.parse(line),{
+    status:"platform_fields", installationTargetSha256:process.argv[1],
+    empty:1, unrelated:1, unreported:0, platformNames:["RAILWAY_PRIVATE_RUNTIME_LABEL"]
+  });
+' "$target"
+withhold_fields() {
+  local phase=$1 report code=0
+  shift
+  report=$(docker run --rm "${metadata_only[@]}" --env RAILWAY_UNFAMILIAR=must-not-log \
+    "$@" "$id-metadata:test" 2>&1) || code=$?
+  test "$code" = 1
+  test "$report" = "{\"status\":\"withheld\",\"phase\":\"$phase\"}"
+}
+withhold_fields user --user 0
+withhold_fields privacy --env RAILWAY_TCP_PROXY_PORT=4000
+withhold_fields target_match --env RAILWAY_VOLUME_ID=9aaef523-4981-4a0a-a3d0-c1c07df4615b
+withhold_fields environment --env RAILWAY_ENVIRONMENT=other
+echo "Bounded platform names, empty and unrelated counts verified. Root, public settings, wrong target and alias refused."
 setup=("${metadata_only[@]}" --cap-add=CHOWN)
 mount=(--mount "type=volume,source=$volume,target=/data,volume-nocopy")
 inspect_disposable_volume() {
