@@ -135,7 +135,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "d954d099287279c73a1986f49f7bfb8de06a9161e2cf8a5a1befdf1e02de9f63"
+      "sha256": "5d3d021021d5ed13a0a231d13de46eda779702c773d1439f178ae45f084d09d3"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -254,7 +254,7 @@
     }
   ],
   "source": {
-    "sha256": "ba21f5528b2fa59a7cff5c10262f2f032fc514e9a452420d388eb0d5c02e1819",
+    "sha256": "e50809abbccfc8c067f60dddadaae40adb74d3ab1efeaa8d3444f798a6cd1414",
     "files": 445
   }
 }
