@@ -25,7 +25,7 @@ assert.equal(digest, launch.executable.sha256);
 console.log(bytes.length, digest);'
 ```
 
-A clean public checkout at `9568d98` reproduced all 67,024 bytes with SHA-256 `14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851`. This compares the recorded launch with a local build. Use the [deployment audit](funding.md#measured-deployment-and-finalized-operator-transfer) to check the current executable on devnet.
+A clean public checkout at [0702839](https://github.com/dadadave80/foliocash/commit/0702839357f3a661e2b082e7ffbc3c00722e9b1d) reproduced all 67,024 bytes with SHA-256 `14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851`. This compares the recorded launch with a local build. Use the [deployment audit](funding.md#measured-deployment-and-finalized-operator-transfer) to check the current executable on devnet.
 
 ## Reproduce
 
@@ -193,6 +193,8 @@ With `SOLANA_RPC_URL`, `FOLIOCASH_PROGRAM_ID` and `FOLIOCASH_BOOTSTRAP_AUTHORITY
 
 From a checkout with the frozen Bun dependencies, use an HTTPS Solana devnet endpoint with historical transaction access. The [replay command](../tools/evidence/devnet-replay.ts) needs only `SOLANA_RPC_URL` in its process environment. If you use a file, keep that single setting in a private file outside the repository.
 
+For a check without credentials, set `SOLANA_RPC_URL` to [the public devnet endpoint](https://solana.com/docs/references/clusters) at `https://api.devnet.solana.com`. The replay spaces requests to that endpoint by 1.1 seconds. At slot 533392273 the paced check used 80 reads, including one transaction read and one status read per signature. Allow about two minutes. Shared capacity and historical availability can change. HTTP 429 stops the command with `RPC_RATE_LIMITED`. Wait before starting a fresh replay. The tool never retries automatically or switches endpoints.
+
 ```sh
 bun --no-env-file run evidence:devnet -- --read-only
 # Alternatively load the single setting from a private profile
@@ -201,7 +203,7 @@ bun --env-file=/private/path/devnet.env tools/evidence/devnet-replay.ts --read-o
 
 The verifier checks the signed launch against the repository pins and reads 27 distinct finalized transactions. It checks the fixed case signatures, exact fees, failure origin, effects, spent caps, and amounts returned to the owner. In these particular histories every source returned exactly its unspent cap. The [fixed-history check](../tools/evidence/fixed-vaults.ts) applies only to those records. Independent recovery on a new mandate can still return donated excess.
 
-It then reads both program deployments, the registry, lookup table, mints, all four mandates and the twelve possible vault addresses at one finalized slot. At slot 533337155 the eleven funded vaults were closed and the protected source had no vault. Four probe receipts credited 16,032,922 minor units across seven legs. The separate CLI sale credited 2,992,488 to another recipient. Rejected attempts contributed zero.
+It then reads both program deployments, the registry, lookup table, mints, all four mandates and the twelve possible vault addresses at one finalized slot. The documented command at slot 533393257 agreed with the independent paced readback at slot 533392273. The eleven funded vaults were closed and the protected source had no vault. Four probe receipts credited 16,032,922 minor units across seven legs. The separate CLI sale credited 2,992,488 to another recipient. Rejected attempts contributed zero.
 
 A stale or incomplete endpoint, a changed executable, a recreated vault or a disagreement between signed history and current state blocks this check. It trusts the checkout and RPC for the reported chain state. It uses no signing key and cannot establish a wallet prompt count, a hosted release or a whole-program proof.
 
