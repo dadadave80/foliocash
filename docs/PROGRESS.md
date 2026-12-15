@@ -5,31 +5,39 @@
 ## What unblocks the next check
 
 1. Preserve the completed [funding, deployment and market journals](funding.md). Do not repeat these operations.
-2. Review [eight read-only probe estimates](program-tests.md#read-only-sizing). Dedicated CLI keys and initial worker storage await approval. Funding, grants and live execution need their own authority.
-3. Verify the unused [worker journal and encrypted backup](worker-runbook.md) before any signing. Check real wallet prompts, the final origin, service limits, off-volume recovery and [recurring free hosting](deployment.md). The additional spending limit is US$0.
+2. Review [the independent payer estimate](funding.md#independent-cli-fee-payer) and [eight probes](program-tests.md#read-only-sizing). The separate identities are ready. Funding, creating mandates, grants, live execution and running the worker require separate approvals.
+3. Preserve the unused [worker journal and encrypted backup](worker-runbook.md). Check real wallet prompts, the final origin, service limits, off-volume recovery and [recurring free hosting](deployment.md). The additional spending limit is US$0.
 
 ## Task status
 
 | Task | Owner | Status | Evidence | Blocker | Next action |
 | --- | --- | --- | --- | --- | --- |
-| T00 preflight | Lead + provider review | blocked | [Eight automatic checks](preflight.md) passed at 07:37 including the signed launch, opening funds and local signer bindings | Journal and three manual checks | Verify the unused journal, real login, service limits and off-volume backup |
+| T00 preflight | Lead + provider review | blocked | [Nine automated checks](preflight.md) passed at 10:05 including launch, opening balances, marker, unused journal and signer bindings | Three manual checks | Verify provider allowances, host and deployment costs |
 | T01 contracts | Lead | verified | [Toolchain and DTOs](toolchain-lock.md), frozen install, build, 7 Bun and 3 Rust wire tests | None locally | Keep shared vectors aligned |
 | T02 core | Core + SDK review | verified | Debug and release tests, Clippy, 20,000 arithmetic cases and 1,500 traces | Assumes one authenticated policy throughout | Recheck T13 on core changes |
 | T03 extraction | Proof | verified | [Probe](../artifacts/extraction-probe.json) at 8ca7cc1 passed two theorems, axiom audit and kernel replay | None locally | Maintain translated route |
 | T04 markets | Lead + operations review | verified | [72 deployment receipts](funding.md), [21 devnet setup receipts](../artifacts/bootstrap-manifest.json), registry at 533268736, independent history and balance checks | No blocker for setup | Preserve the signed launch and journals |
 | T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy, formatting and exact executable readback | Devnet custody journey | Verify actual source funding, cancellation and recovery |
 | T06 execution | Program + SDK review | in review | [Eight local probes](../artifacts/program-local.json), 21 gate tests, [34 signed layouts](../artifacts/transaction-capacity.json), [devnet projection](program-tests.md#read-only-sizing), [eight isolated launch cases](program-tests.md#isolated-rehearsal-with-copied-markets) and 23 copy and replay tests | Dedicated mandates and probe authorization | Recheck the read-only projection before any signing |
-| T07 SDK | SDK + independent review | in review | 38 tests, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
+| T07 SDK | SDK + independent review | in review | 42 tests with 945 assertions, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
 | T08 references | Data + independent review | verified | 14 tests, 214 assertions, [sponsor coverage](preflight.md), [fixed production mappings](../config/benchmarks.json) and a subsequent live read | Freshness required at each use | Retain the launch factors and recheck quota |
 | T09 planner | Data + SDK review | in review | 39 tests, 3,112 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
-| T10 worker | Lead + independent review | in review | 68 tests including [discovery and outage checks](worker-runbook.md#discovery-and-provider-usage) and 19 restore audit cases, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Unused journal, remote retention and restart | Verify the first marker and encrypted recovery |
+| T10 worker | Lead + independent review | in review | 68 tests including [discovery and outage checks](worker-runbook.md#discovery-and-provider-usage) and 19 restore audit cases, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Remote retention and live restart | Preserve the verified unused journal and test off-volume recovery |
 | T11 app | Web + workflow review | in review | [Three unsigned devnet setups](../artifacts/devnet/setup.json), 31 client tests, 23 Chromium journeys, three production outage and chooser checks, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
-| T12 CLI | SDK + CLI review | in review | 44 tests, [14 finalized local transactions](../artifacts/cli-local.json), stale rejection 6110, dropped response, donation return and owner exit | Separate CLI roles and budget approval | Review the separate payer’s unsigned funding estimate |
+| T12 CLI | SDK + CLI review | in review | 78 tests with 765 assertions, [14 finalized local transactions](../artifacts/cli-local.json), four owner-only transactions in an interrupted run, separate identities and [unsigned funding estimate](funding.md#independent-cli-fee-payer) | Separate funding and demo approvals | Verify finalized payer history before spending |
 | T13 proofs | Proof + program review | verified | [64 Lean statements](../artifacts/proof-status.json) on translated Rust at 6f216a3, 52 input hashes checked | Scoped to core, hosted CI pending | Recheck on proof input changes |
 | T14 operations | Operations + independent review | in review | [Production images](../artifacts/hosting-gate.json), worker replacement, [loopback object storage](../tools/operations/storage-loopback.test.ts) and eight local validator suites | Recurring Free usage, remote restore and hosted CI | Measure approved deployment before opening |
-| T15 acceptance | Lead + evidence review | in review | [45 indexed files and 366 source inputs](../artifacts/evidence-index.json) at 8a06dc8, 468 Bun tests with 13,976 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
+| T15 acceptance | Lead + evidence review | in review | [45 indexed files and 371 source inputs](../artifacts/evidence-index.json) at 9409f0b, 506 Bun tests with 14,330 assertions at ad75673 plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 10:09 the [evidence inventory](../artifacts/evidence-index.json) passed local checks for 45 files and 371 source inputs at 9409f0b. The full check exited 1 and reported all nine release gates blocked. A scan of 413 candidate files found none of the 22 restricted settings. All 306 local Markdown links resolved.
+
+At 09:59 TypeScript, scoped formatting and 506 Bun tests across 59 files passed with 14,330 assertions. Independent review checked the CLI readiness guard, fee reserves and owner exits. The demo checks partial feasibility before funding and again before signing a sale. A definitive failure permits owner exit under the demo budget and leaves the demo incomplete. An uncertain outcome pauses for reconciliation.
+
+From 09:55 to 09:58 the isolated [program and CLI tests](program-tests.md) passed with 22 Mollusk cases, 25 validator transactions, eight synthetic and eight copied-market probes, then a separate small Patient sale. The normal 14-transaction run included a dropped response and stale rejection. In the interrupted run the planner, payer and pricing settings were removed after funding. Four owner transactions canceled and recovered the mandate without any sale. The owner received all 3 Test A and 3 Test B back.
+
+At 09:52 both flows in the [extended browser test](../artifacts/browser-local.json) passed on new ledgers. Chromium was closed for 816.137 and 53.433 seconds. During the 605.576-second synthetic price outage the scheduler observed seven stale prices, 68 distinct heartbeats, no signing positions and unchanged mandate state. A scheduled check created the Patient attempt 194.925 seconds after restoration. Finalized credits were 99.748010 and 700 Test USD. Both owners recovered all vaults with the worker stopped.
 
 At 09:39 a clean full-history clone of 8a06dc8 installed 476 packages offline. TypeScript, 468 tests in 57 files with 13,976 assertions, the production build and all 23 Chromium tests passed. A preceding archive without Git history failed the proof provenance test. That test requires the original source commits. The local evidence check passed for 45 files and 366 source inputs. The release check exited 1 with G0 through G8 open.
 
@@ -106,6 +114,20 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
 ## Devnet and provider evidence
+
+### 15 December 2026 at 10:10 UTC
+
+Confirmed devnet pool slot 533307461 reproduced all eight [manual projections](program-tests.md#read-only-sizing). Three independent owner-as-recipient CLI setup simulations each used 899 bytes and a 4,351,600-lamport gross allowance. The small Patient case paid a separate beneficiary in its unsigned terms, used 931 bytes and reserved 3,597,125 lamports in the estimate. Each had one signature slot with a 5,000-lamport fee. No CLI or probe journal was created, no wallet was prompted and nothing was signed or submitted.
+
+### 15 December 2026 from 10:02 UTC
+
+The authorized private worker journal was initialized once. Its opening marker and launch digest matched. A 127,020-byte encrypted local backup passed authenticated decryption and a disposable restore with zero jobs and signing positions, valid SQLite integrity and a restore hold. The original journal remained unused. At 10:05 [nine preflight checks](../artifacts/preflight.json) passed, including full payer coverage at slot 533306359. Off-volume recovery and the three manual checks remain open. The worker was never started.
+
+The three independent CLI identities were checked against the launch roles. At slot 533306229 the unsigned simulation projected a 429,600-lamport transfer and a 5,000-lamport fee from a 3,429,995,000-lamport reserve. No funding journal, signature or submission was created. No CLI planner, beneficiary or fee payer has authority over app grants.
+
+### 15 December 2026 at 09:50 UTC
+
+The independent CLI read 5,000 of each source from the reserve and three CoinGecko references. At slot 533302435 the [small Patient example](../examples/cli/patient-small.example.json) quoted 2.992498 on 3 Test A and 1.007502 on 1.010030 Test B for a total of 4 Test USD. Test C was protected. The partial demonstration would select only the first leg. This historical observation expired. No creation, signature, sale or journal was involved.
 
 ### 15 December 2026 from 09:25 UTC
 

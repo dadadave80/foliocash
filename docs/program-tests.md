@@ -51,7 +51,13 @@ Run `bun --no-env-file run test:browser:validator` for the short test inside the
 
 In Patient, the owner confirmed a different recipient and protected B and C. One 933-byte v0 setup funded A. With Chromium closed, a single swap credited 99.748010 Test USD to the recipient and left owner cash unchanged. In Complete, one 901-byte v0 setup funded all three sources. A single three-leg batch credited 700.000000 Test USD to the owner. In both cases the worker started the attempt after browser shutdown and finalized before reopening. The restored browser verified the original funding and receipt links. After the private service stopped, the owner cancelled Patient and recovered all remaining inventory from both mandates. Real Privy sign-in and wallet prompts require a separate live check.
 
-In the extended Patient run, Chromium was closed for 817.121 seconds. The test supplied stale reference prices for 605.574 seconds. The first observed pause preceded restoration by 595.166 seconds. The scheduler made 7 stale reads, the test observed 62 distinct heartbeats, and no execution position was reserved or signed. The mandate remained unchanged from local slot 93 through 2195. With no WebSocket, browser or API wake-up, scheduled polling created the attempt 196.102 seconds after fresh prices returned. These measurements cover a local validator and a synthetic provider outage. They do not establish hosted availability.
+In the extended Patient run, Chromium was closed for 816.137 seconds. The test supplied stale reference prices for 605.576 seconds. The first observed pause preceded restoration by 595.168 seconds. The scheduler made 7 stale reads, the test observed 68 distinct heartbeats, and no execution position was reserved or signed. The mandate remained unchanged from local slot 95 through 2197. With no WebSocket, browser or API wake-up, scheduled polling created the attempt 194.925 seconds after fresh prices returned. These measurements cover a local validator and a synthetic provider outage. They do not establish hosted availability.
+
+## Independent client recovery
+
+In an isolated validator environment, `bun --no-env-file run test:cli:validator` runs two independent ledgers. The first removes the market access, planner key and fee payer key immediately after confirmed funding. The demo must report incomplete, cancel using the pinned program and return the full 3 A and 3 B deposits. Four owner transactions finalized with no sale, fee payer debit or unresolved entry. The second ledger verifies 14 [CLI transactions](../artifacts/cli-local.json), including partial and Complete fills, a finalized 6110 rejection, a lost response and recovery of donated tokens.
+
+A separate [copied-market rehearsal](#isolated-rehearsal-with-copied-markets) used the small Patient terms after all eight manual cases. With synthetic references the independent planner sold 2.841335 Test A for 2.834220 Test USD, protected C, verified the stale rejection and returned all unsold inventory. This result is specific to the local ledger and its altered reserves.
 
 ## Interrupted upload
 
@@ -116,6 +122,8 @@ At 08:31 UTC on 15 December, reserve slot 533282764 showed 5,000 units of each s
 | Two-leg Partial then Complete on the first leg | Patient | 4 | 2.1 / 1.6 / 1.1 | 4.013907 |
 
 The examples would lock 9.2 A, 7.7 B and 5.2 C. At the observed prices they would sell 8.025 A, 5 B and 3.05 C for 16.032922 Test USD. With the launch base fee of 5,000 lamports and observed deposits, the gross owner allowance is 19,895,075 lamports. It covers three setups at 4,351,600 each, one cancellation and nine recoveries at 759,475 each. This reserves every possible account deposit without relying on a refund. The eight execution attempts have a separate 80,000-lamport ceiling. The additional CLI payment, its stale probe and fee-payer funding are outside this estimate.
+
+At 10:10 UTC confirmed slot 533307461 reproduced the same projection. Three separate unsigned CLI `create` simulations used 899 bytes and one signature slot each, with 118,098, 133,101 and 137,598 compute units in table order. A fourth [small Patient example](../examples/cli/patient-small.example.json) paying another beneficiary used 931 bytes, 103,338 compute units and a gross allowance of 3,597,125 lamports. Each message included a 5,000-lamport fee. No signatures, submissions or wallet prompts were involved.
 
 This calculation uses manual enforcement examples. It neither ranks a benchmark portfolio nor establishes that a trade, failure or recovery took place. Recheck the amounts before requesting authorization. Resolve each relative duration to an absolute expiry once and review the precise signed terms and fee limits before proceeding.
 

@@ -9,14 +9,26 @@ Use the root environment template. Set only the settings needed for a command. K
 | Setting | Used by |
 | --- | --- |
 | `SOLANA_RPC_URL` | HTTPS devnet RPC for every chain command |
-| `FOLIOCASH_REGISTRY_PATH` | Trusted public deployment manifest for creation and execution. Status, cancel and recover can take a trusted `--program` address instead. |
+| `FOLIOCASH_REGISTRY_PATH` | Trusted public deployment manifest for quotes, creation and execution. Status, cancel and recover can take a trusted `--program` address instead. |
 | `OWNER_KEYPAIR_PATH` | Owner signature for creation, cancellation and recovery |
 | `CLI_PLANNER_KEYPAIR_PATH` | Independent planner signature for execution and the optional replay probe |
 | `CLI_RELAYER_KEYPAIR_PATH` | Independent execution fee payer. Its public address must equal `--fee-payer`. |
-| `COINGECKO_PRO_API_KEY`, `FOLIOCASH_BENCHMARKS_PATH` | Fresh CoinGecko reference prices and fixed benchmarks for execution and the demo readiness check. For a confirmed sponsor account, also set [the access source](../../docs/data-semantics.md#analyst-access) |
+| `FOLIOCASH_CLI_BENEFICIARY` | Optional public address to pass explicitly as `--recipient "$FOLIOCASH_CLI_BENEFICIARY"` when preparing a mandate. No beneficiary key is needed. |
+| `COINGECKO_PRO_API_KEY`, `FOLIOCASH_BENCHMARKS_PATH` | Fresh CoinGecko reference prices and fixed benchmarks for quotes, execution and the demo readiness check. For a confirmed sponsor account, also set [the access source](../../docs/data-semantics.md#analyst-access) |
 | `FOLIOCASH_CLI_DB` | Optional private journal path. Defaults to `.local/cli.sqlite`. Keep it separate from the worker's database. |
 
 Use dedicated devnet keypair files owned by the local operator with mode 0600. A CLI file signer controls its own wallet. An embedded-wallet owner should use the same public SDK with its wallet signer. The CLI never requests credentials in chat.
+
+## Quote without a signer
+
+Use the public operating wallet address in `OWNER`. The quote command reads the deployed registry, wallet inventory, devnet pools and CoinGecko references. It needs no keypair, journal or planner address. It rejects signing flags.
+
+```sh
+bun run cli -- quote --network devnet --owner "$OWNER" \
+  --terms examples/cli/patient-small.example.json
+```
+
+The [small Patient example](patient-small.example.json) targets 4 additional Test USD. It permits at most 0.04 surplus and 3 units each of A and B at fixed floors of 0.95, and protects C. The result includes observed accounts, provider times, the comparison and the current `firstSale` for a partial demonstration. A null first sale can mean the first leg would finish the mandate. Inspect the full comparison for the reason. A quote expires and never authorizes a sale. Preparation resolves the duration again against the chain clock.
 
 ## Prepare, inspect and fund
 
@@ -48,7 +60,7 @@ bun run cli -- execute --network devnet --mandate "$MANDATE" --fee-payer "$RELAY
 
 The planner refreshes chain accounts and CoinGecko observations for each new request, then simulates the full composition. A feasible candidate remains conditional until landing. A three-source execution requires a suitable verified lookup table under this client. Status reports current recipient cash separately from the program's cumulative new receipts. A missing token account is represented as null.
 
-To demonstrate partial progress, add `--partial-prefix` to the Patient execution command. This intentionally authorizes only the first qualifying leg of the selected plan. It refuses Complete-only terms or a first quoted credit that already reaches target. A favorable actual receipt can still complete the mandate.
+To demonstrate partial progress, add `--partial-prefix` to the Patient execution command. This intentionally authorizes only the first qualifying leg of the selected plan. It requires Patient terms and at least one Test USD on the first leg alone, strictly below the remaining cash target. A favorable actual receipt can still complete the mandate.
 
 ## Cancel and recover independently
 
@@ -76,17 +88,25 @@ The journal records the signed bytes, signature, separate fee and rent quotes, t
 
 After the finalized block height passes the validity limit, plain `reconcile` can release an expired preparation only if the journal has never recorded a broadcast or chain observation and both status and finalized history are absent. The journal retains the signed bytes and records `UNSENT_EXPIRED` without a landing slot. Submitted or previously observed identities stay reserved until reconciled, including after expiry. A missing result never triggers automatic replacement. An unresolved execution cannot block an owner cancellation.
 
+If the first dispatch of a demo creation or priced execution was blocked, `reconcile --rebroadcast` cannot deliver that never-sent transaction. The original price and account checks cannot be reconstructed from a signature. Reconcile it after expiry before reviewing a new action. A genuine prior broadcast remains eligible for an explicit identical-byte retry while valid.
+
 Older creation and recovery rows may lack the original fee breakdown. The CLI refuses to send those bytes again. A never-sent preparation can expire only after the checks above. Submitted or previously observed signatures without that breakdown stay reserved for review against the original evidence. Do not erase the journal or guess a past fee from current rent.
 
 ## Independent demo and negative probe
 
-With a fresh Patient intent and a first qualifying leg below target, run the sequence instead of the individual creation and trading commands.
+Use a fresh Patient intent with an independent planner and fee payer. Both must differ from the app planner. To demonstrate a separate beneficiary, include `--recipient "$BENEFICIARY"` in `prepare` and check the full recipient address in the unsigned intent. Use the same terms file for quoting and preparation. The normal `create` command remains available independently.
+
+The demo checks the owner’s inventory and market before funding, then refreshes from the funded vaults at or after the creation slot. The first sale must clear the one-unit minimum and leave the mandate active in simulation. The CLI rechecks freshness after simulation, before signing and after the final RPC queue wait. A qualifying preview cannot guarantee execution after funding.
+
+Budget for creation, one cancellation and three possible recoveries, including all associated account deposits without subtracting refunds. Allow 10,000 lamports for the sale and another 10,000 for an optional stale probe. Keep rent for both wallets outside the allowance. At the [observed launch rates](../../docs/funding.md#independent-cli-fee-payer), the small example with the probe needs a combined ceiling of 5,900,550 lamports. Confirm the actual rates and obtain authorization before using `--apply`. Without it `demo` simulates only creation and needs no price provider.
 
 ```sh
 bun run cli -- demo --network devnet --intent .local/intent.json --fee-payer "$RELAYER" \
   --apply --budget-lamports "$BUDGET" --submit-stale-probe --close-empty
 ```
 
-The demo funds, executes one Patient prefix, optionally submits a fresh signed transaction with the previous sequence, cancels an active mandate and recovers remaining vaults. Without `--apply` only the creation can be simulated before funding. With `--submit-stale-probe` the client requires the finalized original receipt, a finalized active mandate with an advanced sequence and a signed simulation that fails with FolioCash error 6110 before attempting the diagnostic transaction. This expected rejection can incur a fee. The [dedicated fee payer](../../docs/funding.md#independent-cli-fee-payer) is separate from the automated worker. Rejection evidence requires the actual failed transaction, unchanged accounting and unchanged token balances. To probe separately, use `stale-probe --signature "$PREVIOUS_EXECUTION" --fee-payer "$RELAYER"` with the same devnet, apply, budget and probe flags.
+A successful run funds, sells one Patient prefix, optionally tests the previous sequence, cancels if active and recovers the unsold inventory. The [dedicated fee payer](../../docs/funding.md#independent-cli-fee-payer) pays for the sale and optional failure. The negative probe requires a finalized receipt, an advanced active mandate, signed simulation and an actual finalized rejection with error 6110, unchanged balances apart from the fee, and no swap. Another verified rejection, including expiry, does not prove stale sequence. To test separately, use `stale-probe --signature "$PREVIOUS_EXECUTION" --fee-payer "$RELAYER"` with the same devnet, apply, budget and probe flags.
 
-If a step becomes unavailable, inspect `pending` and the printed mandate address. Owner recovery remains available independently. Never infer successful execution from a submitted signature. The local checks `bun test ./apps/cli/tests` and `bun run test:sdk` use isolated fixtures. Devnet demonstration still requires genuine launch accounts, provider settings, finite funds and confirmed evidence.
+If the sale becomes unavailable or definitively fails after funding, the demo attempts cancellation and recovery within the approved budget. It still exits incomplete. If an unexpected fill completes the mandate, the demo skips the probe and cancellation and proceeds to recovery. A missing return or even one minor unit short requires review. Extra returned inventory never counts as proceeds.
+
+If a signature is unresolved, the demo pauses. Inspect `pending`, reconcile the original signature and check the mandate before proceeding. The independent owner commands above remain available. The offline tests and [validator rehearsals](../../docs/program-tests.md#independent-client-recovery) use isolated fixtures. Devnet demonstration needs separately authorized transactions and verified receipts.

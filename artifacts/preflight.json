@@ -1,19 +1,19 @@
 {
-  "checkedAt": "2026-12-15T07:37:45.396Z",
+  "checkedAt": "2026-12-15T10:05:43.024Z",
   "scope": "Read-only readiness. Account reviews and release gates remain separate.",
   "gates": [
     {
       "gate": "rpc",
       "status": "passed",
       "evidence": {
-        "at": "2026-12-15T07:37:35.124Z",
+        "at": "2026-12-15T10:05:31.398Z",
         "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-        "slot": "533269288",
-        "wsSlot": "533269299",
+        "slot": "533306300",
+        "wsSlot": "533306312",
         "transactionRead": true,
         "workerReads": {
-          "configSlot": "533269290",
-          "programAccountsSlot": "533269291",
+          "configSlot": "533306303",
+          "programAccountsSlot": "533306304",
           "filteredRead": true,
           "programSubscription": true,
           "accountSubscription": true
@@ -25,7 +25,7 @@
       "status": "passed",
       "evidence": {
         "costs": {
-          "contextSlot": "533269299",
+          "contextSlot": "533306313",
           "baseFee": "5000",
           "mint": "540750",
           "ata": "754475",
@@ -43,7 +43,7 @@
         "config": {
           "address": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
           "feeAccount": "3oE58BKVt8KuYkGxx8zBojugnymWmBiyafWgMrnb6eYy",
-          "contextSlot": "533269309",
+          "contextSlot": "533306323",
           "index": 0,
           "createPoolFee": "150000000",
           "tradeFeeRate": "2500",
@@ -62,20 +62,20 @@
         "coverage": [
           {
             "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-            "providerUpdatedAt": 1797320228,
-            "fetchedAt": 1797320258829,
+            "providerUpdatedAt": 1797329114,
+            "fetchedAt": 1797329135516,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           },
           {
             "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
-            "providerUpdatedAt": 1797320242,
-            "fetchedAt": 1797320258829,
+            "providerUpdatedAt": 1797329134,
+            "fetchedAt": 1797329135516,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           },
           {
             "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-            "providerUpdatedAt": 1797320239,
-            "fetchedAt": 1797320258829,
+            "providerUpdatedAt": 1797329134,
+            "fetchedAt": 1797329135516,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           }
         ]
@@ -89,7 +89,7 @@
         "accessSource": "operator-confirmed-long-tail-2026",
         "rate_limit_request_per_minute": "500",
         "monthly_call_credit": "500000",
-        "current_remaining_monthly_calls": "499967"
+        "current_remaining_monthly_calls": "499963"
       }
     },
     {
@@ -111,7 +111,7 @@
         "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
         "mappingVersion": "316ccb1f83f7047ae52eb08b46612125f053f1b4f272e41e342fea201c9ac637",
         "funds": {
-          "contextSlot": "533269340",
+          "contextSlot": "533306359",
           "grantTreasury": "88BRN5A4Zvd4xAGXbG2xm1Gd4GvvLEvjXkH73NGYCae9",
           "relayer": "CNTDngRVh43mcESRyAutntHyYX8HxRqBhVJdyA45USLf",
           "sourceBalances": [
@@ -130,10 +130,13 @@
     },
     {
       "gate": "worker_settings",
-      "status": "blocked",
-      "action": "Check the private service, RPC quota, unused journal and signing marker against the signed launch with the worker stopped.",
+      "status": "passed",
       "evidence": {
-        "reason": "CHECK_FAILED"
+        "privateService": true,
+        "privateDatabaseFile": true,
+        "deploymentId": "b8267ae6cbf6df2df2f4d0ca32b30ea5efb3fec4497887f329c373df71010862",
+        "schemaAndLaunch": true,
+        "attemptHistory": "unused"
       }
     },
     {

@@ -11,10 +11,10 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget.",
+      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget. The private journal matched its unused marker. A local encrypted restore passed with the signing hold active.",
       "remaining": [
         "Final Privy origin, provider allowance review and signed-in journeys",
-        "Unused signing history, initialized journal and verified backup recovery",
+        "Off-volume write, readback and recovery with the original signing history",
         "Recurring free hosting eligibility and storage"
       ]
     },

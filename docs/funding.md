@@ -172,6 +172,10 @@ bun run devnet:verify-registry
 
 **Proposed only.** This transfer has a separate approval and journal from the finalized operator funding. It would move 429,600 lamports from the test reserve to a previously unused fee payer. The wallet retains 329,600 for rent. The remaining 100,000 would cover the [eight probes](program-tests.md#guarded-devnet-probes) and two [independent CLI transactions](../examples/cli/README.md#independent-demo-and-negative-probe) at 10,000 each. The owner's transfer fee ceiling is 5,000, for a maximum gross debit of 434,600 lamports. The grant treasury and worker budget are excluded. Funding alone authorizes no mandate or test transaction.
 
+At slot 533306229 the unsigned simulation projected 3,429,560,400 lamports left from 3,429,995,000. The separate payer was empty. The proposal digest was `1097c0393e720af4351a624c0b107d03399d7ddb33b937a88ae880f055792a2f`. There was no funding journal, signature or submission.
+
+For the [small Patient example](../examples/cli/patient-small.example.json), the recorded setup allowance is 3,597,125 lamports. A 5,000-lamport cancellation and up to three recoveries at 759,475 each bring the owner's maximum to 5,880,550. With both independent payer attempts the total is 5,900,550. The minimum unreserved opening balances are 6,210,150 for the owner and 349,600 for the payer, including 329,600 rent per wallet. The two attempts are included in the proposed 100,000-lamport payer allocation above. These estimates exclude the funding transaction and eight separate enforcement probes. Recheck fees, rent and balances before any authorization.
+
 Set `PLANNER` and `RELAYER` to the reviewed public addresses of the separate CLI identities. With the launch pins and RPC settings in place, review the unsigned simulation. It needs no private keys. Check the destination, owner balance, original allocation, current mint authorities, unchanged fee schedule and `journalPresent` before proceeding.
 
 ```sh

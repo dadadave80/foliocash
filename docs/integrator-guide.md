@@ -54,6 +54,8 @@ Load a fresh snapshot for the specific mandate. Respect the authorized sequence,
 
 Build `sdk.buildExecuteBatchInstruction` from the authenticated registry, pre-attempt mandate and validated `ExecuteBatchParams`. Simulate the full composition and recheck freshness before planner and fee-payer signing. Keep the payer’s budget separate from the owner's authorization. Preserve the signed bytes, signature, validity, budget reservation, terms, plan, snapshot and pre-state in a durable transaction. Commit the submission marker before network I/O.
 
+When freshness depends on a short window, use the optional synchronous callback in `DevnetRpc.send(bytes, beforeDispatch)`. It runs after the final devnet identity check and transport pacing, immediately before the request. Inside a local write transaction, set the submission marker and recheck freshness before committing. Return `undefined` to proceed. A throw or any other return value blocks dispatch. The [independent client](../apps/cli/src/transaction.ts) preserves never-sent guarded bytes for reconciliation when this check fails.
+
 Use the SDK reader on the same pre-attempt state. The fee limit here checks the relayer's identity, network charge and actual native debit.
 
 ```ts
