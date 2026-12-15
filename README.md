@@ -1,8 +1,16 @@
 # FolioCash
 
-Raise a specific amount of **additional Test USD** from a Solana devnet portfolio. Choose what can be sold, protect the rest, and review the maximum quantity, minimum rate, recipient, expiry and surplus before funding one mandate. Each fill has a receipt. The owner can cancel and recover unsold inventory independently.
+[Open FolioCash](https://foliocash.up.railway.app) · [Try a cash target](https://foliocash.up.railway.app/planner) · [See the 100 Test USD receipt](https://foliocash.up.railway.app/#receipt) · [Inspect the evidence](https://foliocash.up.railway.app/evidence)
 
-**FolioCash has executed both modes on Solana devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four successful sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All eleven vaults in those journeys closed. The hosted worker is stopped. [GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Real wallet prompts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md). The draft works without credentials. Test assets have no redemption value.
+**How do you raise $100 from several tokens without watching prices all day?** Tell FolioCash how much you need, which tokens it can sell and the lowest price you'll accept. Approve those limits once. The planner can complete a sale while you're away. You can cancel an open request and recover unsold tokens yourself.
+
+The public preview lets you save a draft in your browser and inspect a completed sale. Sign-in, starter packs and automatic sales are paused on the hosted site. FolioCash uses Solana devnet. Its test tokens have no cash value.
+
+**One owner signature, 100 Test USD received.** In the [wallet demo](#try-the-wallet-demo), the owner funded three vaults in one transaction. The worker sold tokens across three pools and paid the wallet 44 seconds later. The Mandates screen showed the completed target and the wallet’s new balance. The demo used a local app and worker with real Solana devnet transactions. Test assets have no redemption value.
+
+**Both modes have executed on devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four earlier sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All eleven vaults in those earlier journeys closed.
+
+The draft works without credentials. The hosted worker is stopped. [GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Wallet prompt counts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md).
 
 ![Light desktop cash request, before sign-in](artifacts/demo/draft-desktop.png)
 
@@ -25,7 +33,7 @@ bun run build
 bun run start -- --hostname 127.0.0.1 --port 3000
 ```
 
-Open [the local app](http://localhost:3000). Enter a cash target, choose a mode and check the expiry and surplus. Change the appearance or follow the evidence link. Use `bun run dev -- --hostname 127.0.0.1` during development. A missing deployment leaves authorization paused. If sign-in stalls, you can still save the draft and reload. On reconnect, the cash terms edited in that tab replace an older request. Sale limits remain tied to the wallet and market. A new draft starts with your own wallet as recipient.
+Open [the local planner](http://localhost:3000/planner). Enter a cash target, choose a mode and check the expiry and surplus. Change the appearance or follow the evidence link. Use `bun run dev -- --hostname 127.0.0.1` during development. A missing deployment leaves authorization paused. If sign-in stalls, you can still save the draft and reload. On reconnect, the cash terms edited in that tab replace an older request. Sale limits remain tied to the wallet and market. A new draft starts with your own wallet as recipient.
 
 ## Try the wallet demo
 
@@ -35,7 +43,12 @@ The live walkthrough needs configured Privy sign-in and an active devnet worker.
 2. For a first run, try **100 Test USD**, **Complete only** and **15 minutes**. Set **Max sale** in each of the three holdings to **40**. This deposits 40 A, 40 B and 40 C. Set **Max surplus** in the cash request to **1**. This allows a final receipt of up to 101 Test USD. Check the minimum rates and recipient.
 3. Choose **Compare plans** and **Review mandate**. Check the estimated sale, deposits, minimum rates, recipient, surplus and expiry. For this walkthrough, proceed only if the quote covers the target. If prices expire, choose **Refresh review** to keep the same limits and deadline. If the deadline passes, choose **Set a new deadline** and compare again. Neither action signs anything. Select **Approve and fund** once and check the transaction in your wallet.
 4. Wait for **Funding confirmed**, then close the browser. The local demo waits at least 30 seconds after detecting the funded mandate before trying the sale. Prices can change and a sale is never guaranteed.
-5. Return with the same wallet. Open **View mandate** from the raised-cash summary or use **Mandates**. Check the amount received and choose **Verify receipt on devnet**. If the worker stopped, the planner page can still read finalized balances from devnet. **Check sales directly on devnet** can reconstruct recent finalized sales. Wallet balances include existing cash, while each mandate tracks only its own sale receipts. After completion, cancellation or expiry, recover any unsold assets. Recovery uses separate owner transactions.
+5. Return with the same wallet. Under **Mandates**, select **View receipts and vaults** on the paid request. **View sale receipts** takes you to the amounts sold and the net Test USD credited. Use **Verify receipt on devnet** to check a listed sale. **Wallet activity** shows your own funding transaction separately.
+6. **Completed** means the recipient already received the proceeds. No claim or cancellation is needed. Under **Owner recovery**, you can return unsold tokens and close empty vaults. Each vault takes a separate owner signature. Recovery also works after cancellation or expiry.
+
+If the worker stops, the planner page can still read finalized wallet balances from devnet. **Check sales directly on devnet** can reconstruct recent finalized sales. Your wallet balance may include other funds or reflect later spending. The mandate counts only its own sales.
+
+In the [wallet demo on 15 December](docs/PROGRESS.md#local-verification-on-15-december-2026), a Patient mandate reached 100 Test USD in one automatic sale, 44 seconds after funding. It used one 901-byte setup transaction with one owner signature. The three swaps credited 39.899505, 39.898009 and 20.202486 Test USD. The owner could recover the unused 19.639884 Test C separately. Patient permits a full fill when prices allow one.
 
 To rehearse without a live wallet, follow the [isolated validator setup](docs/program-tests.md#reproduce) and run `bun --no-env-file tools/browser-loopback.ts --wallet-demo`. Chromium signs through a test adapter, closes before the first attempt, reconnects, checks the exact recipient credit, stops the service and rechecks the sale before recovery. This test cannot establish a real wallet’s prompt count.
 

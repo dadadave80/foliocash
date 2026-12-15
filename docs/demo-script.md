@@ -1,5 +1,15 @@
 # FolioCash recording guide
 
+## Show the product in 30 seconds
+
+Open the [public receipt](https://foliocash.up.railway.app/#receipt). Show the three sales, then open the [planner](https://foliocash.up.railway.app/planner) and save a target of 100. The receipt is a past devnet result. Saving a draft does not start a sale.
+
+> Imagine you need $100 and your savings are split across three tokens. Which do you sell, how much, and at what price? With FolioCash you choose what to protect and set your limits once. In this test, one approval let the planner sell parts of three holdings. The wallet received exactly 100 Test USD 44 seconds later. The owner could take back the unused tokens.
+
+For a technical audience, open [Evidence](https://foliocash.up.railway.app/evidence) and distinguish the onchain limits from the planner's choices. Only new proceeds from the approved sales count.
+
+## Full walkthrough
+
 **Recording pending.** This is a script for an authorized devnet demonstration. No public video is available. Use only observed execution, genuine quotes and verified explorer links. Record with a natural, conversational voice, preferably a female narrator. Keep the finished video under three minutes including the closing frame.
 
 ## Before recording

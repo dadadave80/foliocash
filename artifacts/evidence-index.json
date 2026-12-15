@@ -9,8 +9,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 13721,
-      "sha256": "aa02c910dad2b91358a8802d0cdd59510b3c7749233b09e5dab6be2633ac3ec0"
+      "bytes": 15567,
+      "sha256": "4f0df460fdf4c327eac9258854c88983d4a6e3fa1b2acd5e587ebbe717129c9e"
     },
     {
       "path": "artifacts/acceptance.json",
@@ -94,8 +94,8 @@
     },
     {
       "path": "artifacts/hosting-gate.json",
-      "bytes": 34488,
-      "sha256": "043936c641a58fc4ead0e879f68c4d15c1a732bf863f747377fc1f278495d6ab"
+      "bytes": 35461,
+      "sha256": "766316103c87abbea32a20e1e7ce87c123835c8e0f9eac1a42c46c7a4fc92fd0"
     },
     {
       "path": "artifacts/launch-rehearsal-local.json",
@@ -125,7 +125,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "552e6fe38009f333a6b55aebeb70c23fba0f17dc5365efebaa026904d0a7be27"
+      "sha256": "df5954f2757ee22e7d18b60206cb3491338d51da36219ceaee2420d788f55339"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -169,8 +169,8 @@
     },
     {
       "path": "docs/acceptance.md",
-      "bytes": 15603,
-      "sha256": "313122588fdd5705b210e382f0ee73ae5e60600938d539c04427c61d64b633ce"
+      "bytes": 16449,
+      "sha256": "52e72360a5f24d3afd11cb0606480e122d9c0ba2f93de257a046a1c362244600"
     },
     {
       "path": "docs/data-semantics.md",
@@ -179,13 +179,13 @@
     },
     {
       "path": "docs/demo-script.md",
-      "bytes": 4591,
-      "sha256": "2b314d671d62e6291caada3c4679aa3b79d7529463c104b2b17cf91068d51ae3"
+      "bytes": 5471,
+      "sha256": "e45483618b2eef953b5cafefc3d9912389eb0106a7210cdf4ca9b4775977b1bd"
     },
     {
       "path": "docs/deployment.md",
-      "bytes": 65190,
-      "sha256": "1a73b900490b7b809c7d6323d24eea993b207bf1824030cb49ea59cd53daf380"
+      "bytes": 65637,
+      "sha256": "895ad17c7d2b322a559c7d8526b2e6b3f4c55bae63ecddb9ee0d971aecb3f7a2"
     },
     {
       "path": "docs/funding.md",
@@ -244,7 +244,7 @@
     }
   ],
   "source": {
-    "sha256": "ad4d916328b483f5c07665750c9c0a92346667aba09b7a4a3825208e99b55ae1",
-    "files": 440
+    "sha256": "d28c58ae9df9b046e2d84c0ec333b417c8e43c6b4f7bc2eaffe4f5ca18b1e2b0",
+    "files": 444
   }
 }

@@ -5,6 +5,27 @@
   "additionalInfrastructureSpendUsd": "0",
   "monthlyUsageGateUsd": "4",
   "measurement": null,
+  "publicPreview": {
+    "observedAt": "2026-12-15T21:04:27.000Z",
+    "origin": "https://foliocash.up.railway.app",
+    "sourceCommit": "7a63a5496040503ce7436a99a31b2021818350db",
+    "webContextSha256": "8418daa53515f5a5c745593065854fdc46200c791cfb8d33a9da4279e50ac504",
+    "files": 109,
+    "bytes": 1119979,
+    "http200": ["/", "/api/healthz", "/api/config", "/api/verification"],
+    "browser": {
+      "widthsPx": [320, 390, 820, 1440, 1488],
+      "linksChecked": ["/#receipt", "/planner", "/evidence"],
+      "draftTargetAfterReload": "100",
+      "matchedRegistryHash": true,
+      "matchedUpgradeAuthority": true,
+      "theoremCount": 64,
+      "pageErrors": 0
+    },
+    "walletAccess": false,
+    "automaticSales": false,
+    "limitations": "Web preview only. Historical sale amounts, local drafts and technical evidence. No hosted wallet journey, signing, backup transfer or recurring cost measurement."
+  },
   "resourceReadback": {
     "observedAt": "2026-12-15T17:53:17.000Z",
     "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
@@ -47,36 +68,36 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T17:46:51.000Z",
+    "observedAt": "2026-12-15T21:00:22.574Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "94839d302cce5d9112ff8f14e1335ed06f5fbe10d12bd9bdb018ae70827402c2",
+    "smokeScriptSha256": "832d9ed8ab8c2e4b2a0302e8e35633fe613bd238a31029d022c04d8505132449",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
-      "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:625f570befed74d41c2318560c998875c9cb8019f49f210337d28d87cfa31679",
-      "imageBytes": "1584593972",
-      "peakRamBytes": "102551552",
-      "cpuTimeMicros": "443321",
-      "internalTxBytes": "9704",
+      "dockerfileSha256": "a98e3a60fc258519b55a14fdfafe11ba283c7e1838673ff2be0efa9c49b417e3",
+      "localImageId": "sha256:57f974a06f71686f6185761e1fa4a1d711e33313ad8122e28d13f61d9797c6c2",
+      "imageBytes": "1585873105",
+      "peakRamBytes": "102543360",
+      "cpuTimeMicros": "2494921",
+      "internalTxBytes": "297086",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
       "upgradeAuthority": null,
-      "stagedFiles": 104
+      "stagedFiles": 109
     },
     "worker": {
-      "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:0a3ac634b90016da1625be0151e9ce0aea3127806f1c6fe4ab2b8f5a77702776",
-      "imageBytes": "728324004",
-      "peakRamBytes": "72028160",
-      "cpuTimeMicros": "476357",
-      "internalTxBytes": "2042",
+      "dockerfileSha256": "bc39b9987167e3fe6f5fa1269bfa45f2a9a73827e850c2a365e9d2ac6a899678",
+      "localImageId": "sha256:b964f9dd7eb593d72cd858bcc45dea8d5ab1801fefe6c8b3b93a990edfa5036a",
+      "imageBytes": "728334821",
+      "peakRamBytes": "88592384",
+      "cpuTimeMicros": "2827876",
+      "internalTxBytes": "2126",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
       "readinessHttp": 503,
@@ -90,7 +111,7 @@
       },
       "heldArchiveReaderOnly": true,
       "refusedUnmountedInstall": true,
-      "stagedFiles": 87,
+      "stagedFiles": 88,
       "releaseExport": {
         "scope": "Local Docker maintenance entrypoint, no live storage or signers",
         "defaultCommandVerified": true,
@@ -99,7 +120,7 @@
         "encodedSignerRejected": true
       }
     },
-    "limitations": "Peak RAM and cumulative CPU time cover startup and health probes. Network bytes are internal. The packaged journal, launch digest, schema and marker survived a container replacement on the test volume. Off-volume retention remains unverified.",
+    "limitations": "Peak RAM and CPU measurements cover startup, verification of signed files as the service user and local probes. Network bytes are internal. The test volume retained the journal, launch digest, schema and marker on replacement. Hosted retention and representative load remain unverified.",
     "volumePreparation": {
       "scope": "Isolated Docker volume, synthetic platform metadata, network disabled",
       "syntheticContextSha256": "33ccc2bc51640e30b8d1a06a97ffbb747c154de71278640c73b09ae51bae9917",
