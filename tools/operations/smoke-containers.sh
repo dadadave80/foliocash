@@ -66,6 +66,10 @@ env -i PATH="$PATH" bun --no-env-file -e '
                       "tools/stage-handoff.ts", "tools/handoff-journal.ts", "tools/operations/journal-handoff.ts"])
       assert.ok(!files.has(p), "Unexpected operator tool " + p);
     assert.ok(files.get("Dockerfile")?.equals(readFileSync("Dockerfile." + role)));
+    // The Railway builder rejects bind mounts even when local BuildKit accepts them.
+    const dockerfile = files.get("Dockerfile").toString("utf8");
+    assert.doesNotMatch(dockerfile, /--mount=(?!type=cache(?:,|\s))/);
+    assert.match(dockerfile, /^COPY artifacts\/bootstrap-manifest\.json /m);
     for (const p of files.keys()) {
       assert.ok(!p.startsWith("apps/") || p.startsWith("apps/" + role + "/") ||
         /^apps\/[^/]+\/package\.json$/.test(p), "Unexpected app source " + p);
@@ -659,6 +663,27 @@ check_journal() {
   '
 }
 
+check_public_files() {
+  # Production runs as bun. A build from owner-only files must also give the
+  # unprivileged process read access to the signed launch and its public inputs.
+  docker exec "$1" bun --no-env-file -e '
+    import assert from "node:assert/strict";
+    import {readFileSync} from "node:fs";
+    import {readLaunch} from "@foliocash/service-auth";
+    const config=JSON.parse(readFileSync("/app/config/devnet.json","utf8"));
+    const budget=JSON.parse(readFileSync("/app/config/launch-budget.json","utf8"));
+    const launch=await readLaunch({
+      FOLIOCASH_PROGRAM_ID:config.registry.programAddress,
+      FOLIOCASH_BOOTSTRAP_AUTHORITY:budget.bootstrapAuthority
+    }, "/app");
+    assert.equal(launch.report.registryHash,budget.registryHash);
+    assert.equal(launch.config.planner,budget.planner);
+    console.log("Non-root process loaded and verified the signed launch.");
+  '
+}
+
+check_public_files "$web"
+check_public_files "$worker"
 probe
 echo "Local startup and health checks only, no provider estimate"
 echo "web"

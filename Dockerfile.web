@@ -24,12 +24,9 @@ RUN bun run build && \
 FROM manifests AS production
 RUN bun install --production --frozen-lockfile --ignore-scripts --filter @foliocash/web && bun pm cache rm
 COPY packages/ packages/
-COPY config/ config/
-RUN --mount=type=bind,source=.,target=/context \
-    mkdir -p /app/artifacts && \
-    for file in bootstrap-manifest.json proof-status.json; do \
-      if [ -f "/context/artifacts/$file" ]; then cp "/context/artifacts/$file" /app/artifacts/; fi; \
-    done
+COPY config/devnet.json config/devnet.schema.json config/benchmarks.json config/launch-budget.json config/
+COPY artifacts/bootstrap-manifest.json artifacts/proof-status.json /app/artifacts/
+RUN chmod 0644 /app/config/*.json /app/artifacts/*.json
 COPY apps/web/next.config.ts apps/web/
 COPY --from=build --chown=bun:bun /app/apps/web/.next apps/web/.next
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SOLANA_CLUSTER=devnet PORT=3000

@@ -12,13 +12,11 @@ RUN bun install --production --frozen-lockfile --ignore-scripts --filter @folioc
 COPY packages/ packages/
 COPY apps/worker/ apps/worker/
 COPY tools/ tools/
-COPY config/ config/
-RUN --mount=type=bind,source=.,target=/context \
-    mkdir -p /data/worker /run/foliocash /app/artifacts && \
-    chmod 700 /data/worker /run/foliocash && chown bun:bun /data/worker /run/foliocash && \
-    if [ -f /context/artifacts/bootstrap-manifest.json ]; then \
-      cp /context/artifacts/bootstrap-manifest.json /app/artifacts/; \
-    fi
+COPY config/devnet.json config/devnet.schema.json config/benchmarks.json config/launch-budget.json config/
+COPY artifacts/bootstrap-manifest.json /app/artifacts/
+RUN chmod 0644 /app/config/*.json /app/artifacts/*.json && \
+    mkdir -p /data/worker /run/foliocash && \
+    chmod 700 /data/worker /run/foliocash && chown bun:bun /data/worker /run/foliocash
 ENV NODE_ENV=production WORKER_HOST=:: WORKER_PORT=4100 DATABASE_PATH=/data/worker/journal.sqlite
 USER bun
 ENTRYPOINT ["bun", "--no-env-file", "tools/operations/start-worker.ts"]
