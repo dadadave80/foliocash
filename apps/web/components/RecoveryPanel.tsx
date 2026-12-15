@@ -104,7 +104,7 @@ export function RecoveryPanel({
         {active
           ? "Cancel to stop future trades. A sale that lands first still counts. Recover the remaining tokens after cancellation, completion or expiry."
           : available
-            ? "Return each vault’s full balance, including extra deposits, to your wallet. The empty token account closes and its rent returns to you."
+            ? "Closing a vault returns its tokens, extra deposits and rent to your wallet. This takes one wallet signature per vault. Your cash receipts stay unchanged."
             : "No funded or open source vaults remain. The mandate stays on devnet as a historical record."}
       </p>
       {active ? (
@@ -141,7 +141,6 @@ export function RecoveryPanel({
                   className="btn secondary small"
                   disabled={busy || pending}
                   onClick={() => prepare(i)}
-                  aria-label={"Recover " + assets[i].short}
                 >
                   <Undo2 />
                   {pending
@@ -149,6 +148,10 @@ export function RecoveryPanel({
                     : v === "0"
                       ? "Close empty vault"
                       : "Recover " + units(v)}
+                  <span className="sr-only">
+                    {pending || v === "0" ? " for " : " "}
+                    {assets[i].short}
+                  </span>
                 </button>
               )}
             </div>

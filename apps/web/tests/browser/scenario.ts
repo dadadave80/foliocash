@@ -80,6 +80,16 @@ function position(): MandateView {
     return funded;
   }
   const current = structuredClone(active);
+  if (scenario() === "paid-owner") {
+    // The owner can return after the original sale deadline has passed.
+    current.terms.expiresAtUnixSeconds = "1700000000";
+    current.accounting = {
+      sequence: "1",
+      raised: current.terms.target,
+      spent: ["500000000", "250000000", "0"],
+      lifecycle: "completed",
+    };
+  }
   if (scenario() === "receipt" || scenario() === "cancelled")
     current.accounting = {
       sequence: "1",
@@ -158,7 +168,9 @@ function wireAccount(address: string) {
     data.set(base58.decode(m.address), 32);
     new DataView(data.buffer).setBigUint64(
       64,
-      BigInt(m.terms.caps[i]) - BigInt(m.accounting.spent[i]) + 1n,
+      BigInt(m.terms.caps[i]) -
+        BigInt(m.accounting.spent[i]) +
+        (scenario() === "paid-owner" && i === 0 ? 0n : 1n),
       true,
     );
     data[108] = 1;

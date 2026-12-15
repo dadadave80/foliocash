@@ -549,7 +549,17 @@ async function scenario(
       }
       for (const i of SOURCE_INDICES) {
         if (patient && i > 0) continue;
-        await button(status, "Recover " + assets[i]).click();
+        const amount = await balance(
+          h,
+          mandate,
+          registry.sources[i].mint,
+          receipt.slot,
+        );
+        const recovery =
+          amount === 0n
+            ? "Close empty vault for " + assets[i]
+            : "Recover " + units(String(amount)) + " " + assets[i];
+        await button(status, recovery).click();
         await button(status, "Recover and close vault").click();
         await status.getByRole("dialog").waitFor({ state: "hidden" });
       }

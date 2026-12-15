@@ -314,7 +314,9 @@ export function Attempts({
   return (
     <section className="panel inset stack">
       <div className="row wrap between">
-        <h2>Receipts and attempts</h2>
+        <h2 id="receipts" tabIndex={-1}>
+          Receipts and attempts
+        </h2>
         <button
           className="text-link"
           type="button"

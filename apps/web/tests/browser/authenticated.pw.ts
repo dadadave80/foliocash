@@ -768,8 +768,88 @@ test("a fresh tab matches the signed request to its sale proceeds and external r
   await expect(
     back.getByText(recipient, { exact: true }).first(),
   ).toBeVisible();
+  await back.goto("/portfolio");
+  const completed = back
+    .locator(".record-link")
+    .filter({ hasText: "completed" });
+  await expect(completed).toHaveAttribute("href", address);
+  await expect(completed).toContainText(
+    "4.000001 Test USD paid to 3ZKue…miDFw",
+  );
+  await expect(completed).not.toContainText("your wallet");
+  await expect(completed).toContainText("View receipts and vaults");
+  await checkLayout(back);
+  await checkAccessibility(back);
   expect(await metric(back, "prompt")).toBeNull();
   expect(await metric(back, "sends")).toBeNull();
+});
+test("the completed row explains direct payment and opens receipts without a new wallet request", async ({
+  page,
+}) => {
+  await openTestWallet(page, "paid-owner", "/portfolio");
+  const completed = page.getByRole("link", {
+    name: /View receipts and vaults/,
+  });
+  // This wallet's current balance is lower than the historical proceeds.
+  await expect(page.getByText(/Wallet cash · 42/)).toBeVisible();
+  await expect(completed).toContainText("750 Test USD paid to your wallet");
+  await expect(completed).toContainText("completed");
+  await expect(completed).not.toContainText("expired");
+  await expect(completed).toContainText("No claim needed");
+  await expect(completed).not.toContainText("0 remaining");
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await capture(page, "paid-owner");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await capture(page, "paid-owner");
+  await completed.click();
+  await expect(
+    page.getByRole("heading", { name: "Owner recovery" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Your wallet received the proceeds directly/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Cancel mandate" }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/one wallet signature per vault/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Vault balances and sales" }),
+  ).toBeVisible();
+  const previous = page.getByText("Waiting for new qualifying prices.");
+  const last = page.getByText("Last planner message", { exact: true });
+  await expect(last).toBeVisible();
+  await expect(previous).toBeHidden();
+  await last.click();
+  await expect(previous).toBeVisible();
+  await last.click();
+  await expect(
+    page.getByRole("button", {
+      name: "Close empty vault for Test A",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", {
+      name: "Recover 250.000001 Test B",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await capture(page, "paid-detail");
+  await page.getByRole("link", { name: "View sale receipts" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Receipts and attempts" }),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "Check sales directly on devnet" }),
+  ).toBeVisible();
+  await checkLayout(page);
+  await checkAccessibility(page);
+  expect(await metric(page, "prompt")).toBeNull();
+  expect(await metric(page, "sends")).toBeNull();
 });
 test("confirmed mandate totals distinguish a fill from donations, spending and wallet cash", async ({
   page,
@@ -781,9 +861,21 @@ test("confirmed mandate totals distinguish a fill from donations, spending and w
   await expect(summary).not.toContainText("completed");
   await page.goto("/portfolio");
   await expect(page.getByText(/Wallet cash · 42/)).toBeVisible();
+  await expect(page.locator(".record-link")).toContainText(
+    "650.5 Test USD left to raise",
+  );
+  await expect(page.locator(".record-link")).not.toContainText(
+    "No claim needed",
+  );
   await page.locator(".record-link").click();
   await expect(
     page.getByText(/Funding confirmed. You can close your browser/),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Waiting for new qualifying prices."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Remaining sale allowances" }),
   ).toBeVisible();
   await expect(
     page.getByText("+99.5 Test USD received", { exact: true }),
@@ -833,7 +925,7 @@ for (const scenario of ["offline", "cancelled"]) {
       const cancel = scenario === "offline";
       await page
         .getByRole("button", {
-          name: cancel ? "Cancel mandate" : "Recover Test A",
+          name: cancel ? "Cancel mandate" : "Recover 400.000001 Test A",
           exact: true,
         })
         .click();

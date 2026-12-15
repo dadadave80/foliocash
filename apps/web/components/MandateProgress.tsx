@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import {
   AddressSchema,
   SOURCE_INDICES,
@@ -20,6 +20,7 @@ import type { Account } from "../lib/session";
 import { useResource } from "../lib/useResource";
 import { Attempts } from "./Attempts";
 import {
+  Disclosure,
   Loading,
   Notice,
   PageHeading,
@@ -64,6 +65,17 @@ function Cash({
             }}
           />
         </div>
+        {state === "completed" && (
+          <p>
+            {m.recipient === m.owner ? "Your wallet" : "The recipient wallet"}{" "}
+            received the proceeds directly. Sales have stopped. No claim needed.
+          </p>
+        )}
+        {a.raised !== "0" && (
+          <a className="text-link" href="#receipts">
+            View sale receipts <ArrowDown />
+          </a>
+        )}
       </div>
       <dl className="pairs">
         {m.recipient !== m.owner && (
@@ -110,12 +122,16 @@ function Cash({
 }
 function Balances({ position }: { position: ChainPosition }) {
   const { mandate: m, vaults } = position;
+  const active = phase(m, position.unixTimestamp) === "active";
   return (
     <section className="panel inset stack">
-      <h2>Remaining sale allowances</h2>
+      <h2>
+        {active ? "Remaining sale allowances" : "Vault balances and sales"}
+      </h2>
       <p>
-        Extra deposits can change a vault’s balance. They never increase your
-        approved cap. All allowances stop at completion, cancellation or expiry.
+        {active
+          ? "Extra deposits can change a vault’s balance. They never increase your approved cap. All allowances stop at completion, cancellation or expiry."
+          : "Sales have stopped. Your unused cap is the approved limit minus tokens sold. See “In vault” for what you can recover, including any extra deposits."}
       </p>
       <div
         className="table-wrap vault-table"
@@ -278,7 +294,14 @@ function LiveMandate({
               <h2>Planner status</h2>
               {service ? (
                 <>
-                  {service.lastObservation && <p>{service.lastObservation}</p>}
+                  {service.lastObservation &&
+                    (active ? (
+                      <p>{service.lastObservation}</p>
+                    ) : (
+                      <Disclosure title="Last planner message">
+                        <p>{service.lastObservation}</p>
+                      </Disclosure>
+                    ))}
                   <ServiceHealth health={service.health} />
                 </>
               ) : status.error ? (

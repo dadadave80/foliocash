@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, ChevronRight, Plus, RefreshCw } from "lucide-react";
+import { ArrowRight, Plus, RefreshCw } from "lucide-react";
 import { AddressSchema, type MandateView } from "@foliocash/contracts";
 import { api, assertSameDeployment } from "../lib/api";
 import { deadline, positiveDifference, shorten, units } from "../lib/format";
@@ -76,10 +76,14 @@ function RecordLink({ m, time }: { m: MandateView; time?: string }) {
     : m.accounting.lifecycle === "active"
       ? "Check expiry"
       : m.accounting.lifecycle;
+  const raised = units(m.accounting.raised);
+  const shortfall = units(
+    positiveDifference(m.terms.target, m.accounting.raised),
+  );
   return (
     <Link href={"/mandates/" + m.address} className="record-link">
       <div className="row between wrap">
-        <strong>{units(m.terms.target)} Test USD</strong>
+        <strong>{units(m.terms.target)} Test USD target</strong>
         <span
           className={
             "tag " +
@@ -93,11 +97,18 @@ function RecordLink({ m, time }: { m: MandateView; time?: string }) {
           {state}
         </span>
       </div>
-      <p>
-        {units(m.accounting.raised)} raised ·{" "}
-        {units(positiveDifference(m.terms.target, m.accounting.raised))}{" "}
-        remaining
-      </p>
+      {state === "completed" ? (
+        <p>
+          {raised} Test USD paid to{" "}
+          {m.recipient === m.owner ? "your wallet" : shorten(m.recipient)}. No
+          claim needed.
+        </p>
+      ) : (
+        <p>
+          {raised} raised · {shortfall} Test USD{" "}
+          {state === "active" ? "left to raise" : "short of target"}
+        </p>
+      )}
       <div className="row between wrap">
         <span>
           {m.terms.mode === "patient" ? "Patient" : "Complete only"} ·{" "}
@@ -105,7 +116,12 @@ function RecordLink({ m, time }: { m: MandateView; time?: string }) {
         </span>
         <span>Deadline {deadline(m.terms.expiresAtUnixSeconds)}</span>
       </div>
-      <ChevronRight />
+      <span className="text-link">
+        {m.accounting.raised === "0"
+          ? "View mandate"
+          : "View receipts and vaults"}
+        <ArrowRight />
+      </span>
     </Link>
   );
 }
@@ -156,8 +172,8 @@ function Records({ account }: { account: Account }) {
           )}
           {data?.p && !data.p.health.ready && (
             <Notice>
-              {data.p.health.reason ?? "The planner is paused."} Cancellation
-              and recovery are still available.
+              {data.p.health.reason ?? "The planner is paused."} Open a mandate
+              to check its vaults and available actions.
             </Notice>
           )}
           {data && (

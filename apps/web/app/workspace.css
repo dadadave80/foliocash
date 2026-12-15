@@ -161,10 +161,10 @@ button.text-link:disabled {
 }
 .record-link {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   border-top: var(--soft-border);
-  position: relative;
-  padding: 18px 33px 18px 0;
+  padding: 18px 0;
   color: var(--ink);
 }
 .record-link:hover {
@@ -178,14 +178,12 @@ button.text-link:disabled {
   color: var(--muted);
   font-size: 0.8125rem;
 }
-.record-link > .lucide {
-  position: absolute;
-  right: 0;
-  top: calc(50% - 9px);
-  color: var(--muted);
+.record-link > .text-link {
+  justify-self: start;
+  margin-top: 5px;
 }
-.record-link:hover > .lucide {
-  color: var(--brand);
+.record-link:hover > .text-link {
+  text-decoration: underline;
 }
 .activity-item,
 .pending {
@@ -443,9 +441,6 @@ button.text-link:disabled {
   }
   .command code {
     font-size: 0.75rem;
-  }
-  .record-link {
-    padding-inline-end: 22px;
   }
   .stack .btn {
     white-space: normal;
