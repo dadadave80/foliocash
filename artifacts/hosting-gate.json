@@ -6,7 +6,7 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T17:37:33.000Z",
+    "observedAt": "2026-12-15T17:53:17.000Z",
     "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
     "plan": "free",
     "currentBillUsd": "0",
@@ -22,7 +22,7 @@
     "publicDomains": 0,
     "tcpProxies": 0,
     "pendingChanges": 0,
-    "limitations": "Seven worker settings and none on web. Three provider settings and one existing backup setting are sealed. Only their names are visible. The original bucket references were verified in the earlier rehearsal. Current storage access, live service costs and recurring resource fit remain unmeasured.",
+    "limitations": "The backup secret and three provider settings remained sealed. The worker service verified a GET of the existing encrypted rehearsal sample after sealing. Current write access, live service costs and recurring resource fit remain unmeasured.",
     "configuredReplicasPerService": 1,
     "sharedVariables": 0,
     "serviceVariables": 7,
@@ -35,27 +35,35 @@
       "FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID",
       "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY"
     ],
-    "sealedVariableCount": 4
+    "sealedVariableCount": 4,
+    "planReview": {
+      "observedAt": "2026-12-15T17:50:08.000Z",
+      "document": "https://docs.railway.com/pricing/free-plan",
+      "documentedMonthlyUsageUsd": "5",
+      "documentedStopAtAllowance": true,
+      "workspaceHardLimitReported": false,
+      "limitations": "The workspace reported Free with a zero current and projected bill. The bill did not separately report the recurring allowance or a hard limit. Representative usage and remaining capacity are unverified."
+    }
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T17:26:17.865Z",
+    "observedAt": "2026-12-15T17:46:51.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "1106cbe770e48b27d28da97d31e806d30223066e5b04613bd19e388c767b96ee",
+    "smokeScriptSha256": "94839d302cce5d9112ff8f14e1335ed06f5fbe10d12bd9bdb018ae70827402c2",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:80efedf91b0b8f5892c8992d0e777a204b4adcf51458518252a71aeef17e44cd",
+      "localImageId": "sha256:625f570befed74d41c2318560c998875c9cb8019f49f210337d28d87cfa31679",
       "imageBytes": "1584593972",
-      "peakRamBytes": "108236800",
-      "cpuTimeMicros": "467367",
-      "internalTxBytes": "9703",
+      "peakRamBytes": "102551552",
+      "cpuTimeMicros": "443321",
+      "internalTxBytes": "9704",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -64,10 +72,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:d6373966a6cc05c07a2259821d2d52ba2546134110ce60bda49410db71b7897c",
-      "imageBytes": "728319847",
-      "peakRamBytes": "72146944",
-      "cpuTimeMicros": "493067",
+      "localImageId": "sha256:0a3ac634b90016da1625be0151e9ce0aea3127806f1c6fe4ab2b8f5a77702776",
+      "imageBytes": "728324004",
+      "peakRamBytes": "72028160",
+      "cpuTimeMicros": "476357",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -154,14 +162,14 @@
     },
     "recoveryRehearsal": {
       "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
-      "saveContextSha256": "5c3968a7a32b5f595cb6d7ce9a77064c6ab0f2d5515f6923cf34d79d64ed4a19",
-      "verifyContextSha256": "481ad8b9aaad5f5fa033f60f65c4df6bd20c6170b89a9df12eaed7acfa3c612e",
+      "saveContextSha256": "d7aa0148bbc31a8c48c5d0baa933878822b4e59fd8ff13a7ad281f0f40a05e69",
+      "verifyContextSha256": "e44243caa8f93de4b076ae0a4312bd9b4295a3852d890342d48c981b4431b303",
       "files": ["001_initial.sql", "Dockerfile", "rehearsal.mjs"],
-      "saveBytes": 241757,
-      "verifyBytes": 241826,
+      "saveBytes": 241967,
+      "verifyBytes": 242036,
       "archiveBytes": 127020,
-      "saveReceiptSha256": "d35d6af3f2f0de81c2d606480ca4de059604a6e740b5d1028218ae814f5d7b2c",
-      "archiveSha256": "1e923f8c8ac24c436a7e216ee8419b6d9145e822743bdeacedc450c9ef63590b",
+      "saveReceiptSha256": "77f8bc9c5d8d6e803d4b78f73aa9405a474b9811ed1cc8a6054748939372bc8d",
+      "archiveSha256": "a4b2e6af2ab2b7ad265b0ab6625076d95d94852f4f5763d91ed2868d94fc587b",
       "restoreHeld": true,
       "workerDirectoryEmpty": true
     },
@@ -209,13 +217,38 @@
       ],
       "maxNames": 4,
       "serviceValuesRead": false
+    },
+    "sampleRead": {
+      "scope": "Isolated synthetic bucket on a private Docker network. No Railway access.",
+      "syntheticContextSha256": "c1adb6534c97ecbb30fe7f9b4682c7c466712ba6de19152b886446eb57adfcbc",
+      "files": [
+        "Dockerfile",
+        "download-archive.ts",
+        "read-sample.ts",
+        "volume-environment.ts",
+        "volume-target.ts"
+      ],
+      "sourceSha256": {
+        "download-archive.ts": "486995911b1e9d66436ddc0dbc58dd837c5f4fcde6c92b85edf89119f92300f0",
+        "read-sample.ts": "025020131043b9c0feb9b7cdae30f11ef32e4c51754d51989462e78abdefa293",
+        "volume-environment.ts": "6850889f14c416abe5a02bc3cdb3e92f78fd91f394f3f56ec95cb7e2ea036cf7",
+        "volume-target.ts": "63f9652b4e954e241e8af2858cd198f69d2ce68215cb562fb745a0b08ac1e7ff"
+      },
+      "bytes": 13210,
+      "archiveBytes": 127020,
+      "archiveSha256": "a4b2e6af2ab2b7ad265b0ab6625076d95d94852f4f5763d91ed2868d94fc587b",
+      "refusalCases": 4,
+      "additionalGets": 1,
+      "additionalWrites": 0,
+      "workerDirectoryEmpty": true,
+      "liveAccessVerified": false
     }
   },
   "verification": {
-    "observedAt": "2026-12-15T17:25:55.849Z",
-    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,production-restore,probe-host-rpc,provider-check,railway-readiness,storage-probe,replacement-probe,volume-setup,storage-rehearsal,download-archive}.test.ts",
-    "passed": 169,
-    "assertions": 8004,
+    "observedAt": "2026-12-15T17:48:27.000Z",
+    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,production-restore,probe-host-rpc,provider-check,railway-readiness,storage-probe,replacement-probe,volume-setup,storage-rehearsal,download-archive,sample-read}.test.ts",
+    "passed": 177,
+    "assertions": 8178,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -237,7 +270,8 @@
       "ETag replacement using one synthetic key, wrong preconditions, unexpected XML in success responses and verified readback after a stale write",
       "Independent deployment reviewers and exact approval history, storage reference rendering checks, fixed provider refusal stages and cleanup before transport",
       "The standalone empty-field diagnostic drops seven service settings before any value inspection. Synthetic getters and refusal cases verified no service-value reads or disclosure.",
-      "Only an exactly blank RAILWAY_GIT_REPO_OWNER is removable before requests. A nonempty owner, near matches, extra fields, any unexpected endpoint and incomplete cleanup block the check."
+      "Only an exactly blank RAILWAY_GIT_REPO_OWNER is removable before requests. A nonempty owner, near matches, extra fields, any unexpected endpoint and incomplete cleanup block the check.",
+      "Both historical rehearsal digests bind the private sample run. One GET verifies the expected length and ciphertext with no bucket write or decryption. Unknown settings, partial cleanup, redirects, truncation and altered data stop the check."
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",
@@ -257,7 +291,7 @@
     "Representative production bursts, browser-closed progress, metered resource usage and quota",
     "Private worker link, Privy origins, WebSocket reconnect and health on hosted services",
     "Real journal recovery and retention, migration rollback, redeploy and reconciliation on the provider",
-    "Worker access to the backup bucket after sealing its secret"
+    "Worker write access after sealing the backup secret"
   ],
   "storageProbe": {
     "observedAt": "2026-12-15T11:57:38.000Z",
@@ -746,5 +780,41 @@
     "serviceValuesRead": false,
     "volumeFilesRead": false,
     "backupSecretSealed": true
+  },
+  "sealedSampleRead": {
+    "status": "verified",
+    "sourceCommit": "862e4eab427a344a3b7ab4a6a7db07e66884e201",
+    "createdAt": "2026-12-15T17:52:21.150Z",
+    "containerStartLogAt": "2026-12-15T17:53:01.422Z",
+    "receiptAt": "2026-12-15T17:53:02.111Z",
+    "reportedAt": "2026-12-15T17:53:17.298Z",
+    "providerStatus": "SUCCESS",
+    "stopped": true,
+    "privateService": true,
+    "restarts": false,
+    "sealsBeforeAndAfter": 4,
+    "contextSha256": "995c8d7271aab58fac063e05575a4c59dceb45db2c4407b58dd96fe6daba1a5e",
+    "files": [
+      "Dockerfile",
+      "download-archive.ts",
+      "read-sample.ts",
+      "volume-environment.ts",
+      "volume-target.ts"
+    ],
+    "bytes": 13210,
+    "matchedPreviousSaveAndRestore": true,
+    "matchingReceipts": 1,
+    "receipt": {
+      "status": "sample_read",
+      "installationTargetSha256": "c16b6a15c2136a3efc9c00a7dd133fb06fa0367b3c5ee2132fafad0b710e9852",
+      "bucketTargetSha256": "e1ed86aa0d7ae3fd53145d77d0157b3314d62d8e5a06868138c2cf841fd544cf",
+      "archiveSha256": "b2073529dee4b2ebeecc0466cd1bf39c9458d55fd7ea5693a60b322478a4c0d5",
+      "bytes": 127020,
+      "gets": 1
+    },
+    "observedDnsLookups": 2,
+    "observedOutboundFlows": 0,
+    "telemetryThrough": "2026-12-15T17:53:55.000Z",
+    "limitations": "One authenticated read of existing synthetic ciphertext on the private worker. The runtime receipt supplies the GET count. No listing, write, decryption, journal access, service launch or test of retained write permissions."
   }
 }
