@@ -6,7 +6,7 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T12:42:34.000Z",
+    "observedAt": "2026-12-15T13:10:56.000Z",
     "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
     "plan": "free",
     "currentBillUsd": "0",
@@ -24,33 +24,39 @@
     "publicDomains": 0,
     "tcpProxies": 0,
     "pendingChanges": 0,
-    "limitations": "Neither application is deployed. The maintenance job stopped. Legacy CLI counters were null. Effective replicas and pending changes were checked separately. No runtime allowance, recovery or representative usage was measured.",
+    "limitations": "Only the worker has the four native bucket references. Automatic deployment was skipped. No running application. The provider separately confirmed missing legacy counters. Eligibility and actual monthly resource fit still require operational evidence.",
     "configuredReplicasPerService": 1,
     "sharedVariables": 0,
-    "serviceVariables": 0,
+    "serviceVariables": 4,
     "projectedBillUsd": "0",
     "privateProject": true,
-    "prDeploys": false
+    "prDeploys": false,
+    "workerBucketReferences": [
+      "FOLIOCASH_BACKUP_S3_ENDPOINT",
+      "FOLIOCASH_BACKUP_S3_BUCKET",
+      "FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID",
+      "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY"
+    ]
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T12:40:48.000Z",
+    "observedAt": "2026-12-15T12:59:12.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "1086921211d18c92e5be7708e96fbab69ac6a6997681e2c109f34fffbcf9c97f",
+    "smokeScriptSha256": "c5cded8cc6843bbf424b9019116f0c04d45c4f68d0ace4fb615ea2a71b249f29",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:a0c0acac6acde784e3244dd3e78dc78ac8b1601f7a4b910279ddb3a12739be26",
-      "imageBytes": "1584606260",
-      "peakRamBytes": "104480768",
-      "cpuTimeMicros": "467062",
-      "internalTxBytes": "9650",
+      "localImageId": "sha256:e1334b67f76165a6e90f2c12a843336d18c4345c10de7716e41c4f2fdce962ba",
+      "imageBytes": "1584602164",
+      "peakRamBytes": "109260800",
+      "cpuTimeMicros": "475589",
+      "internalTxBytes": "9703",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -59,10 +65,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:3d8798c1f3936f1fe80735cd58678396a0596589eb00351030a8cb023f75997b",
-      "imageBytes": "728255185",
-      "peakRamBytes": "73502720",
-      "cpuTimeMicros": "439650",
+      "localImageId": "sha256:6f42b01285c635047d3ca2bc1c038c2f5ebc06e1a6fa573ef7394453f6976032",
+      "imageBytes": "728255463",
+      "peakRamBytes": "73342976",
+      "cpuTimeMicros": "452433",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -77,7 +83,7 @@
       },
       "heldArchiveReaderOnly": true,
       "refusedUnmountedInstall": true,
-      "stagedFiles": 85
+      "stagedFiles": 86
     },
     "limitations": "Peak RAM and cumulative CPU time cover startup and health probes. Network bytes are internal. The packaged journal, launch digest, schema and marker survived a container replacement on the test volume. Off-volume retention remains unverified.",
     "volumePreparation": {
@@ -142,13 +148,30 @@
         "conflicting environment aliases"
       ],
       "valuesRedacted": true
+    },
+    "recoveryRehearsal": {
+      "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
+      "saveContextSha256": "0e9e6d8ba75e08047bc3427d15031b464820c67d4c254522f8a7c303d4b437f0",
+      "verifyContextSha256": "ecd820ebc3086a1a3965e142d6a9f4962cbb638f29cd4d23e39b4c5e1d2ac4d5",
+      "files": [
+        "001_initial.sql",
+        "Dockerfile",
+        "rehearsal.mjs"
+      ],
+      "saveBytes": 241690,
+      "verifyBytes": 241759,
+      "archiveBytes": 127020,
+      "saveReceiptSha256": "ddbbbe1b557c93638910f61073b18a72e43a23844190b1375b6af63c631d44c7",
+      "archiveSha256": "33559aa432cc038e69a37193fecbe7cd69220084e4e2d4ac2163c2b38060418e",
+      "restoreHeld": true,
+      "workerDirectoryEmpty": true
     }
   },
   "verification": {
-    "observedAt": "2026-12-15T12:40:53.000Z",
-    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,railway-readiness,storage-probe,volume-setup}.test.ts",
-    "passed": 69,
-    "assertions": 1870,
+    "observedAt": "2026-12-15T13:10:25.000Z",
+    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,railway-readiness,storage-probe,volume-setup,storage-rehearsal,download-archive}.test.ts",
+    "passed": 87,
+    "assertions": 2582,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -160,7 +183,9 @@
       "Empty service inventory, single-region checks, partial provider replies and private synthetic marker readback",
       "Exclusive volume setup, targeted staging, exact service trees and rejection of extra environment variables",
       "Installed volume digest includes the volume ID, path, name and service scope. Stopped maintenance preview requires an independent status check.",
-      "Non-root provider metadata diagnostic with fixed refusal stages, bounded field names, redacted values and separate counts for empty and unexpected settings"
+      "Non-root provider metadata diagnostic with fixed refusal stages, bounded field names, redacted values and separate counts for empty and unexpected settings",
+      "Bounded encrypted archive reads, external receipt and migration checks, separate deployment identity, replacement mount validation and cleanup restricted to the authenticated rehearsal",
+      "Distinct identity checks for a stopped, unbuilt upload and a stopped preceding maintenance instance, including conflicting instance flags"
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",
@@ -389,5 +414,31 @@
     "applicationUploaded": false,
     "journalAccessed": false,
     "limitations": "Only empty directory creation and ownership. No hosted SQLite or application test, external restore or worker start."
+  },
+  "privateRecovery": {
+    "status": "blocked",
+    "rehearsalJsSha256": "a25adca4b4cfd9da75de823deebf388d296260c6a6d49094f97558ff426056c0",
+    "migrationSha256": "e447e170c6482d9635dbfdbe17ee55dc26a769b6a981d7edf5a7b50075e7b8a7",
+    "attempts": [
+      {
+        "submittedAt": "2026-12-15T13:03:58.988Z",
+        "updatedAt": "2026-12-15T13:05:41.443Z",
+        "operation": "save",
+        "bytes": 241690,
+        "contextSha256": "b081762086e5d792639fd2b09ed7758ba9dafff4e2240e442993efd86dd7cd47",
+        "cliExitCode": 1,
+        "cliDeploymentIdReturned": false,
+        "providerStatus": "FAILED",
+        "stage": "SNAPSHOT_CODE",
+        "snapshotCreated": false,
+        "buildLogLines": 0,
+        "deployLogLines": 0,
+        "stopped": true,
+        "instances": 0,
+        "precedingInstance": "EXITED",
+        "receipt": null,
+        "limitations": "One matching upload in the service history. CLI returned a transport error without an ID. Failure cause undetermined."
+      }
+    ]
   }
 }

@@ -28,6 +28,9 @@ import {
 import { attemptStore } from "../../apps/worker/src/attempt-store";
 import { backupDestination } from "../backup-db";
 import { decryptSnapshot, readKey } from "./backup";
+import { MAX_HANDOFF_BYTES, downloadArchive } from "./download-archive";
+
+export { MAX_HANDOFF_BYTES };
 
 function requireState(ok: unknown, code: string): asserts ok {
   if (!ok) throw Error(code);
@@ -81,9 +84,6 @@ export function verifyTransferState(
   return origin;
 }
 
-// A newly provisioned empty journal is small. Never buffer a general backup
-// into memory or let an unexpected server response consume the volume.
-export const MAX_HANDOFF_BYTES = 1_048_576;
 export type Pins = { approvalSha256: string; archiveSha256: string };
 export function transferPins(args: string[]): Pins {
   const [a, approvalSha256, b, archiveSha256, ...extra] = args;
@@ -176,55 +176,7 @@ export function transferTarget(
       "HANDOFF_DIGEST_MISMATCH",
     );
   }
-  async function download() {
-    let response: Response | undefined;
-    try {
-      response = await fetch(
-        client!.presign(name, { method: "GET", expiresIn: 60 }),
-        {
-          redirect: "error",
-          signal: AbortSignal.timeout(15_000),
-          cache: "no-store",
-          credentials: "omit",
-        },
-      );
-      const n = response.headers.get("content-length");
-      requireState(
-        !response.redirected &&
-          response.status === 200 &&
-          !response.headers.has("x-amz-error-code") &&
-          !response.headers.has("content-range") &&
-          !response.headers.has("content-encoding") &&
-          response.headers.get("x-amz-delete-marker") !== "true" &&
-          n &&
-          /^[1-9]\d{0,6}$/.test(n) &&
-          Number(n) <= MAX_HANDOFF_BYTES &&
-          response.body,
-        "HANDOFF_RESPONSE",
-      );
-      const result = Buffer.alloc(Number(n)),
-        stream = response.body.getReader();
-      try {
-        let used = 0;
-        for (;;) {
-          const { done, value } = await stream.read();
-          if (done) break;
-          requireState(used + value.length <= result.length, "HANDOFF_SIZE");
-          result.set(value, used);
-          used += value.length;
-        }
-        requireState(used === result.length, "HANDOFF_TRUNCATED");
-      } finally {
-        stream.releaseLock();
-      }
-      checkContent(result);
-      return result;
-    } catch {
-      throw Error("HANDOFF_DOWNLOAD_FAILED");
-    } finally {
-      void response?.body?.cancel().catch(() => {});
-    }
-  }
+  const download = () => downloadArchive(client, name, sha);
 
   async function authenticate(bytes: Buffer, scratch: string) {
     checkContent(bytes);

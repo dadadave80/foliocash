@@ -39,7 +39,11 @@ const edges = <T extends z.ZodType>(node: T, count: number) =>
       .optional(),
   });
 
-function inventory(pins: z.infer<typeof Pins>, maintenanceId?: string) {
+function inventory(
+  pins: z.infer<typeof Pins>,
+  maintenanceId?: string,
+  failedId?: string,
+) {
   const projectId = z.literal(pins.RAILWAY_PROJECT_ID).optional();
   const environment = z.literal(pins.RAILWAY_ENVIRONMENT_ID);
   const worker = z.literal(pins.RAILWAY_WORKER_SERVICE_ID);
@@ -51,40 +55,60 @@ function inventory(pins: z.infer<typeof Pins>, maintenanceId?: string) {
     environmentId: environment.optional(),
     restartPolicyType: z.literal("NEVER").optional(),
   };
-  const stopped = placement
-    .extend({
-      id: maintenanceId ? z.literal(maintenanceId) : z.never(),
-      ...job,
-      deploymentStopped: z.literal(true),
-      stopped: z.literal(true).optional(),
-      status: z.enum(["CRASHED", "SUCCESS"]),
-      instances: z.tuple([
-        z.object({
-          ...noErrors,
-          ...job,
-          id: z.string().regex(/^\S+$/).optional(),
-          status: z.enum(["CRASHED", "EXITED"]),
+  const deployment = placement.extend({
+    id: maintenanceId ? z.literal(maintenanceId) : z.never(),
+    ...job,
+    deploymentStopped: z.literal(true),
+    stopped: z.literal(true).optional(),
+    status: z.enum(["CRASHED", "SUCCESS"]),
+    instances: z.tuple([
+      z.object({
+        ...noErrors,
+        ...job,
+        id: z.string().regex(/^\S+$/).optional(),
+        deploymentId: maintenanceId
+          ? z.literal(maintenanceId).optional()
+          : z.never().optional(),
+        deploymentStopped: z.literal(true).optional(),
+        stopped: z.literal(true).optional(),
+        status: z.enum(["CRASHED", "EXITED"]),
+      }),
+    ]),
+    meta: z
+      .object({
+        ...noCommands,
+        ...job,
+        serviceManifest: z
+          .object({
+            ...noCommands,
+            ...job,
+            deploy: placement.extend(job).nullish(),
+            build: z.object(noCommands).nullish(),
+          })
+          .nullish(),
+      })
+      .nullish(),
+  });
+  const stopped = deployment.refine(
+    ({ status, instances: [instance] }) =>
+      instance.status === (status === "SUCCESS" ? "EXITED" : "CRASHED"),
+  );
+  // A failed upload can be latest while the prior, exited job still
+  // occupies the active slot. Never merge the two identities or treat
+  // a failed upload as a successful maintenance run.
+  const latestView = failedId
+    ? deployment.extend({
+        id: z.literal(failedId),
+        status: z.literal("FAILED"),
+        instances: z.tuple([]),
+        snapshotId: z.null().optional(),
+        imageDigest: z.null().optional(),
+        meta: deployment.shape.meta.unwrap().unwrap().extend({
+          imageDigest: z.null().optional(),
+          snapshotId: z.null().optional(),
         }),
-      ]),
-      meta: z
-        .object({
-          ...noCommands,
-          ...job,
-          serviceManifest: z
-            .object({
-              ...noCommands,
-              ...job,
-              deploy: placement.extend(job).nullish(),
-              build: z.object(noCommands).nullish(),
-            })
-            .nullish(),
-        })
-        .nullish(),
-    })
-    .refine(
-      ({ status, instances: [instance] }) =>
-        instance.status === (status === "SUCCESS" ? "EXITED" : "CRASHED"),
-    );
+      })
+    : stopped;
   const service = placement.extend({
     ...noErrors,
     projectId,
@@ -93,7 +117,7 @@ function inventory(pins: z.infer<typeof Pins>, maintenanceId?: string) {
     serviceName: z.enum(["web", "worker"]),
     environmentId: environment,
     source,
-    latestDeployment: stopped.nullable(),
+    latestDeployment: latestView.nullable(),
     activeDeployments: z.array(stopped).max(1),
     // The scoped CLI can return explicit null for legacy fields. This is
     // an unknown observation, never proof of the configured replica count.
@@ -216,16 +240,25 @@ function inventory(pins: z.infer<typeof Pins>, maintenanceId?: string) {
           return false;
         // Some CLI views omit the instance ID. All supplied identities,
         // placements and terminal states must still describe the same job.
-        const views = [
+        const latestViews = [
           latest,
-          ...active,
           ...(summary?.latestDeployment ? [summary.latestDeployment] : []),
-          ...(summary?.activeDeployments ?? []),
         ];
-        const ids = views.map((d) => d.instances[0].id).filter(Boolean);
+        const priorViews = [...active, ...(summary?.activeDeployments ?? [])];
+        if (
+          failedId &&
+          (active.length !== 1 ||
+            priorViews.some((d) => d.status !== "SUCCESS"))
+        )
+          return false;
+        const views = [...latestViews, ...priorViews];
+        const ids = views
+          .flatMap((d) => d.instances.map((i) => i.id))
+          .filter(Boolean);
         return (
           new Set(ids).size <= 1 &&
-          views.every((d) => d.status === latest.status) &&
+          (failedId !== undefined ||
+            views.every((d) => d.status === latest.status)) &&
           consistentPlacement(
             instance,
             summary ?? {},
@@ -246,7 +279,10 @@ type Read = (
   error?: Error;
 };
 
-function report(reason: string | null, stoppedStatus?: "CRASHED" | "SUCCESS") {
+function report(
+  reason: string | null,
+  stoppedStatus?: "CRASHED" | "SUCCESS" | "FAILED",
+) {
   return {
     mode: "read-only",
     status: reason === null ? "preview" : "blocked",
@@ -259,8 +295,11 @@ function report(reason: string | null, stoppedStatus?: "CRASHED" | "SUCCESS") {
             undeployedServices: stoppedStatus ? 1 : 2,
             ...(stoppedStatus
               ? {
-                  stoppedWorkerDeployments: 1,
+                  stoppedWorkerDeployments: stoppedStatus === "FAILED" ? 2 : 1,
                   stoppedWorkerStatus: stoppedStatus,
+                  ...(stoppedStatus === "FAILED"
+                    ? { priorWorkerStatus: "SUCCESS", latestInstances: 0 }
+                    : {}),
                 }
               : {}),
             connectedSources: 0,
@@ -270,6 +309,7 @@ function report(reason: string | null, stoppedStatus?: "CRASHED" | "SUCCESS") {
           }
         : null,
     unverified: [
+      ...(stoppedStatus === "FAILED" ? ["failureBeforeBuild"] : []),
       // The CLI fork count is unrelated to service configuration patches.
       "pendingEnvironmentChanges",
       "recurringFreePlanAndCredit",
@@ -289,8 +329,14 @@ export function railwayReadiness(
   env: Record<string, string | undefined>,
   read: Read,
 ) {
+  const failedId =
+    args.length === 5 &&
+    args[3] === "--failed-upload" &&
+    z.uuid().safeParse(args[4]).success
+      ? args[4]
+      : undefined;
   const maintenanceId =
-    args.length === 3 &&
+    (args.length === 3 || failedId) &&
     args[1] === "--stopped-maintenance" &&
     z.uuid().safeParse(args[2]).success
       ? args[2]
@@ -302,6 +348,7 @@ export function railwayReadiness(
     const { RAILWAY_TOKEN, ...pins } = Settings.parse(env);
     const ids = Object.values(pins).map((id) => id.toLowerCase());
     if (maintenanceId) ids.push(maintenanceId.toLowerCase());
+    if (failedId) ids.push(failedId.toLowerCase());
     if (new Set(ids).size !== ids.length) return report(reason);
     const local: NodeJS.ProcessEnv = {
       PATH: env.PATH,
@@ -334,7 +381,7 @@ export function railwayReadiness(
     reason = maintenanceId
       ? "STOPPED_MAINTENANCE_MISMATCH"
       : "EMPTY_INVENTORY_MISMATCH";
-    const parsed = inventory(pins, maintenanceId).safeParse(project);
+    const parsed = inventory(pins, maintenanceId, failedId).safeParse(project);
     if (!parsed.success) return report(reason);
     const environment = parsed.data.environments.edges[0].node;
     const name = environment.volumeInstances.edges[0].node.volume.name;
@@ -375,7 +422,7 @@ export function railwayReadiness(
         name: z.literal("worker"),
         projectId: z.literal(pins.RAILWAY_PROJECT_ID).optional(),
         environmentId: z.literal(pins.RAILWAY_ENVIRONMENT_ID).optional(),
-        deploymentId: z.literal(maintenanceId),
+        deploymentId: z.literal(failedId ?? maintenanceId),
         status: z.literal(stoppedStatus),
         stopped: z.literal(true),
         deploymentStopped: z.literal(true).optional(),

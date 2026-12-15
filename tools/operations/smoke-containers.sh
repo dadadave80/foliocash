@@ -18,6 +18,9 @@ cleanup() {
       worker) docker container rm -f "$worker" >/dev/null || failed=1 ;;
       network) docker network rm "$net" >/dev/null || failed=1 ;;
       volume) docker volume rm "$volume" >/dev/null || failed=1 ;;
+      save-image) docker image rm "$id-save:test" >/dev/null || failed=1 ;;
+      verify-image) docker image rm "$id-verify:test" >/dev/null || failed=1 ;;
+      test-bucket) docker container rm -f "$id-bucket" >/dev/null || failed=1 ;;
       setup-image) docker image rm "$id-setup:test" >/dev/null || failed=1 ;;
       metadata-image) docker image rm "$id-metadata:test" >/dev/null || failed=1 ;;
       inspection-image) docker image rm "$id-inspection:test" >/dev/null || failed=1 ;;
@@ -256,6 +259,88 @@ docker run --rm --network none --cap-drop=ALL --security-opt=no-new-privileges \
     assert.deepEqual(readdirSync("/data/worker"),[]);
   '
 echo "No mount, wrong target, credentials, wrong UID and repeat setup rejected. Empty non-root directory verified."
+# Rehearse off-volume readback on the same disposable mount, before the
+# synthetic worker starts. Only the test preload changes the network target.
+run=$(openssl rand -hex 32)
+bucket_pin=$(env -i PATH="$PATH" bun --no-env-file -e '
+  import {createHash} from "node:crypto";
+  console.log(createHash("sha256").update(JSON.stringify(["FolioCash:storage-target:v1","https://t3.storageapi.dev","synthetic-private"])).digest("hex"));
+')
+cat >"$stage/rehearsal-preload.mjs" <<'PRELOAD'
+const original = globalThis.fetch;
+globalThis.fetch=(url,init)=>{
+  const signed=new URL(url);
+  if(signed.origin!=="https://synthetic-private.t3.storageapi.dev"||!signed.searchParams.has("X-Amz-Signature"))throw Error("Unexpected test URL");
+  return original("http://test-bucket:4501"+signed.pathname,init);
+};
+PRELOAD
+chmod 644 "$stage/rehearsal-preload.mjs"
+docker run -d --name "$id-bucket" --network "$net" --network-alias test-bucket \
+  --read-only --cap-drop=ALL --security-opt=no-new-privileges --entrypoint bun "$worker:test" --no-env-file -e '
+  let key="",data,puts=0,gets=0;
+  Bun.serve({hostname:"0.0.0.0",port:4501,async fetch(r){
+    const path=new URL(r.url).pathname;
+    if(path==="/counts")return Response.json({puts,gets});
+    if(!/^\/foliocash\/rehearsals\/v1\/[a-f0-9]{64}\/[a-f0-9]{64}\.fcb$/.test(path))return new Response("",{status:404});
+    if(r.method==="PUT"){
+      puts++;
+      if(data||r.headers.get("if-none-match")!=="*")return new Response("",{status:412});
+      data=Buffer.from(await r.arrayBuffer());key=path;
+      if(data.length>1048576||data.subarray(0,8).toString()!=="FOLIOCB1")return new Response("",{status:400});
+      return new Response(null,{status:201});
+    }
+    gets++;
+    if(r.method!=="GET"||path!==key||!data)return new Response("",{status:404});
+    return new Response(data,{headers:{"content-length":String(data.length)}});
+  }});
+' >/dev/null
+created+=(test-bucket)
+sample_args=("${metadata_only[@]:2}" --network "$net" "${mount[@]}" --tmpfs "/tmp:rw,nosuid,nodev,mode=1777,size=32m"
+  --mount "type=bind,source=$stage/rehearsal-preload.mjs,target=/test.mjs,readonly"
+  --env FOLIOCASH_BACKUP_S3_ENDPOINT=https://t3.storageapi.dev --env FOLIOCASH_BACKUP_S3_BUCKET=synthetic-private
+  --env FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID=synthetic --env FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=testing-only
+  --env RAILWAY_BETA_ENABLE_RUNTIME_V2=1)
+expected=()
+for action in save verify; do
+  mkdir -m 700 "$stage/$action"
+  env -i PATH="$PATH" bun --no-env-file tools/operations/stage-rehearsal.ts \
+    --stage "$stage/$action" "$action" "$target" "$bucket_pin" "$run" ${expected[@]+"${expected[@]}"}
+  docker build --network none --tag "$id-$action:test" "$stage/$action"
+  created+=("$action-image")
+  entry=()
+  while IFS= read -r arg; do
+    if [[ -n $arg ]]; then entry+=("$arg"); fi
+  done < <(docker image inspect --format '{{range .Config.Entrypoint}}{{println .}}{{end}}' "$id-$action:test")
+  test "${entry[0]}" = bun
+  test "${entry[1]}" = --no-env-file
+  test "${entry[3]}" = "$action"
+  attempt=$(docker run --rm "${sample_args[@]}" --env "RAILWAY_DEPLOYMENT_ID=$(bun --no-env-file -e 'console.log(crypto.randomUUID())')" \
+    --entrypoint bun "$id-$action:test" --no-env-file --preload /test.mjs "${entry[@]:2}")
+  echo "$attempt"
+  digest=$(printf '%s' "$attempt" | bun --no-env-file -e '
+    import assert from "node:assert/strict";
+    const result=JSON.parse(await Bun.stdin.text());
+    assert.equal(result.status,process.argv[1]==="save"?"sample_saved":"sample_restored");
+    assert.equal(result.installationTargetSha256,process.argv[2]);
+    assert.equal(result.bucketTargetSha256,process.argv[3]);
+    assert.equal(result.run,process.argv[4]);
+    assert.match(result.archiveSha256,/^[0-9a-f]{64}$/);
+    assert.match(result.receiptSha256,/^[0-9a-f]{64}$/);
+    if(process.argv[1]==="verify"){
+      assert.equal(result.held,true);
+      assert.equal(result.empty,true);
+      assert.equal(result.receiptSha256,process.argv[5]);
+    }
+    console.log(result.receiptSha256);
+  ' "$action" "$target" "$bucket_pin" "$run" ${expected[@]+"${expected[@]}"})
+  expected=("$digest")
+done
+docker exec "$id-bucket" bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  assert.deepEqual(await (await fetch("http://127.0.0.1:4501/counts")).json(),{puts:1,gets:2});
+'
+echo "Two isolated deployments verified one encrypted WAL snapshot, two downloads, a held restore and empty mount."
+
 export WORKER_SHARED_SECRET
 WORKER_SHARED_SECRET=$(openssl rand -hex 32)
 common=(--network "$net" --memory=500000000 --memory-swap=500000000 --cpus=1 --cap-drop=ALL --security-opt=no-new-privileges --env WORKER_SHARED_SECRET)

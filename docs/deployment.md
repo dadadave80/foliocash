@@ -4,7 +4,7 @@
 
 The [hosting gate](../artifacts/hosting-gate.json) remains blocked. On 15 December 2026 Railway reported a Free workspace with US$0 billed. Its private FolioCash project has one environment, an empty web service and a stopped worker maintenance job without public domains or TCP proxies, a 500 MB worker volume at `/data` and a private bucket. This confirms the provider configuration. The deployed service, actual monthly allowance and costs, off-volume recovery, GitHub jobs and browser journeys still require evidence.
 
-**The synthetic storage check and initial directory setup passed.** The private bucket retained one synthetic 64-byte marker and rejected an attempted overwrite. Following two stopped setups and metadata checks, the reviewed job verified an empty, Bun-owned 0700 directory on the intended worker volume. The [receipt and stopped status](../artifacts/hosting-gate.json) establish initial ownership only. Do not repeat setup. Keep automatic restarts disabled for maintenance. No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
+**The synthetic storage check and initial directory setup passed.** The private bucket retained one synthetic 64-byte marker and rejected an attempted overwrite. Following two stopped setups and metadata checks, the reviewed job verified an empty, Bun-owned 0700 directory on the intended worker volume. The [receipt and stopped status](../artifacts/hosting-gate.json) establish initial ownership only. Four native worker references are in place. The first recovery upload failed at the code snapshot stage before a build. No sample receipt exists for this attempt. Do not repeat setup. Keep automatic restarts disabled for maintenance. No deployment, provider setup, public URL, remote workflow, funding or publication follows from running local tests. Get explicit authorization for the exact accounts, protected revision, devnet limits, target services and any public exposure first. Additional infrastructure spend must stay at US$0. If recurring Free fails, record the reason and review the conditional OCI alternative with the owner before any provisioning. Keep the worker persistent.
 
 ## Verify locally
 
@@ -116,6 +116,37 @@ When the previous job stopped without a receipt, use `--stage-inspection` in pla
 The [non-root metadata diagnostic](../tools/operations/metadata-volume.ts) uses `--stage-metadata` and has no volume or network client. Run it only with separate approval and verified absence of custom, shared and sealed settings. It reports either a fixed refusal phase or the target hash, up to four unexpected nonempty Railway field names and counts of empty, unrelated and withheld fields. An identifier can include words like KEY or URL. Never log a field value or treat a name alone as authorization for a setup.
 
 Confirm the exact target and `inspected_only` receipt with a single accepted mount. Check available bytes, top-level permissions, any recovery directory and the worker path. Missing, changed or unreadable metadata is inconclusive. An absent worker directory means preparation has yet to occur. An occupied directory requires investigation. Never infer that an inspection installed anything. Verify stopped status separately.
+
+### Rehearse private storage
+
+Use this procedure only on an empty, verified worker directory before a real installation. The worker must have no signing, backup encryption or app settings. On the worker alone, map the four `FOLIOCASH_BACKUP_S3_` names ending in `ENDPOINT`, `BUCKET`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` to the corresponding [Railway bucket references](https://docs.railway.com/storage-buckets#variable-references). For example, `FOLIOCASH_BACKUP_S3_BUCKET` refers to `${{foliocash-backup.BUCKET}}`. Keep them out of shared variables, web and build arguments. These give the worker read and write access to the private bucket. Use explicit service scope and skip automatic deployment. Verify the four names and unchanged deployment identity before any upload.
+
+Use the approved installation and bucket digests and a fresh random 32-byte hex identifier per rehearsal. Stage each image in an empty owner-only directory. These commands perform local packaging only. The [stager](../tools/operations/stage-rehearsal.ts) checks its input tree and emits a pinned Dockerfile, the bundled [rehearsal](../tools/operations/rehearse-storage.ts) and the actual migration.
+
+```sh
+save_stage=$(mktemp -d)
+env -i PATH="$PATH" bun --no-env-file tools/operations/stage-rehearsal.ts \
+  --stage "$save_stage" save "$INSTALLATION_TARGET" "$BUCKET_DIGEST" "$RUN_ID"
+```
+
+Under the approved bounds, upload just that directory using the scoped worker command. Require a matching `sample_saved` receipt, the same run and target hashes, the archive hash and size, and a successful, stopped job. Keep the receipt digest independently of the volume. The first process makes one conditional write under `foliocash/rehearsals/v1/` and reads it back. A conflicting, missing or uncertain receipt blocks the second operation. Never retry automatically.
+
+```sh
+verify_stage=$(mktemp -d)
+env -i PATH="$PATH" bun --no-env-file tools/operations/stage-rehearsal.ts \
+  --stage "$verify_stage" verify "$INSTALLATION_TARGET" "$BUCKET_DIGEST" "$RUN_ID" "$RECEIPT_SHA256"
+```
+
+Only the operation and receipt pin in the Dockerfile change. Compare both file hashes for the executable and migration. After an authorized second upload, require a new deployment ID and the same volume, run, archive, size and receipt. Require `sample_restored`, `held=true`, `empty=true` and a successful exit. The replacement reads the encrypted object, verifies the restored SQLite hold and removes only the authenticated local sample files. The bucket keeps one synthetic encrypted object. A sample cannot prove live journal reconciliation, scheduled retention or monthly cost.
+
+When an upload fails before a build and the prior successful job is still listed as active, the following check requires both IDs from the private records.
+
+```sh
+bun --env-file=.env.railway.local tools/operations/railway-readiness.ts \
+  --read-only --stopped-maintenance "$PRIOR_JOB_ID" --failed-upload "$FAILED_UPLOAD_ID"
+```
+
+Require an exited, stopped predecessor and a failed, stopped latest upload with zero instances. Independently verify `SNAPSHOT_CODE`, no snapshot, no build or deploy logs, the exact service history and the other privacy and billing checks. This read alone cannot establish the failure stage or grant permission for another upload.
 
 ### Transfer the unused journal
 

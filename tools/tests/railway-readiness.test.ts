@@ -19,6 +19,7 @@ const local = {
 } as const;
 const privateMetadata = "private-provider-details";
 const deploymentId = randomUUID();
+const uploadId = randomUUID();
 const instanceId = randomUUID();
 const maintenanceArgs = ["--read-only", "--stopped-maintenance", deploymentId];
 const volumeName = "worker-data";
@@ -102,6 +103,7 @@ function preview(
     local.PATH,
     privateMetadata,
     deploymentId,
+    uploadId,
     instanceId,
     volumeName,
   ];
@@ -613,6 +615,11 @@ test("the stopped maintenance inventory rejects conflicting or partial evidence 
     ({ active }) => (active.id = randomUUID()),
     ({ active }) => (active.deploymentStopped = false),
     ({ active }) => (active.instances[0].id = randomUUID()),
+    ({ active }) =>
+      Object.assign(active.instances[0], { deploymentId: uploadId }),
+    ({ latest }) => Object.assign(latest.instances[0], { stopped: false }),
+    ({ latest }) =>
+      Object.assign(latest.instances[0], { deploymentStopped: false }),
     ({ active }) => (active.instances[0].status = "CRASHED"),
     ({ active }) => Object.assign(active, maintenance("CRASHED").active),
     ({ worker, active }) => worker.activeDeployments.push(active),
@@ -655,6 +662,121 @@ test("the stopped maintenance inventory rejects conflicting or partial evidence 
     expect(result.reason).toBe("STOPPED_MAINTENANCE_MISMATCH");
     expect(result.observed).toBeNull();
     expect(calls).toHaveLength(2);
+  }
+});
+
+function failedUpload() {
+  const m = maintenance();
+  const args = [...maintenanceArgs, "--failed-upload", uploadId];
+  const failed = {
+    ...m.latest,
+    id: uploadId,
+    status: "FAILED",
+    instances: [] as unknown[],
+  };
+  Object.assign(m.worker, { latestDeployment: failed });
+  Object.assign(m.service, { status: "FAILED", deploymentId: uploadId });
+  const read = (input = args) =>
+    preview(
+      {
+        status: JSON.stringify(m.project),
+        service: JSON.stringify(m.service),
+      },
+      settings,
+      input,
+    );
+  return { ...m, failed, read };
+}
+
+test("an unbuilt upload and the prior stopped job require two distinct pinned identities", () => {
+  const f = failedUpload();
+  expect(f.read(maintenanceArgs).result.status).toBe("blocked");
+  for (const id of [
+    "",
+    "--help",
+    deploymentId,
+    deploymentId.toUpperCase(),
+    settings.RAILWAY_VOLUME_ID,
+  ])
+    expect(f.read([...maintenanceArgs, "--failed-upload", id]).calls).toEqual(
+      [],
+    );
+  expect(f.read(["--read-only", "--failed-upload", uploadId]).calls).toEqual(
+    [],
+  );
+  expect(
+    f.read([...maintenanceArgs, "--failed-upload", uploadId, "up"]).calls,
+  ).toEqual([]);
+  const { result, calls } = f.read();
+  expect(calls.map(([a]) => a[0])).toEqual([
+    "--version",
+    "status",
+    "tcp-proxy",
+    "service",
+  ]);
+  expect(result).toMatchObject({
+    status: "preview",
+    observed: {
+      stoppedWorkerDeployments: 2,
+      stoppedWorkerStatus: "FAILED",
+      priorWorkerStatus: "SUCCESS",
+      latestInstances: 0,
+    },
+  });
+  expect(result.unverified).toContain("failureBeforeBuild");
+  Object.assign(f.summary, {
+    latestDeployment: f.failed,
+    activeDeployments: [f.active],
+  });
+  expect(f.read().result.status).toBe("preview");
+});
+
+test("failure preview refuses any execution, inconsistent identity, unsafe override or missing predecessor", () => {
+  const invalid: ((f: ReturnType<typeof failedUpload>) => unknown)[] = [
+    ({ failed }) => (failed.id = randomUUID()),
+    ({ failed }) => (failed.status = "CRASHED"),
+    ({ failed }) => (failed.deploymentStopped = false),
+    ({ failed }) => failed.instances.push({ status: "EXITED" }),
+    ({ failed }) => Object.assign(failed, { instances: undefined }),
+    ({ failed }) => Object.assign(failed, { snapshotId: randomUUID() }),
+    ({ failed }) => Object.assign(failed.meta, { imageDigest: "sha256:test" }),
+    ({ failed }) => Object.assign(failed, { environmentId: randomUUID() }),
+    ({ failed }) =>
+      Object.assign(failed.meta.serviceManifest.deploy, {
+        restartPolicyType: "ALWAYS",
+      }),
+    ({ failed }) =>
+      Object.assign(failed.meta.serviceManifest.deploy, {
+        startCommand: "rerun",
+      }),
+    ({ failed, active }) => {
+      Object.assign(failed, { region: "west" });
+      Object.assign(active, { region: "east" });
+    },
+    ({ worker }) => worker.activeDeployments.pop(),
+    ({ active }) => (active.id = randomUUID()),
+    ({ active }) => (active.deploymentStopped = false),
+    ({ active }) => (active.instances[0].status = "RUNNING"),
+    ({ active }) =>
+      Object.assign(active.instances[0], { deploymentId: uploadId }),
+    ({ active }) => Object.assign(active.instances[0], { stopped: false }),
+    ({ active }) =>
+      Object.assign(active.instances[0], { deploymentStopped: false }),
+    ({ active }) => Object.assign(active, maintenance("CRASHED").active),
+    ({ summary, active }) =>
+      Object.assign(summary, { latestDeployment: active }),
+    ({ summary }) => Object.assign(summary, { activeDeployments: [] }),
+    ({ web, failed }) => Object.assign(web, { latestDeployment: failed }),
+    ({ service }) => (service.stopped = false),
+    ({ service }) => (service.deploymentId = deploymentId),
+    ({ service }) => (service.status = "SUCCESS"),
+  ];
+  for (const mutate of invalid) {
+    const f = failedUpload();
+    mutate(f);
+    const { result } = f.read();
+    expect(result.status).toBe("blocked");
+    expect(result.observed).toBeNull();
   }
 });
 
