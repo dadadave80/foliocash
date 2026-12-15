@@ -24,7 +24,7 @@ else
 fi
 export PATH="$PWD/.tools/bin:$PATH"
 tools="${FOLIOCASH_PLATFORM_TOOLS:-$HOME/.cache/solana/v1.58/platform-tools}"
-if [[ ! -x "$tools/rust/bin/rustc" ]] || ! cargo-build-sbf --version | grep -q '^cargo-build-sbf 4\.6\.0$'; then
+if [[ ! -x "$tools/rust/bin/rustc" ]] || ! cargo-build-sbf --version | grep '^cargo-build-sbf 4\.6\.0$' >/dev/null; then
   echo "Install cargo-build-sbf 4.6.0 and platform-tools v1.58 as documented in docs/toolchain-lock.md" >&2
   exit 1
 fi

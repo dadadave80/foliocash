@@ -8,7 +8,8 @@ if [[ ! -s "$FOLIOCASH_CPMM_ELF" || "$(shasum -a 256 "$FOLIOCASH_CPMM_ELF" | cut
   echo "Missing or mismatched test ELF. Run bash tools/fetch-cpmm.sh to retrieve the pinned public devnet program." >&2
   exit 1
 fi
-export FOLIOCASH_CPMM_ELF="$(cd "$(dirname "$FOLIOCASH_CPMM_ELF")" && pwd)/$(basename "$FOLIOCASH_CPMM_ELF")"
+cpmm_dir=$(cd "$(dirname "$FOLIOCASH_CPMM_ELF")" && pwd)
+FOLIOCASH_CPMM_ELF="$cpmm_dir/$(basename "$FOLIOCASH_CPMM_ELF")"
 bash tools/build-sbf.sh --test-only
 export SBF_OUT_DIR="$PWD/target/test-program/fixture"
 export RUST_LOG="${RUST_LOG:-warn}"
