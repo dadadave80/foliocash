@@ -2,7 +2,7 @@
 
 Raise a specific amount of **additional Test USD** from a Solana devnet portfolio. Choose what can be sold, protect the rest, and review the maximum quantity, minimum rate, recipient, expiry and surplus before funding one mandate. Each fill has a receipt. The owner can cancel and recover unsold inventory independently.
 
-**FolioCash has executed both modes on Solana devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four successful sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All funded test vaults closed. The worker is stopped. [GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Real wallet prompts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). The draft works without credentials. Test assets have no redemption value.
+**FolioCash has executed both modes on Solana devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four successful sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All funded test vaults closed. The worker is stopped. [GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Real wallet prompts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md). The draft works without credentials. Test assets have no redemption value.
 
 ![Light desktop cash request, before sign-in](artifacts/demo/draft-desktop.png)
 
@@ -10,7 +10,7 @@ Raise a specific amount of **additional Test USD** from a Solana devnet portfoli
 
 The two signed-in previews use simulated services and a test wallet. They illustrate the review flow only.
 
-**[Verify the 27 public actions](docs/program-tests.md#replay-the-public-transactions)** with Bun and one HTTPS devnet RPC setting. After installing dependencies, export `SOLANA_RPC_URL` privately and run `bun --no-env-file run evidence:devnet -- --read-only`. The command checks the recorded signatures and balances against finalized history and rereads the four terminal mandates. It needs no wallet, worker or local journal.
+**[Verify the 27 public actions](docs/program-tests.md#replay-the-public-transactions)** with Bun and one HTTPS devnet RPC setting. After installing dependencies, export `SOLANA_RPC_URL` privately and run `bun --no-env-file run evidence:devnet -- --read-only`. The command checks the recorded signatures and balances against finalized history and rereads the four terminal mandates. It needs no wallet, worker or local journal. You can also [rebuild the program offline](docs/program-tests.md#compare-the-launch-binary) with the pinned toolchain.
 
 ## Try the draft
 

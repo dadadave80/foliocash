@@ -40,23 +40,23 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T14:18:30.000Z",
+    "observedAt": "2026-12-15T15:06:14.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "3e52abea6eed22ee50ae0f9e0f33e17be7977ce0018883d37d54af825ad256f8",
+    "smokeScriptSha256": "e6627840e731ed560d2f12c48c2422a291d87b9e09e9296d63c3a929300e2c78",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:98034d706300c2f43a2e3888e7d7fbc6020311b1eb92350297bc35a496d370f5",
-      "imageBytes": "1584593972",
-      "peakRamBytes": "104349696",
-      "cpuTimeMicros": "447934",
-      "internalTxBytes": "9704",
+      "localImageId": "sha256:6750b6b5d1c4077f3e7034fe67352eb5e19af5563d3eec8f74af859684525449",
+      "imageBytes": "1584598068",
+      "peakRamBytes": "100200448",
+      "cpuTimeMicros": "454782",
+      "internalTxBytes": "9703",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -65,10 +65,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:109568dcd27ed81744135d9719452e5b757677a17baba1e4c07fa8c116099983",
-      "imageBytes": "728295453",
-      "peakRamBytes": "75227136",
-      "cpuTimeMicros": "410572",
+      "localImageId": "sha256:d421bc262b81de18e893a9920acf7fe3aaa60d3d5269ed0ebe3dcfa1a4104602",
+      "imageBytes": "728323943",
+      "peakRamBytes": "78524416",
+      "cpuTimeMicros": "453356",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -83,7 +83,14 @@
       },
       "heldArchiveReaderOnly": true,
       "refusedUnmountedInstall": true,
-      "stagedFiles": 86
+      "stagedFiles": 87,
+      "releaseExport": {
+        "scope": "Local Docker maintenance entrypoint, no live storage or signers",
+        "defaultCommandVerified": true,
+        "refusedWithoutMount": true,
+        "fileSignerRejected": true,
+        "encodedSignerRejected": true
+      }
     },
     "limitations": "Peak RAM and cumulative CPU time cover startup and health probes. Network bytes are internal. The packaged journal, launch digest, schema and marker survived a container replacement on the test volume. Off-volume retention remains unverified.",
     "volumePreparation": {
@@ -151,8 +158,8 @@
     },
     "recoveryRehearsal": {
       "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
-      "saveContextSha256": "538f6838a2eb74e5f3327968cb5be8834f0f9e065551bde7c3a8390f16515083",
-      "verifyContextSha256": "67a582674762cdd891d8ee4c05e5883768749696aa57ad2e5430932575ae12ac",
+      "saveContextSha256": "de30494c12fe5d23ec211819aea64d12da1b149635db0905d3eb529d1eaa8d4d",
+      "verifyContextSha256": "e7d49d0500586d2e835520fc248ce90a157825fb87660c905ef1e32a59ff4ff9",
       "files": [
         "001_initial.sql",
         "Dockerfile",
@@ -161,8 +168,8 @@
       "saveBytes": 241757,
       "verifyBytes": 241826,
       "archiveBytes": 127020,
-      "saveReceiptSha256": "46375f12a31cb92c53cfff2d81dbaf53440f7158082b313dd8da8d6baa19ce53",
-      "archiveSha256": "3fd8c1547bf7406e081043e484a1bb7268ba57bee30ea1db50566491b0238878",
+      "saveReceiptSha256": "e279d5b68021dd445b775cc5a022e738342570cfd585ae5fdc77f0bc39de7035",
+      "archiveSha256": "7c5f139ae31bde2bc5132b1ba4a316236d9dc7e56c7171e69c036d1e25f305d3",
       "restoreHeld": true,
       "workerDirectoryEmpty": true
     },

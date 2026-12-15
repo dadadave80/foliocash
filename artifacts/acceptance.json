@@ -70,7 +70,7 @@
         "artifacts/devnet/cli.json",
         "artifacts/devnet/owner-exits.json"
       ],
-      "observed": "Four devnet sales and four expected rejections finalized. The rejected transactions preserved trading state. The first three mandates returned 1.175 A, 2.7 B and 2.15 C in nine vault closures. The separate CLI run recovered 3 B after a paid stale rejection. Local tests cover floor, cap and surplus boundaries and donations.",
+      "observed": "Across four devnet mandates the 27 finalized actions include four setups, five sales, five fee-only rejections, two cancellations and eleven vault closures. Rejections preserved trading state. The first three mandates recorded four sales and four rejections and returned 1.175 A, 2.7 B and 2.15 C. The separate CLI recorded one sale and one stale rejection and recovered 3 B. Local tests cover floor, cap and surplus boundaries and donations.",
       "remaining": [
         "Verify both wallet-funded app journeys and owner returns through the reviewed deployment"
       ]

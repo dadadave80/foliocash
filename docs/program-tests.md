@@ -2,6 +2,31 @@
 
 The [local transcript](../artifacts/program-local.json) contains 25 confirmed loopback transaction results, 22 passing Mollusk tests and a separate replay of the eight gate probes against a second isolated validator. Its signatures, pools, balances, keys and genesis are for local tests only. No FolioCash program, mint, pool, ALT or mandate was deployed to devnet by these tests.
 
+## Compare the launch binary
+
+With the [pinned toolchain](toolchain-lock.md) and locked Rust dependencies cached, use a clean checkout. This build uses the published bootstrap public key. It needs no operator settings or network access.
+
+```sh
+set -e
+export FOLIOCASH_BOOTSTRAP_AUTHORITY
+FOLIOCASH_BOOTSTRAP_AUTHORITY=$(bun --no-env-file -e 'import b from "./config/launch-budget.json"; console.log(b.bootstrapAuthority)')
+bash tools/build-sbf.sh
+bun --no-env-file -e '
+import assert from "node:assert/strict";
+import launch from "./artifacts/bootstrap-manifest.json";
+import build from "./target/deploy/build.json";
+const bytes = await Bun.file("target/deploy/foliocash.so").bytes();
+const digest = new Bun.CryptoHasher("sha256").update(bytes).digest("hex");
+assert.equal(build.fixture, false);
+assert.equal(build.bootstrapAuthority, process.env.FOLIOCASH_BOOTSTRAP_AUTHORITY);
+assert.equal(bytes.length, launch.executable.bytes);
+assert.equal(digest, build.sha256);
+assert.equal(digest, launch.executable.sha256);
+console.log(bytes.length, digest);'
+```
+
+A clean public checkout at `9568d98` reproduced all 67,024 bytes with SHA-256 `14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851`. This compares the recorded launch with a local build. Use the [deployment audit](funding.md#measured-deployment-and-finalized-operator-transfer) to check the current executable on devnet.
+
 ## Reproduce
 
 Install the [pinned toolchain](toolchain-lock.md), including Agave CLI and test validator 4.5.0. Run from the repository root. The fetch scripts make read-only finalized requests to public devnet. They check the genesis hash, executable identity and loader, then pin the binary hashes before installation. For offline use, stage both verified binaries under `.tools/program-data/` as `raydium-devnet.so` and `metaplex-devnet.so`. The program harness also accepts `FOLIOCASH_CPMM_ELF` pointing to an already verified copy of the same Raydium binary. The full bootstrap suite uses the two fixed paths.

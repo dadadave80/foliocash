@@ -11,15 +11,22 @@ The worker is a single persistent Bun process. It can propose three-source sales
 3. Set `PLANNER_KEYPAIR_PATH`, `RELAYER_KEYPAIR_PATH` and `GRANT_TREASURY_KEYPAIR_PATH` to three separate private JSON key files outside the checkout. Each must belong to the process user, have mode 0600, and match its specific public key in the signed budget. Use a long-lived private directory and a dedicated `.sqlite` file at `DATABASE_PATH`. Default local addresses are `WORKER_HOST=127.0.0.1`, `WORKER_PORT=4100` and web-side `WORKER_INTERNAL_URL=http://127.0.0.1:4100`. An explicit `PORT` takes priority. Keep worker HTTP private.
 4. Backups require `FOLIOCASH_BACKUP_KEY_PATH`, an externally held file with exactly 32 random bytes. Store a separate private recovery copy. On a local rehearsal, set `FOLIOCASH_BACKUP_DIR` to an existing private directory outside the project. Production requires the four dedicated off-volume settings and verification in the [deployment guide](deployment.md). Never combine destinations. Missing or unhealthy backups pause new signing.
 
-Run the following from the repository root only on the reviewed destination after handoff, reconciliation and permission to start the worker. Starting a configured worker enables signing and sending within the supplied budgets.
+5. After audit and preflight, use the [stopped release export](deployment.md#verify-a-stopped-release-export) even for the first hosted start. Remove all signing keys during that job. Keep the writer stopped. Verify the full envelope and the exact successful exit before every upload. Restore the approved signing configuration only on the serving worker with the same `DATABASE_PATH` and `FOLIOCASH_RESUME_EXPORT_SHA256` set to the verified job digest.
+
+Run the following on the reviewed destination in separate steps. Stop after preflight until the export, the operator checks and explicit permission for worker startup are in place. Starting a configured worker enables signing and sending within the supplied budgets.
 
 ```sh
 bun run devnet:verify-registry
 bun run preflight
+```
+
+On the approved worker deployment only, after the stopped export and independent checks, the default entrypoint starts this command.
+
+```sh
 bun run worker
 ```
 
-**Initialize once.** Use `worker:init` only on an empty volume for a new launch. Configure the backup key and destination first. Initialization checks both payers' signature history against the signed setup record, creates the database exclusively and verifies the first signing marker. Preserve any partially initialized files on failure. Use `preflight` with the worker stopped before first use. It checks the unused journal, authenticated marker and full opening treasury coverage. Restart directly with `bun run worker` on the existing volume. Investigate a missing file or marker, inconsistent schema digest, different budget or restore hold. Never reset usage by initializing another journal.
+**Initialize once.** Use `worker:init` only on an empty volume for a new launch. Configure the backup key and destination first. Initialization checks both payers' signature history against the signed setup record, creates the database exclusively and verifies the first signing marker. Preserve any partially initialized files on failure. Use `preflight` with the worker stopped before first use. It checks the unused journal, authenticated marker and full opening treasury coverage. Restart only the same deployment with the same pin on the existing volume. A replacement requires a fresh export. Investigate a missing file or marker, inconsistent schema digest, different budget or restore hold. Never reset usage by initializing another journal.
 
 ### Retired source and held destination
 
@@ -105,5 +112,5 @@ The new destination must be unused. The restored database is held across restart
 
 - Check the grant and attempt indexes, each job's reservation and charge, submission times, immutable signature records and remaining budgets. A created job still reserves funds. For an unsigned attempt, the journal itself is the only witness to the original fee quote. The audit checks its bounds and requires the full charge until a documented release.
 - A missing anchor, incomplete history, unexplained activity, changed barrier or archived preparation leaves the hold in place. A previously unknown credit to a payer also requires review. Restore a later intact journal or reconcile against operator records. Never clear the checkpoint by hand. A lost user-to-wallet claim mapping cannot be reconstructed from an onchain recipient alone.
-- A successful release records the payer history audit and invalidates the previous daily backup checkpoint. Restart a single worker on the reviewed file with the original marker store. The worker verifies the signing history separately before it can sign. Verify a new encrypted backup, the exact pending signatures, grant deduplication, reservations, cumulative receipts and worker health before reopening traffic.
-- To roll back code, keep the original image and matching schema. Account for any transactions since the snapshot before switching. If the restored state cannot be reconciled, leave signing stopped and direct owners to the independent recovery path.
+- A successful release records the payer history audit and invalidates the previous daily backup checkpoint. The hosted database stays paused after audit. Make a fresh stopped export against the audited path and original marker store. The exporter authenticates missed execution markers and charges their attempt slots conservatively. Verify the new receipt and deployment before resuming a single worker. The worker verifies the signing history separately before it can sign. Verify a new encrypted backup, the exact pending signatures, grant deduplication, reservations, cumulative receipts and worker health before reopening traffic.
+- For rollback, retain the original image and matching schema for analysis. Account for intervening transactions. A serving rollback needs a compatible image that enforces the fresh export and journal check. If the restored state cannot be reconciled, leave signing stopped and direct owners to the independent recovery path.
