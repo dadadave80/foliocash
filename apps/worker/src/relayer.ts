@@ -153,6 +153,8 @@ export async function prepareAttempt(
   );
   try {
     assertFresh(market);
+    await jobs.beforeAttemptSignature(job.id);
+    assertFresh(market);
     tx.sign([keys.relayer, keys.planner]);
     return await jobs.prepare(job.id, tx.serialize(), validity, message);
   } catch (e) {

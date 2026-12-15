@@ -7,6 +7,7 @@ import { dirname } from "node:path";
 import { PublicKey } from "@solana/web3.js";
 import {
   PositiveU64Schema,
+  MAX_EXECUTION_ATTEMPTS,
   STARTER_AMOUNTS,
   DevnetConfigSchema,
   type DevnetConfig,
@@ -114,6 +115,11 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
     BigInt(proposed.claimLimit) *
     (BigInt(cost.grantLamports) + BigInt(cost.grantFeeAndRentLamports));
   const retained = BigInt(cost.walletRent);
+  const executionFee = BigInt(cost.baseFee) * 2n;
+  const possible =
+    x && BigInt(x.maxAttemptFeeLamports) >= executionFee
+      ? BigInt(x.relayerBudgetLamports) / executionFee
+      : 0n;
   // Verified in the isolated validator, including per-signer wallet deltas.
   // Recheck each real transaction by simulation before signing it.
   const metadata = 4n * (BigInt(cost.metadataRent) + 10_000_000n);
@@ -162,6 +168,19 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
       grantTreasury: String(grants + retained),
       spendableGrantLimit: String(grants),
       relayer: x ? String(BigInt(x.relayerBudgetLamports) + retained) : null,
+      relayerAttempts: x
+        ? {
+            feeAtObservedRate: String(executionFee),
+            feeCap: x.maxAttemptFeeLamports,
+            spendingCap: x.relayerBudgetLamports,
+            signingLimit: String(MAX_EXECUTION_ATTEMPTS),
+            capacityAtObservedRate: String(
+              possible < MAX_EXECUTION_ATTEMPTS
+                ? possible
+                : MAX_EXECUTION_ATTEMPTS,
+            ),
+          }
+        : null,
       retainedPerPayer: String(retained),
       liquidityAuthority: String(creator),
       bootstrapBeforeMetadataAndFees: String(bootstrap),
@@ -173,7 +192,7 @@ export async function preview(x?: LaunchInput, rpc?: DevnetRpc) {
       exclusions: [
         "Network and metadata fees can change. The upload and deployment budget is separate.",
         "Allow both funding signers to retain minimum wallet rent after setup.",
-        "Relayer amount requires operator input",
+        ...(x ? [] : ["Relayer amount requires operator input"]),
         "Current account balances must be verified before applying",
       ],
     },
@@ -289,7 +308,7 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
           "benchmarks",
           createBenchmarks(
             sourceMints,
-            await new CoinGeckoClient(env.COINGECKO_PRO_API_KEY ?? "").prices(),
+            await CoinGeckoClient.fromEnvironment(env).prices(),
           ),
         ),
       sourceMints,
@@ -372,9 +391,7 @@ export async function launch(x: LaunchInput, max: bigint, rpc: DevnetRpc) {
     );
     if (!study) {
       const [references, pools] = await Promise.all([
-        new CoinGeckoClient(env.COINGECKO_PRO_API_KEY ?? "").observations(
-          benchmarks,
-        ),
+        CoinGeckoClient.fromEnvironment(env).observations(benchmarks),
         loadPools(rpc, registry),
       ]);
       if (

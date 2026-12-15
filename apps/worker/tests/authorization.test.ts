@@ -200,6 +200,7 @@ test("funding binds the selected wallet, beneficiary, immutable terms and simula
     {
       ...b,
       registryHash: f.registry.registryHash,
+      relayerBudgetLamports: "10000",
     },
     "initialize",
   );
@@ -321,6 +322,24 @@ test("funding binds the selected wallet, beneficiary, immutable terms and simula
     expect(calls).toBe(12);
     expect(jobs.pending()).toHaveLength(0);
     expect(jobs.usage("grant").count).toBe(0n);
+    // A second request uses up the last budget while setup is in flight.
+    // The returned bytes would invite an owner to fund a stranded mandate.
+    simulated = input;
+    const run = rpc.simulate;
+    rpc.simulate = async (...args) => {
+      const result = await run(...args);
+      const pending = attempt();
+      pending.mandate = mandate(f.registry, simulated);
+      pending.snapshot.registryHash = f.registry.registryHash;
+      jobs.reserveAttempt(pending, "10000", "10000");
+      return result;
+    };
+    await expect(markets.build(principal, input)).rejects.toMatchObject({
+      code: "AUTHORIZATIONS_PAUSED",
+    });
+    expect(calls).toBe(13);
+    expect(jobs.usage("attempt").held).toBe(10000n);
+    expect(markets.health.read().ready).toBeFalse();
   } finally {
     jobs.close();
   }
@@ -398,7 +417,7 @@ test("heartbeat, genuine observations and confirmed fills have independent times
   );
   h.heartbeatAt = now;
   expect(h.read(now).ready).toBe(false);
-  h.relayerFunded = true;
+  h.relayerAvailable = b.relayerBudgetLamports;
   expect(h.read(now)).toMatchObject({ ready: true, lastFillAt: null });
   expect(h.read(now + 46000).reason).toContain("heartbeat");
   h.heartbeatAt = now + 61000;

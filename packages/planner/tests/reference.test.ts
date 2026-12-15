@@ -12,7 +12,14 @@ import {
   suggestedFloor,
   TOKEN_PRICE_ENDPOINT,
 } from "../src";
-import { NOW, rawResponse, series, sources, registry } from "./references";
+import {
+  NOW,
+  rawResponse,
+  series,
+  sources,
+  registry,
+  allowance,
+} from "./references";
 
 const synthetic = await Bun.file(
   import.meta.dir + "/../../../test-vectors/data/reference.synthetic.json",
@@ -122,6 +129,8 @@ test("one batched request per refresh, concurrent callers, no cache mutation or 
   const cg = new CoinGeckoClient("fake-key", {
     now: () => now,
     fetch: async (url, options) => {
+      if (url === "https://pro-api.coingecko.com/api/v3/key")
+        return allowance();
       calls++;
       const u = new URL(url);
       expect(u.origin + u.pathname).toBe(TOKEN_PRICE_ENDPOINT);
@@ -159,7 +168,9 @@ test("cache never stretches provider age and rate limits defer new reads", async
     calls = 0;
   const cg = new CoinGeckoClient("fake-key", {
     now: () => now,
-    fetch: async () => {
+    fetch: async (url) => {
+      if (url === "https://pro-api.coingecko.com/api/v3/key")
+        return allowance();
       calls++;
       if (calls === 1)
         return new Response(rawResponse(undefined, NOW - 110_000));
@@ -187,7 +198,9 @@ test("network, auth and oversized responses fail with sanitized errors", async (
   expect(() => new CoinGeckoClient("")).toThrow(/COINGECKO_PRO_API_KEY/);
   for (const mode of [401, 403, 500, "throw", "oversize"]) {
     const client = new CoinGeckoClient("fake-key", {
-      fetch: async () => {
+      fetch: async (url) => {
+        if (url === "https://pro-api.coingecko.com/api/v3/key")
+          return allowance();
         if (mode === "throw") throw Error("secret fake-key");
         if (mode === "oversize")
           return new Response("fake-key".repeat(100_000));
@@ -204,6 +217,8 @@ test("separate production pool and hourly endpoint use the exact reference witho
   const cg = new CoinGeckoClient("fake-key", {
     now: () => NOW,
     fetch: async (url) => {
+      if (url === "https://pro-api.coingecko.com/api/v3/key")
+        return allowance();
       calls.push(url);
       if (url.startsWith(TOKEN_PRICE_ENDPOINT)) return new Response(text);
       if (url.includes("/ohlcv/hour"))

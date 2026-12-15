@@ -8,7 +8,10 @@ import {
   privyProvider,
   validServiceKey,
 } from "@foliocash/service-auth";
-import { backupIfDue } from "../../../tools/backup-db";
+import { backupIfDue, checkBackupSettings } from "../../../tools/backup-db";
+import { readKey } from "../../../tools/operations/backup";
+import { attemptStore } from "./attempt-store";
+import { deploymentId } from "./db";
 import { checkLaunch } from "./launch";
 import { Jobs } from "./jobs";
 import { Markets } from "./market";
@@ -21,6 +24,7 @@ const rpcRequirements = [
   "FOLIOCASH_PROGRAM_ID",
   "FOLIOCASH_BOOTSTRAP_AUTHORITY",
   "DATABASE_PATH",
+  "FOLIOCASH_BACKUP_KEY_PATH",
 ];
 const runtimeRequirements = [
   ...rpcRequirements,
@@ -106,6 +110,19 @@ async function settings(env: Env, init = false) {
   return { rpc, launch, mapping, databasePath: resolve(env.DATABASE_PATH!) };
 }
 
+async function connectAttempts(
+  jobs: Jobs,
+  env: Env,
+  mode: "initialize" | "resume",
+) {
+  const key = readKey(env.FOLIOCASH_BACKUP_KEY_PATH ?? "");
+  try {
+    const store = attemptStore(env, deploymentId(jobs.budget));
+    await jobs.connectAttempts(store, key, mode);
+  } finally {
+    key.fill(0);
+  }
+}
 export async function initialize(env: Env) {
   const {
     rpc,
@@ -130,8 +147,13 @@ export async function initialize(env: Env) {
         "Operator history requires reconciliation before provisioning",
       );
   }
+  checkBackupSettings(env);
   const jobs = new Jobs(databasePath, budget, "initialize");
-  jobs.close();
+  try {
+    await connectAttempts(jobs, env, "initialize");
+  } finally {
+    jobs.close();
+  }
 }
 
 export async function runtime(env: Env): Promise<WorkerApi> {
@@ -146,10 +168,11 @@ export async function runtime(env: Env): Promise<WorkerApi> {
   ]);
   const appId = env.NEXT_PUBLIC_PRIVY_APP_ID!;
   const provider = privyProvider(appId, env.PRIVY_APP_SECRET!);
-  const cg = new CoinGeckoClient(env.COINGECKO_PRO_API_KEY!);
+  const cg = CoinGeckoClient.fromEnvironment(env);
   const jobs = new Jobs(databasePath, budget);
   try {
     jobs.assertWritable();
+    await connectAttempts(jobs, env, "resume");
     const markets = new Markets(jobs, rpc, config, {
       references: () => cg.observations(mapping),
       research: (index) => cg.research(index),

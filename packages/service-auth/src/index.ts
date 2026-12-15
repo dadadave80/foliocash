@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { PrivyClient } from "@privy-io/node";
+export { checkPrivySettings, type PrivyIssue } from "./readiness";
 import {
   AddressSchema,
   ApiErrorSchema,

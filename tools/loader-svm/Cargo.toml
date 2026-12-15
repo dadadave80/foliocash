@@ -1,0 +1,26 @@
+# This host-only harness keeps the onchain build and proof lockfile independent.
+[workspace]
+
+[package]
+name = "foliocash-loader-lab"
+version = "0.0.1"
+edition = "2021"
+publish = false
+
+[profile.dev]
+debug = 0
+incremental = false
+
+[dependencies]
+hex = "=0.4.3"
+mollusk-svm = { version = "=0.18.1", features = ["inner-instructions"] }
+serde_json = "=1.0.154"
+solana-account = "=5.0.0"
+solana-instruction = "=4.0.0"
+solana-loader-v3-interface = { version = "=9.0.0", features = ["wincode"] }
+solana-pubkey = { version = "=4.3.0", features = ["curve25519"] }
+solana-rent = "=4.4.0"
+solana-sdk-ids = "=3.1.0"
+# Agave 4.5 changes the solana-message ABI used by this Mollusk version.
+solana-svm = "=4.4.0"
+solana-transaction-status-client-types = "=4.4.0"

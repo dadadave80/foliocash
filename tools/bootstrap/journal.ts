@@ -10,7 +10,11 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, relative } from "node:path";
 import { Keypair } from "@solana/web3.js";
-import { PositiveU64Schema, U64Schema } from "@foliocash/contracts";
+import {
+  PositiveU64Schema,
+  U64Schema,
+  SignatureSchema,
+} from "@foliocash/contracts";
 import {
   buildTransaction,
   decodeTransaction,
@@ -20,7 +24,7 @@ import {
   type TransactionInput,
 } from "@foliocash/sdk";
 
-type Row = {
+export type OperatorRow = {
   name: string;
   bytes: Uint8Array;
   signature: string;
@@ -70,10 +74,20 @@ export class BootstrapJournal {
     path: string,
     identity: unknown,
     readonly max: bigint,
+    mode?: "initial" | "resume" | "audit",
   ) {
     PositiveU64Schema.parse(String(max));
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    if (!existsSync(path)) closeSync(openSync(path, "wx", 0o600));
+    const audit = mode === "audit";
+    const resume = audit || mode === "resume" || (!mode && existsSync(path));
+    if (!resume) mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+    const dir = lstatSync(dirname(path));
+    if (
+      !dir.isDirectory() ||
+      dir.uid !== process.getuid?.() ||
+      (dir.mode & 0o077) !== 0
+    )
+      throw Error("Expected private journal directory");
+    if (!resume) closeSync(openSync(path, "wx", 0o600));
     const file = lstatSync(path);
     if (
       !file.isFile() ||
@@ -82,27 +96,50 @@ export class BootstrapJournal {
       (file.mode & 0o077) !== 0
     )
       throw Error("Expected private bootstrap journal");
-    this.db = new Database(path, { create: true, strict: true });
-    if (
-      this.db
-        .query(
-          "SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('meta','steps')",
+    this.db = new Database(
+      path,
+      audit
+        ? { readonly: true, create: false, strict: true }
+        : { readwrite: true, create: false, strict: true },
+    );
+    try {
+      const id = stableHash({ identity, max: max.toString() });
+      if (resume) {
+        const tables = this.db
+          .query<
+            { name: string },
+            []
+          >("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+          .all();
+        if (
+          tables.map((t) => t.name).join(",") !== "meta,steps" ||
+          this.db
+            .query(
+              "SELECT 1 FROM sqlite_master WHERE type IN ('trigger','view')",
+            )
+            .get() ||
+          this.value("identity") !== id
         )
-        .get()
-    ) {
-      this.db.close();
-      throw Error("Unrecognized bootstrap database");
-    }
-    this.db
-      .exec(`PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;PRAGMA busy_timeout=3000;
-     CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY,value TEXT NOT NULL);
-     CREATE TABLE IF NOT EXISTS steps (name TEXT PRIMARY KEY,bytes BLOB NOT NULL,signature TEXT NOT NULL UNIQUE,last_height TEXT NOT NULL,cost TEXT NOT NULL,state TEXT NOT NULL,slot TEXT);`);
-    const id = stableHash({ identity, max: max.toString() });
-    if (this.freeze("identity", id) !== id) {
-      this.db.close();
-      throw Error(
-        "Bootstrap identity or debit limit changed. Reconcile the original journal.",
+          throw Error(
+            "Bootstrap identity or debit limit changed. Reconcile the original journal.",
+          );
+      }
+      if (audit) return;
+      this.db.exec(
+        "PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;PRAGMA busy_timeout=3000;",
       );
+      if (!resume)
+        this.db
+          .transaction(() => {
+            this.db
+              .exec(`CREATE TABLE meta (key TEXT PRIMARY KEY,value TEXT NOT NULL);
+          CREATE TABLE steps (name TEXT PRIMARY KEY,bytes BLOB NOT NULL,signature TEXT NOT NULL UNIQUE,last_height TEXT NOT NULL,cost TEXT NOT NULL,state TEXT NOT NULL,slot TEXT);`);
+            this.freeze("identity", id);
+          })
+          .immediate();
+    } catch (error) {
+      this.db.close();
+      throw error;
     }
   }
   freeze<T>(name: string, input: T): T {
@@ -122,21 +159,52 @@ export class BootstrapJournal {
   }
   get(name: string) {
     return this.db
-      .query<Row, [string]>("SELECT * FROM steps WHERE name=?")
+      .query<OperatorRow, [string]>("SELECT * FROM steps WHERE name=?")
       .get(name);
   }
-  record(row: Omit<Row, "slot" | "state">) {
+  checkSequence(expected: string[], inspectFailure = false) {
+    const rows = this.summary();
+    let sum = 0n;
+    for (const [i, row] of rows.entries()) {
+      const finalized = row.state === "finalized";
+      const failed =
+        inspectFailure && row.state === "failed" && i === rows.length - 1;
+      if (
+        row.name !== expected[i] ||
+        !(
+          finalized ||
+          failed ||
+          (i === rows.length - 1 &&
+            (row.state === "submitted" || row.state === "prepared"))
+        ) ||
+        (finalized || failed
+          ? !PositiveU64Schema.safeParse(row.slot).success
+          : row.slot !== null) ||
+        !SignatureSchema.safeParse(row.signature).success ||
+        !PositiveU64Schema.safeParse(row.last_height).success
+      )
+        throw Error("Unexpected operator journal sequence");
+      sum += BigInt(PositiveU64Schema.parse(row.cost));
+    }
+    if (sum > this.max) throw Error("Bootstrap native debit limit reached");
+  }
+  checkBudget(debit: bigint) {
+    const rows = this.summary();
+    if (rows.some((x) => x.state !== "finalized"))
+      throw Error("Reconcile pending bootstrap step first");
+    if (
+      debit <= 0n ||
+      rows.reduce(
+        (s, x) => s + BigInt(PositiveU64Schema.parse(x.cost)),
+        debit,
+      ) > this.max
+    )
+      throw Error("Bootstrap native debit limit reached");
+  }
+  record(row: Omit<OperatorRow, "slot" | "state">) {
     this.db
       .transaction(() => {
-        const rows = this.db.query<Row, []>("SELECT * FROM steps").all();
-        if (rows.some((x) => x.state !== "finalized"))
-          throw Error("Reconcile pending bootstrap step first");
-        const total = rows.reduce(
-          (s, x) => s + BigInt(PositiveU64Schema.parse(x.cost)),
-          BigInt(PositiveU64Schema.parse(row.cost)),
-        );
-        if (total > this.max)
-          throw Error("Bootstrap native debit limit reached");
+        this.checkBudget(BigInt(PositiveU64Schema.parse(row.cost)));
         this.db
           .query("INSERT INTO steps VALUES (?,?,?,?,?,'prepared',NULL)")
           .run(row.name, row.bytes, row.signature, row.last_height, row.cost);
@@ -145,9 +213,10 @@ export class BootstrapJournal {
   }
   summary() {
     return this.db
-      .query(
-        "SELECT name,signature,last_height,cost,state,slot FROM steps ORDER BY rowid",
-      )
+      .query<
+        Omit<OperatorRow, "bytes">,
+        []
+      >("SELECT name,signature,last_height,cost,state,slot FROM steps ORDER BY rowid")
       .all();
   }
   close() {
@@ -160,6 +229,10 @@ export class Operator {
     readonly rpc: DevnetRpc,
     readonly journal: BootstrapJournal,
     readonly payer: Keypair,
+    private readonly checkReceipt?: (
+      row: Readonly<OperatorRow>,
+      landed: unknown,
+    ) => Promise<void>,
   ) {}
   private async simulateDebit(
     bytes: Uint8Array,
@@ -198,7 +271,7 @@ export class Operator {
     if (!debit) throw Error("No fee observed in simulation");
     return debit;
   }
-  private async finalized(row: Row, status: SignatureStatus | null) {
+  private async finalized(row: OperatorRow, status: SignatureStatus | null) {
     if (status && status.confirmationStatus !== "finalized") return null;
     const landed = (await this.rpc.request("getTransaction", [
       row.signature,
@@ -227,6 +300,7 @@ export class Operator {
       landed.transaction[0] !== Buffer.from(row.bytes).toString("base64")
     )
       throw Error("Unverified finalized transaction");
+    await this.checkReceipt?.(row, landed);
     const cost = signerCost(row.bytes, landed.meta);
     if (cost > BigInt(row.cost))
       throw Error(
@@ -241,7 +315,15 @@ export class Operator {
     if (!ok) throw Error("Finalized bootstrap failure");
     return { signature: row.signature, slot: landed.slot };
   }
-  async perform(name: string, input: BuildStep, extra: Keypair[] = []) {
+  async perform(
+    name: string,
+    input: BuildStep,
+    extra: Keypair[] = [],
+    beforeSigningOrBroadcast?: (
+      debit: bigint,
+      message: Uint8Array,
+    ) => Promise<void>,
+  ) {
     await this.rpc.assertDevnet();
     const signers = [this.payer, ...extra],
       feePayer = this.payer.publicKey.toBase58();
@@ -264,6 +346,8 @@ export class Operator {
         false,
         contextSlot,
       );
+      this.journal.checkBudget(debit);
+      await beforeSigningOrBroadcast?.(debit, tx.message.serialize());
       tx.sign(signers);
       const bytes = tx.serialize(),
         signature = await verifySignedTransaction(bytes);
@@ -302,7 +386,15 @@ export class Operator {
         throw Error(
           "Expired, unresolved bootstrap signature. Reconcile the original identity.",
         );
-      if ((await this.simulateDebit(bytes, signers, true)) > BigInt(row.cost))
+      await beforeSigningOrBroadcast?.(
+        BigInt(PositiveU64Schema.parse(row.cost)),
+        expected,
+      );
+      const signedDebit = await this.simulateDebit(bytes, signers, true);
+      if (
+        signedDebit > BigInt(row.cost) ||
+        (beforeSigningOrBroadcast && signedDebit !== BigInt(row.cost))
+      )
         throw Error("Current signed simulation exceeds reservation");
       const changed = this.journal.db
         .query(

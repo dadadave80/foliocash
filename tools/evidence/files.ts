@@ -47,9 +47,9 @@ export function file(name: string): Buffer {
 const suspiciousKey =
   /^(secret(key)?|seed(phrase)?|mnemonic|pass(word|phrase)|keypair|private(key)?|privy(id|user|userid)|user(hash|id)|email|phone|session(id)?|api(key|secret)|access(token|key(id)?)|token|bearer|authorization|cookie|rpcurl|wsurl|signed(bytes|transaction|tx)|raw(transaction|tx)|transactionbytes|serializedtransaction|signaturebytes|identitytoken)$/i;
 const credentialField =
-  /(?:private[_-]?key|secret(?:[_-]?access[_-]?key)?|api[_-]?key|(?:signer|keypair|key)[_-]?(?:path|b64)|token|rpc[_-]?url|ws[_-]?url|access[_-]?key[_-]?id|connection[_-]?string|password)$/i;
+  /(?:private[_-]?key|secret(?:[_-]?access[_-]?key)?|api[_-]?key|keypair|(?:signer|keypair|key)[_-]?(?:path|b64)|token|rpc[_-]?url|ws[_-]?url|access[_-]?key[_-]?id|connection[_-]?string|password)$/i;
 const secretInProse =
-  /(?:\b(?:[\w.-]+_)?(?:SECRET|TOKEN|API_KEY|X-Cg-Pro-Api-Key|RPC_URL|WS_URL|PRIVATE_KEY|KEYPAIR_PATH|KEY_PATH|ACCESS_KEY_ID|SECRET_ACCESS_KEY|KEY_B64)[ \t]*[:=][ \t]*["']?[^\s"'$`<>]+|\b(?:https?|wss?):\/\/[^\s<>]*?(?:[?&](?:key|api[-_]?key|token|access_token|auth|signature)=|[^\s/@]+@))/i;
+  /(?:\b(?:[\w.-]+_)?(?:SECRET|TOKEN|API_KEY|X-Cg-Pro-Api-Key|RPC_URL|WS_URL|PRIVATE_KEY|KEYPAIR|KEYPAIR_PATH|KEY_PATH|ACCESS_KEY_ID|SECRET_ACCESS_KEY|KEY_B64)[ \t]*[:=][ \t]*["']?[^\s"'$`<>]+|\b(?:https?|wss?):\/\/[^\s<>]*?(?:[?&](?:key|api[-_]?key|token|access_token|auth|signature)=|[^\s/@]+@))/i;
 export const safeText = (s: string) =>
   !sensitiveText.test(s) && !secretInProse.test(s);
 const sensitiveText =

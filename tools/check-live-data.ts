@@ -2,28 +2,60 @@ import {
   checkCoverage,
   CoinGeckoClient,
   PlannerError,
+  requireFreshPrice,
 } from "@foliocash/planner";
+import { SOURCE_INDICES } from "@foliocash/contracts";
 
 try {
-  const client = new CoinGeckoClient(process.env.COINGECKO_PRO_API_KEY ?? "");
+  const client = CoinGeckoClient.fromEnvironment(process.env);
+  const quota = await client.usage();
   const prices = await checkCoverage(client);
-  const research = process.argv.includes("--research")
-    ? await client.research(0)
-    : undefined;
+  const panels = [];
+  if (process.argv.includes("--research")) {
+    for (const i of SOURCE_INDICES) {
+      const panel = await client.research(i);
+      if (!panel.hourly.length)
+        throw new PlannerError(
+          "RESEARCH_UNAVAILABLE",
+          "No hourly observations for a research panel.",
+        );
+      panels.push({
+        symbol: prices[i].symbol,
+        fetchedAt: panel.fetchedAt,
+        poolCount: panel.pools.length,
+        hours: panel.hourly.length,
+      });
+    }
+  }
+  client.requireCredit();
+  for (const price of prices)
+    requireFreshPrice(price.providerUpdatedAt, price.fetchedAt, Date.now());
   console.log(
     JSON.stringify(
       {
         status: "passed",
         provider: "CoinGecko",
-        coverage: prices,
-        research: research
-          ? {
-              selectedPool: research.selectedPool,
-              fetchedAt: research.fetchedAt,
-              hours: research.hourly.length,
-            }
-          : "not_checked",
-        accountQuota: "not_checked",
+        coverage: prices.map(
+          ({
+            symbol,
+            referenceMint,
+            endpoint,
+            providerUpdatedAt,
+            fetchedAt,
+          }) => ({
+            symbol,
+            referenceMint,
+            endpoint,
+            providerUpdatedAt,
+            fetchedAt,
+          }),
+        ),
+        research: panels.length ? panels : "not_checked",
+        accountQuota: {
+          plan: quota.plan,
+          accessSource: "accessSource" in quota ? quota.accessSource : "direct",
+          available: true,
+        },
       },
       null,
       2,

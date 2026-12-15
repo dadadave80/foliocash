@@ -11,11 +11,14 @@ import {
   type LaunchBudget,
 } from "@foliocash/contracts";
 import {
+  AnalystQuotaSchema,
+  checkQuotaPeriod,
   REFERENCES,
   TOKEN_PRICE_ENDPOINT,
   requireFreshPrice,
 } from "@foliocash/planner";
 import { ensure } from "./files";
+import { deploymentId } from "../../apps/worker/src/db";
 
 const keys = [
   "rpc",
@@ -70,24 +73,33 @@ const costs = z.strictObject({
   grantFeeAndRentLamports: positive,
 });
 const signals = [
-  z.strictObject({
-    at: z.iso.datetime(),
-    genesisHash: z.literal(DEVNET_GENESIS_HASH),
-    slot: positive,
-    wsSlot: positive,
-    transactionRead: yes,
-  }),
+  z
+    .strictObject({
+      at: z.iso.datetime(),
+      genesisHash: z.literal(DEVNET_GENESIS_HASH),
+      slot: positive,
+      wsSlot: positive,
+      transactionRead: yes,
+      workerReads: z.strictObject({
+        configSlot: positive,
+        programAccountsSlot: positive,
+        filteredRead: yes,
+        programSubscription: yes,
+        accountSubscription: yes,
+      }),
+    })
+    .refine(
+      (r) =>
+        BigInt(r.slot) <= BigInt(r.workerReads.configSlot) &&
+        BigInt(r.workerReads.configSlot) <=
+          BigInt(r.workerReads.programAccountsSlot),
+    ),
   z.strictObject({ costs, config: feeConfig }),
   z.strictObject({
     provider: z.literal("CoinGecko"),
     coverage: triple(provider),
   }),
-  z.strictObject({
-    plan: z.string().regex(/^analyst$/i),
-    rate_limit_request_per_minute: positive,
-    monthly_call_credit: positive,
-    current_remaining_monthly_calls: positive,
-  }),
+  AnalystQuotaSchema,
   z.strictObject({
     origin: z.string().url(),
     email: yes,
@@ -115,7 +127,9 @@ const signals = [
   z.strictObject({
     privateService: yes,
     privateDatabaseFile: yes,
-    schemaAndLaunch: z.literal("checked at worker startup"),
+    deploymentId: hash,
+    schemaAndLaunch: yes,
+    attemptHistory: z.literal("unused"),
   }),
   z.strictObject({ keyMatch: yes }),
   z.strictObject({
@@ -161,11 +175,17 @@ export function checkPreflight(raw: unknown, live: boolean, binding?: Binding) {
   for (const [i, row] of gates.entries()) {
     if (i >= 9) ensure(row.status === "not_checked", "MANUAL_PREFLIGHT_CHECK");
     else if (live) ensure(row.status === "passed", "PREFLIGHT_BLOCKED");
-    if (row.status === "passed") signals[i].parse(row.evidence);
-    else ensure(row.action, "MISSING_GATE_ACTION");
+    if (row.status === "passed") {
+      if (row.gate === "analyst_quota")
+        checkQuotaPeriod(
+          AnalystQuotaSchema.parse(row.evidence),
+          Date.parse(checkedAt),
+        );
+      else signals[i].parse(row.evidence);
+    } else ensure(row.action, "MISSING_GATE_ACTION");
   }
   if (!live) return;
-  const [rpc, pricing, analyst, quota, privy, launch, , , backup] =
+  const [rpc, pricing, analyst, quota, privy, launch, journal, , backup] =
     opening.parse(gates.slice(0, 9).map((g) => g.evidence));
   const at = Date.parse(checkedAt);
   const lag = BigInt(rpc.wsSlot) - BigInt(rpc.slot);
@@ -173,11 +193,7 @@ export function checkPreflight(raw: unknown, live: boolean, binding?: Binding) {
     lag >= -100n && lag <= 200n && Date.parse(rpc.at) <= at,
     "INCONSISTENT_RPC",
   );
-  ensure(
-    BigInt(quota.current_remaining_monthly_calls) <=
-      BigInt(quota.monthly_call_credit),
-    "INVALID_QUOTA",
-  );
+  checkQuotaPeriod(quota, Date.now());
   for (const [i, r] of analyst.coverage.entries()) {
     ensure(
       r.referenceMint === REFERENCES[i].mint &&
@@ -209,6 +225,7 @@ export function checkPreflight(raw: unknown, live: boolean, binding?: Binding) {
   );
   ensure(
     privy.origin === binding.origin &&
+      journal.deploymentId === deploymentId(b) &&
       launch.registry === binding.registry &&
       launch.registryHash === b.registryHash &&
       launch.mappingVersion === binding.mappingVersion &&

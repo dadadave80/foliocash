@@ -26,7 +26,9 @@ export class Subscriptions {
   ) {
     const u = new URL(url);
     if (u.protocol !== "wss:" || u.username || u.password || u.hash)
-      throw Error("A private devnet WSS endpoint is required");
+      throw Error(
+        "Use a secure devnet WebSocket URL (WSS) without userinfo or fragments",
+      );
   }
   setMarkets(active: boolean) {
     if (this.#markets === active) return;

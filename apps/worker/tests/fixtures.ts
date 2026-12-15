@@ -75,17 +75,17 @@ export function attempt(): AttemptIntent {
   };
 }
 const cleanup: { file: string; stores: Jobs[] }[] = [];
-export function db() {
+export function db(budget = b) {
   const dir = mkdtempSync(join(tmpdir(), "folio-worker-")),
     file = join(dir, "test.sqlite");
-  const jobs = new Jobs(file, b, "initialize"),
+  const jobs = new Jobs(file, budget, "initialize"),
     stores = [jobs];
   cleanup.push({ file: dir, stores });
   return {
     file,
     jobs,
     reopen() {
-      const resumed = new Jobs(file, b);
+      const resumed = new Jobs(file, budget);
       stores.push(resumed);
       return resumed;
     },

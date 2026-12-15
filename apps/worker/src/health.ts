@@ -49,7 +49,7 @@ export class WorkerHealth {
   lastChainAt: number | null = null;
   lastReferenceAt: number | null = null;
   expiresAt = 0;
-  relayerFunded = false;
+  relayerAvailable: string | null = null;
   grantService: Health["grantService"] = "paused";
   idle = false;
   operationalPause: string | null = null;
@@ -84,8 +84,12 @@ export class WorkerHealth {
             ? "Waiting for a recent devnet observation."
             : !refs
               ? "Reference prices are missing or stale."
-              : !this.relayerFunded
-                ? "The relayer fee budget is paused or exhausted."
+              : this.relayerAvailable === null ||
+                  !this.jobs.canReserveAttempt(
+                    BigInt(this.jobs.budget.maxAttemptFeeLamports),
+                    this.relayerAvailable,
+                  )
+                ? "The relayer fee or attempt budget is paused or exhausted."
                 : null);
     return HealthSchema.parse({
       ready: reason === null,

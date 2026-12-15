@@ -11,7 +11,7 @@ import {
   env,
   type Context,
 } from "./common";
-import { execute, staleProbe } from "./execute";
+import { execute, prepareDemoExecution, staleProbe } from "./execute";
 import { Journal } from "./journal";
 import { recover } from "./recover";
 import { status } from "./status";
@@ -47,21 +47,19 @@ async function demo(ctx: Context) {
       new Set([intent.owner, intent.planner, payer]).size === 3,
     "The demo needs a Patient mandate with a separate planner and fee payer.",
   );
-  if (ctx.args.apply) {
-    await Promise.all([
-      signer(ctx, "owner", intent.owner),
-      signer(ctx, "planner", intent.planner),
-      signer(ctx, "payer", payer),
-    ]);
-    env("COINGECKO_PRO_API_KEY");
-    env("FOLIOCASH_BENCHMARKS_PATH");
-  }
-  const activated = await create(ctx, intent),
+  if (!ctx.args.apply) return [await create(ctx, intent)];
+  await Promise.all([
+    signer(ctx, "owner", intent.owner),
+    signer(ctx, "planner", intent.planner),
+    signer(ctx, "payer", payer),
+  ]);
+  const pricing = await prepareDemoExecution(ctx);
+  const activated = await create(ctx, intent, pricing.validateFunding),
     results = [activated];
-  if (!ctx.args.apply || !resolved(activated)) return results;
+  if (!resolved(activated)) return results;
   ctx.report?.(activated);
   const address = activated.mandate;
-  const trade = await execute(ctx, address, true);
+  const trade = await pricing.execute(address);
   results.push(trade);
   ctx.report?.(trade);
   if (!resolved(trade)) return results;

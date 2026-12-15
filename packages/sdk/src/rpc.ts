@@ -13,6 +13,7 @@ import { ComputeBudgetProgram } from "@solana/web3.js";
 import { base64 } from "@scure/base";
 import { parse, stringify } from "lossless-json";
 import { SdkError, invariant } from "./errors";
+import { pacerFor, type HeliusPacer } from "./rpc-pacing";
 import {
   checkReadOptions,
   verifyMandateAccount,
@@ -145,6 +146,7 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
   readonly #url: string;
   readonly #fetch: RpcFetch;
   readonly #timeout: number;
+  readonly #pacer?: HeliusPacer;
   #id = 0;
 
   constructor(url: string, opts: RpcOptions = {}) {
@@ -163,6 +165,7 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
       "Use an HTTPS devnet RPC URL",
     );
     this.#url = parsed.toString();
+    this.#pacer = pacerFor(parsed.hostname);
     this.#fetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
     this.#timeout = opts.timeoutMs ?? 15_000;
     invariant(
@@ -175,13 +178,18 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
   async #post(method: string, params: readonly unknown[]): Promise<unknown> {
     const id = String(++this.#id);
     try {
-      const response = await this.#fetch(this.#url, {
-        method: "POST",
-        redirect: "error",
-        headers: { "content-type": "application/json" },
-        body: stringify({ jsonrpc: "2.0", id, method, params }),
-        signal: AbortSignal.timeout(this.#timeout),
-      });
+      const body = stringify({ jsonrpc: "2.0", id, method, params });
+      const start = (remainingMs: number) =>
+        this.#fetch(this.#url, {
+          method: "POST",
+          redirect: "error",
+          headers: { "content-type": "application/json" },
+          body,
+          signal: AbortSignal.timeout(remainingMs),
+        });
+      const response = await (this.#pacer
+        ? this.#pacer.run(method, this.#timeout, start)
+        : start(this.#timeout));
       if (!response.ok)
         throw new SdkError(
           "RPC_UNAVAILABLE",

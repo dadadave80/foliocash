@@ -3,6 +3,7 @@ export * from "./data/provenance";
 
 export * from "./data/reference";
 export * from "./data/coingecko";
+export * from "./data/access";
 
 export * from "./quote";
 export * from "./snapshot";

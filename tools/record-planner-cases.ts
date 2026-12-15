@@ -213,7 +213,7 @@ async function main() {
   );
   const rpc = new DevnetRpc(required("SOLANA_RPC_URL"));
   await verifyDeployment(rpc, config);
-  const cg = new CoinGeckoClient(required("COINGECKO_PRO_API_KEY"));
+  const cg = CoinGeckoClient.fromEnvironment(process.env);
   const references = await cg.observations(mapping);
   const t0 = mapping.sources.map((s) => s.launch);
   // Historical observations are used only for re-scoring, never for execution.

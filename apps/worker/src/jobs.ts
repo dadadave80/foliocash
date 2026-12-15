@@ -5,6 +5,7 @@ import {
   AttemptStatusSchema,
   ExecuteBatchParamsSchema,
   GrantStatusSchema,
+  MAX_EXECUTION_ATTEMPTS,
   HashSchema,
   ProgressSchema,
   MandateViewSchema,
@@ -27,6 +28,12 @@ import {
   type LatestBlockhash,
 } from "@foliocash/sdk";
 import { EvidenceStore, openDatabase } from "./db";
+import {
+  ATTEMPT_LEDGER,
+  AttemptLedger,
+  signingPosition,
+} from "./attempt-ledger";
+import type { AttemptStore } from "./attempt-store";
 
 const IntentSchema = z.strictObject({
   mandate: MandateViewSchema,
@@ -101,6 +108,19 @@ function read(row: DbJob): Job {
 }
 const pending = "('created','prepared','submitted','unknown','confirmed')";
 export class Jobs extends EvidenceStore {
+  #ledger?: AttemptLedger;
+  async connectAttempts(
+    store: AttemptStore,
+    key: Uint8Array,
+    mode: "initialize" | "resume",
+  ) {
+    if (this.#ledger) throw Error("Already tracking signing history");
+    this.#ledger = await AttemptLedger.connect(this, store, key, mode);
+  }
+  async beforeAttemptSignature(id: string) {
+    if (!this.#ledger) throw Error("Signing history is offline");
+    await this.#ledger.consume(id);
+  }
   constructor(
     file: string,
     readonly budget: LaunchBudget,
@@ -109,6 +129,7 @@ export class Jobs extends EvidenceStore {
     super(openDatabase(file, budget, mode));
   }
   close() {
+    this.#ledger?.close();
     this.db.close();
   }
   assertWritable() {
@@ -148,16 +169,24 @@ export class Jobs extends EvidenceStore {
   usage(kind: "grant" | "attempt") {
     const rows = this.db
       .query<
-        { charge: string; stage: string },
+        { id: string; charge: string; stage: string; signature: string | null },
         [string]
-      >("SELECT charge,stage FROM jobs WHERE kind=?")
+      >("SELECT id,charge,stage,signature FROM jobs WHERE kind=?")
       .all(kind);
     let total = 0n,
       held = 0n,
-      count = 0n;
+      count = 0n,
+      signed = 0n,
+      awaiting = 0n;
     for (const row of rows) {
       const n = BigInt(U64Schema.parse(row.charge));
       total += n;
+      if (row.signature !== null) signed++;
+      else if (
+        row.stage === "created" &&
+        this.read("attempt-permit:" + row.id) === undefined
+      )
+        awaiting++;
       if (
         row.stage !== "finalized" &&
         row.stage !== "failed" &&
@@ -167,7 +196,30 @@ export class Jobs extends EvidenceStore {
         count++;
       }
     }
-    return { total, held, outstanding: count, count: BigInt(rows.length) };
+    const high =
+      kind === "attempt" && this.read(ATTEMPT_LEDGER) !== undefined
+        ? BigInt(signingPosition(this).high)
+        : 0n;
+    return {
+      total,
+      held,
+      outstanding: count,
+      count: BigInt(rows.length),
+      signed,
+      signedOrReserved: (signed > high ? signed : high) + awaiting,
+    };
+  }
+  canReserveAttempt(fee: bigint, available: string) {
+    if (this.read(ATTEMPT_LEDGER) !== undefined && !this.#ledger?.ready)
+      return false;
+    const used = this.usage("attempt");
+    return (
+      fee > 0n &&
+      fee <= BigInt(this.budget.maxAttemptFeeLamports) &&
+      used.signedOrReserved < MAX_EXECUTION_ATTEMPTS &&
+      used.total + fee <= BigInt(this.budget.relayerBudgetLamports) &&
+      used.held + fee <= BigInt(U64Schema.parse(available))
+    );
   }
   grantCapacity(funds: Funding) {
     const b = this.budget,
@@ -310,16 +362,12 @@ export class Jobs extends EvidenceStore {
       throw Error("Unqualified planner attempt");
     return this.db
       .transaction(() => {
-        const used = this.usage("attempt");
-        if (
-          n > BigInt(b.maxAttemptFeeLamports) ||
-          used.total + n > BigInt(b.relayerBudgetLamports) ||
-          used.held + n > BigInt(U64Schema.parse(available))
-        )
+        // Count the pending signature in this same write transaction.
+        if (!this.canReserveAttempt(n, available))
           throw new ServiceError(
             409,
             "RELAYER_EXHAUSTED",
-            "The execution fee budget is unavailable.",
+            "The execution fee or attempt budget is unavailable.",
           );
         if (
           this.busy(m.address) ||
@@ -417,6 +465,13 @@ export class Jobs extends EvidenceStore {
           p = job.progress;
         if (p.stage !== "created")
           throw Error("Job already has a signed identity");
+        if (
+          job.kind === "attempt" &&
+          this.read(ATTEMPT_LEDGER) !== undefined &&
+          (!this.#ledger?.ready ||
+            this.read("attempt-permit:" + job.id) === undefined)
+        )
+          throw Error("Unreserved attempt signature");
         const signer = (i: number) =>
           tx.message.staticAccountKeys[i]?.toBase58();
         if (

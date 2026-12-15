@@ -8,6 +8,13 @@ import {
 } from "../src";
 
 export const NOW = 1_700_000_010_000;
+export const allowance = () =>
+  Response.json({
+    plan: "Analyst",
+    rate_limit_request_per_minute: 30,
+    monthly_call_credit: 300,
+    current_remaining_monthly_calls: 100,
+  });
 export const registry = decodeRegistry(
   vector.registry,
   Buffer.from(vector.accounts.registry, "hex"),

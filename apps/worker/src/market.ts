@@ -114,7 +114,7 @@ export class Markets {
     const b = this.jobs.budget;
     // A failed read must not leave the previous budget signal green.
     const retained = await rent(this.rpc, 0).catch((error) => {
-      this.health.relayerFunded = false;
+      this.health.relayerAvailable = null;
       this.health.grantService = "paused";
       throw error;
     });
@@ -132,12 +132,8 @@ export class Markets {
         : this.jobs.grantCapacity(grants.value) > 0n
           ? "available"
           : "exhausted";
-    const use = this.jobs.usage("attempt");
-    this.health.relayerFunded =
-      relayer.status === "fulfilled" &&
-      BigInt(relayer.value) >= use.held + BigInt(b.maxAttemptFeeLamports) &&
-      BigInt(b.relayerBudgetLamports) >=
-        use.total + BigInt(b.maxAttemptFeeLamports);
+    this.health.relayerAvailable =
+      relayer.status === "fulfilled" ? relayer.value : null;
   }
   async portfolio(p: Principal) {
     const { owner } = p,

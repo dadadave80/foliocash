@@ -30,6 +30,8 @@ import { loadSnapshot } from "@foliocash/planner";
 import { series } from "../packages/planner/tests/references";
 import { resources } from "./bootstrap/funding";
 import { Jobs } from "../apps/worker/src/jobs";
+import { deploymentId } from "../apps/worker/src/db";
+import { attemptStore } from "../apps/worker/src/attempt-store";
 import { reserveGrant, prepareGrant } from "../apps/worker/src/grants";
 import { prepareAttempt } from "../apps/worker/src/relayer";
 import { reconcile } from "../apps/worker/src/reconcile";
@@ -116,12 +118,24 @@ export async function launchLab(h: LocalValidator) {
   await verifyDeployment(rpc, config);
   return { config, budget };
 }
+// Exercise the same exclusive markers inside the disposable loopback directory.
+export function labSigning(tmp: string) {
+  const key = crypto.getRandomValues(new Uint8Array(32));
+  return (jobs: Jobs, mode: "initialize" | "resume") =>
+    jobs.connectAttempts(
+      attemptStore({ FOLIOCASH_BACKUP_DIR: tmp }, deploymentId(jobs.budget)),
+      key,
+      mode,
+    );
+}
 export async function workerLoopback() {
   return withLocalValidator(labInputs, async (h) => {
     const { registry: r, ownerId, plannerId, rpc, treasury, owner } = h;
     const { config, budget } = await launchLab(h);
     const file = join(h.tmp, ledger);
     let db = new Jobs(file, budget, "initialize");
+    const connect = labSigning(h.tmp);
+    await connect(db, "initialize");
     const principal = { owner: ownerId, userHash: "0".repeat(64) };
     const restart = async (id: string) => {
       const previous = db.get(id);
@@ -150,6 +164,7 @@ export async function workerLoopback() {
         assert.equal(await worker.exited, mode === "drop" ? 73 : 0);
       }
       db = new Jobs(file, budget);
+      await connect(db, "resume");
       const current = db.get(id);
       assert.equal(current.progress.stage, "finalized");
       assert.deepEqual(current.bytes, previous.bytes);
@@ -162,6 +177,7 @@ export async function workerLoopback() {
       const allocated = await reserveGrant(db, rpc, r, principal);
       db.close();
       db = new Jobs(file, budget);
+      await connect(db, "resume");
       assert.equal(
         (await reserveGrant(db, rpc, r, principal)).id,
         allocated.id,
@@ -292,6 +308,7 @@ export async function workerLoopback() {
           );
         beforeSetup = final.balances;
         db = new Jobs(file, budget);
+        await connect(db, "resume");
       }
       const report = {
         scope:

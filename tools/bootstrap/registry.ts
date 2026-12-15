@@ -92,7 +92,7 @@ export async function verifyExecutable(
     !data ||
     data.owner !== loader ||
     data.executable ||
-    data.data.length < 45 + programBytes.length
+    data.data.length !== 45 + programBytes.length
   )
     throw Error("Invalid upgradeable program data");
   const raw = Buffer.from(data.data);
@@ -102,8 +102,7 @@ export async function verifyExecutable(
     !new PublicKey(raw.subarray(13, 45)).equals(
       new PublicKey(input.upgradeAuthority),
     ) ||
-    !raw.subarray(45, 45 + programBytes.length).equals(programBytes) ||
-    raw.subarray(45 + programBytes.length).some((b) => b !== 0)
+    !raw.subarray(45).equals(programBytes)
   )
     throw Error("Onchain executable hash or upgrade authority mismatch");
   return {

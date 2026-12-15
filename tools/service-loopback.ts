@@ -20,7 +20,7 @@ import {
 } from "@foliocash/contracts";
 import { decodeTransaction } from "@foliocash/sdk";
 import { withLocalValidator } from "./program-tests/loopback";
-import { labInputs, launchLab } from "./worker-loopback";
+import { labInputs, launchLab, labSigning } from "./worker-loopback";
 import { series } from "../packages/planner/tests/references";
 import { Jobs } from "../apps/worker/src/jobs";
 import { Markets } from "../apps/worker/src/market";
@@ -58,6 +58,7 @@ export async function serviceLoopback() {
     const { config, budget } = await launchLab(h);
     const { rpc, ownerId, owner, plannerId, registry } = h;
     const db = new Jobs(join(h.tmp, "service.sqlite"), budget, "initialize");
+    await labSigning(h.tmp)(db, "initialize");
     const journal = new BrowserJournal("local-" + crypto.randomUUID());
     const appId = "isolated",
       user = "privy:isolated";

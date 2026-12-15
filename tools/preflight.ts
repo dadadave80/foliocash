@@ -1,26 +1,31 @@
 import { PrivyClient } from "@privy-io/node";
-import { U64Schema } from "@foliocash/contracts";
-import { DevnetRpc, parseRpcJson } from "@foliocash/sdk";
+import { DevnetRpc } from "@foliocash/sdk";
 import {
+  checkPrivySettings,
+  type PrivyIssue,
   readLaunch,
   validServiceKey,
   workerUrl,
 } from "@foliocash/service-auth";
 import { checkLaunch } from "../apps/worker/src/launch";
 import { signer, meteredFetch } from "../apps/worker/src/runtime";
-import { checkDatabaseFile } from "../apps/worker/src/db";
+import { deploymentId } from "../apps/worker/src/db";
+import { inspectUnusedJournal } from "../apps/worker/src/attempt-ledger";
+import { attemptStore } from "../apps/worker/src/attempt-store";
+import { readKey } from "./operations/backup";
 import { checkBackupSettings } from "./backup-db";
 import {
   checkCoverage,
   CoinGeckoClient,
   PlannerError,
+  type AnalystQuota,
 } from "@foliocash/planner";
 import {
   readFeeConfig,
   resources,
   treasuryCoverage,
 } from "./bootstrap/funding";
-import { probeRpc } from "./probe-rpc";
+import { DiscoveryUnavailable, probeRpc } from "./probe-rpc";
 import { z } from "zod";
 
 type Env = Record<string, string | undefined>;
@@ -31,27 +36,12 @@ type Gate = {
   evidence?: unknown;
   action?: string;
 };
-const quotaSchema = z.object({
-  plan: z.string().regex(/^[A-Za-z0-9 -]{1,40}$/),
-  rate_limit_request_per_minute: U64Schema,
-  monthly_call_credit: U64Schema,
-  current_remaining_monthly_calls: U64Schema,
-});
-async function getUsage(key: string) {
-  const resp = await fetch("https://pro-api.coingecko.com/api/v3/key", {
-    headers: { "x-cg-pro-api-key": key },
-    redirect: "error",
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!resp.ok) throw Error("Quota unavailable");
-  const usage = quotaSchema.parse(parseRpcJson(await resp.text()));
-  if (
-    !/^analyst$/i.test(usage.plan) ||
-    BigInt(usage.current_remaining_monthly_calls) === 0n
-  )
-    throw Error("Analyst quota unavailable");
-  return usage;
+class PrivySettingsError extends Error {
+  constructor(readonly issues: PrivyIssue[]) {
+    super("Privy application settings require review");
+  }
 }
+class LaunchBundleError extends Error {}
 
 export function validAppOrigin(value: string) {
   const url = new URL(value);
@@ -108,16 +98,23 @@ export async function preflight(env: Env) {
       gates.push({ gate: name, status: "passed", evidence: await read() });
     } catch (e) {
       const reason =
-        e instanceof PlannerError
-          ? e.code
-          : e instanceof Error && "code" in e && e.code === "WRONG_CLUSTER"
-            ? "WRONG_CLUSTER"
-            : "CHECK_FAILED";
+        e instanceof LaunchBundleError
+          ? "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID"
+          : e instanceof DiscoveryUnavailable
+            ? "FILTERED_PROGRAM_SCAN_FAILED"
+            : e instanceof PlannerError
+              ? e.code
+              : e instanceof Error && "code" in e && e.code === "WRONG_CLUSTER"
+                ? "WRONG_CLUSTER"
+                : "CHECK_FAILED";
       gates.push({
         gate: name,
         status: "blocked",
         action,
-        evidence: { reason },
+        evidence:
+          e instanceof PrivySettingsError
+            ? { reason: "PRIVY_SETTINGS", issues: e.issues }
+            : { reason },
       });
     }
   };
@@ -127,7 +124,7 @@ export async function preflight(env: Env) {
   await gate(
     "rpc",
     [...http, "SOLANA_WS_URL"],
-    "Use devnet HTTPS and WSS with history access.",
+    "Use devnet HTTPS with getProgramAccounts and transaction history, plus WSS slot, program and account subscriptions.",
     () => probeRpc(need(http[0]), need("SOLANA_WS_URL")),
   );
   await gate(
@@ -141,12 +138,18 @@ export async function preflight(env: Env) {
       return { costs, config: await readFeeConfig(r, index) };
     },
   );
+  // Share one usage read and never request prices after a failed allowance check.
+  let client: CoinGeckoClient | undefined;
+  let allowance: Promise<AnalystQuota> | undefined;
+  const provider = () => (client ??= CoinGeckoClient.fromEnvironment(env));
+  const usage = () => (allowance ??= provider().usage());
   await gate(
     "analyst",
     cg,
     "Check Analyst API access and timestamps for JUP, JTO and BONK.",
     async () => {
-      const prices = await checkCoverage(new CoinGeckoClient(need(cg[0])));
+      await usage();
+      const prices = await checkCoverage(provider());
       return {
         provider: "CoinGecko",
         coverage: prices.map(
@@ -163,8 +166,12 @@ export async function preflight(env: Env) {
   await gate(
     "analyst_quota",
     cg,
-    "Check the Analyst plan and remaining credits.",
-    () => getUsage(need(cg[0])),
+    "Check Analyst access, sponsorship if applicable, and remaining credits.",
+    async () => {
+      const observed = await usage();
+      provider().requireCredit();
+      return observed;
+    },
   );
   await gate(
     "privy",
@@ -188,29 +195,19 @@ export async function preflight(env: Env) {
         timeout: 10000,
       });
       const app = await client.apps().getSettings();
-      if (
-        appId !== app.id ||
-        !app.email_auth ||
-        !app.google_oauth ||
-        !app.solana_wallet_auth ||
-        !app.external_wallets_for_signup_enabled ||
-        !app.allowed_domains.some(
-          (d) => d === origin.origin || d === origin.host,
-        ) ||
-        app.embedded_wallet_config.solana.create_on_login === "all-users"
-      )
-        throw Error();
-      return {
-        origin: origin.origin,
-        email: true,
-        google: true,
-        solana: true,
-        embeddedSetting: app.embedded_wallet_config.solana.create_on_login,
-      };
+      const readiness = checkPrivySettings(app, appId, origin);
+      if (!readiness.ok) throw new PrivySettingsError(readiness.issues);
+      return readiness.evidence;
     },
   );
   const pins = ["FOLIOCASH_PROGRAM_ID", "FOLIOCASH_BOOTSTRAP_AUTHORITY"];
-  const launch = () => readLaunch(env, process.cwd());
+  // Verify the same bundle for funding and worker roles. Never echo a local
+  // filename, key, or provider's error text in a public readiness report.
+  let bundle: ReturnType<typeof readLaunch> | undefined;
+  const launch = () =>
+    (bundle ??= readLaunch(env, process.cwd()).catch(() => {
+      throw new LaunchBundleError();
+    }));
   await gate(
     "deployment_and_funds",
     [...http, ...pins],
@@ -242,17 +239,33 @@ export async function preflight(env: Env) {
   );
   await gate(
     "worker_settings",
-    ["WORKER_SHARED_SECRET", "WORKER_INTERNAL_URL", "DATABASE_PATH"],
-    "Check a private service URL, service credential, RPC quota and initialized owner-only .sqlite file.",
+    [
+      "WORKER_SHARED_SECRET",
+      "WORKER_INTERNAL_URL",
+      "DATABASE_PATH",
+      "FOLIOCASH_BACKUP_KEY_PATH",
+      ...pins,
+    ],
+    "Check the private service, RPC quota, unused journal and signing marker against the signed launch with the worker stopped.",
     async () => {
       if (!validServiceKey(env.WORKER_SHARED_SECRET)) throw Error();
       workerUrl(env.WORKER_INTERNAL_URL);
       meteredFetch(env.SOLANA_RPC_REQUESTS_PER_MINUTE);
-      checkDatabaseFile(env.DATABASE_PATH!);
+      const { budget } = await launch();
+      const journal = deploymentId(budget);
+      const store = attemptStore(env, journal);
+      const key = readKey(env.FOLIOCASH_BACKUP_KEY_PATH!);
+      try {
+        await inspectUnusedJournal(env.DATABASE_PATH!, budget, store, key);
+      } finally {
+        key.fill(0);
+      }
       return {
         privateService: true,
         privateDatabaseFile: true,
-        schemaAndLaunch: "checked at worker startup",
+        deploymentId: journal,
+        schemaAndLaunch: true,
+        attemptHistory: "unused",
       };
     },
   );

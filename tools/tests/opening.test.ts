@@ -1,6 +1,11 @@
-import { expect, test } from "bun:test";
-import { REFERENCES, TOKEN_PRICE_ENDPOINT } from "@foliocash/planner";
+import { expect, setSystemTime, test } from "bun:test";
+import {
+  REFERENCES,
+  SPONSOR_REVIEW_AT,
+  TOKEN_PRICE_ENDPOINT,
+} from "@foliocash/planner";
 import { b, r } from "../../apps/worker/tests/fixtures";
+import { deploymentId } from "../../apps/worker/src/db";
 import { sha, publicOnly } from "../evidence/files";
 import { checkPreflight } from "../evidence/opening";
 import probe from "../../artifacts/public-devnet-probe.json";
@@ -54,7 +59,16 @@ function sample() {
     embeddedSetting: "users-without-wallets",
   };
   const gates = Object.entries({
-    rpc: probe.transport,
+    rpc: {
+      ...probe.transport,
+      workerReads: {
+        configSlot: "533131401",
+        programAccountsSlot: "533131402",
+        filteredRead: true,
+        programSubscription: true,
+        accountSubscription: true,
+      },
+    },
     rent_and_fees: { costs: probe.costs, config: probe.feeConfig },
     analyst: { provider: "CoinGecko", coverage },
     analyst_quota: {
@@ -68,7 +82,9 @@ function sample() {
     worker_settings: {
       privateService: true,
       privateDatabaseFile: true,
-      schemaAndLaunch: "checked at worker startup",
+      deploymentId: deploymentId(b),
+      schemaAndLaunch: true,
+      attemptHistory: "unused",
     },
     worker_signers: { keyMatch: true },
     backup_settings: { offVolume: true, writeReadback: "not_checked" },
@@ -114,6 +130,19 @@ test("every passing preflight signal needs provider-shaped evidence and opening 
     (s: ReturnType<typeof sample>) =>
       (s.binding.firstGrantSlot = s.launch.funds.contextSlot),
     (s: ReturnType<typeof sample>) =>
+      (s.binding.budget = {
+        ...s.binding.budget,
+        maxAttemptFeeLamports: "20000",
+      }),
+    (s: ReturnType<typeof sample>) =>
+      Object.assign(s.raw.gates[6], {
+        evidence: {
+          privateService: true,
+          privateDatabaseFile: true,
+          schemaAndLaunch: "checked at worker startup",
+        },
+      }),
+    (s: ReturnType<typeof sample>) =>
       Object.assign(s.raw.gates[8], {
         evidence: { offVolume: false, writeReadback: "not_checked" },
       }),
@@ -121,5 +150,56 @@ test("every passing preflight signal needs provider-shaped evidence and opening 
     const data = sample();
     change(data);
     expect(() => checkPreflight(data.raw, true, data.binding)).toThrow();
+  }
+});
+
+test("an opening needs every worker read and valid sponsor evidence both at observation and review", () => {
+  const { raw, binding } = sample();
+  const quota = {
+    plan: "Other",
+    accessSource: "operator-confirmed-long-tail-2026",
+    rate_limit_request_per_minute: "500",
+    monthly_call_credit: "500000",
+    current_remaining_monthly_calls: "99",
+  };
+  try {
+    setSystemTime(SPONSOR_REVIEW_AT - 1);
+    Object.assign(raw.gates[3], { evidence: quota });
+    checkPreflight(raw, true, binding);
+    for (const patch of [
+      { accessSource: undefined },
+      { accessSource: "long-tail-2026" },
+      { rate_limit_request_per_minute: "499" },
+      { monthly_call_credit: "499999" },
+      { current_remaining_monthly_calls: "0" },
+      { current_remaining_monthly_calls: "500001" },
+    ]) {
+      Object.assign(raw.gates[3], { evidence: { ...quota, ...patch } });
+      expect(() => checkPreflight(raw, false)).toThrow();
+    }
+    Object.assign(raw.gates[3], { evidence: quota });
+    const rpc = (
+      raw.gates[0] as { evidence: { workerReads: Record<string, unknown> } }
+    ).evidence;
+    const reads = rpc.workerReads;
+    for (const patch of [
+      { programSubscription: false },
+      { accountSubscription: undefined },
+      { filteredRead: false },
+      { configSlot: "1" },
+      { programAccountsSlot: "1" },
+    ]) {
+      rpc.workerReads = { ...reads, ...patch };
+      expect(() => checkPreflight(raw, true, binding)).toThrow();
+    }
+    rpc.workerReads = reads;
+    setSystemTime(SPONSOR_REVIEW_AT);
+    // Historical evidence stays verifiable even though fresh access must stop.
+    checkPreflight(raw, false);
+    expect(() => checkPreflight(raw, true, binding)).toThrow();
+    raw.checkedAt = new Date(SPONSOR_REVIEW_AT).toISOString();
+    expect(() => checkPreflight(raw, false)).toThrow();
+  } finally {
+    setSystemTime();
   }
 });

@@ -267,7 +267,7 @@ export class PlannerLoop {
         if (!this.#closed) await reconcile(jobs, rpc, config.registry, j.id);
       } catch (e) {
         if (e instanceof ServiceError && e.code === "RELAYER_EXHAUSTED")
-          health.relayerFunded = false;
+          health.relayerAvailable = null;
         this.mark("attempt", "PLANNING_OR_SIMULATION_PAUSED");
         jobs.checkpoint("activity:" + key, {
           at: Date.now(),

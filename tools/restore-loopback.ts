@@ -38,7 +38,7 @@ import { backupDatabase } from "./backup-db";
 import { restoreDatabase } from "./restore-db";
 import { beginAudit, releaseAudit } from "./reconcile-restore";
 import { digest } from "./operations/backup";
-import { labInputs, launchLab } from "./worker-loopback";
+import { labInputs, launchLab, labSigning } from "./worker-loopback";
 import {
   connectLocalValidator,
   withLocalValidator,
@@ -196,6 +196,8 @@ async function exercise(local: LocalValidator) {
   const principal = { owner: ownerId, userHash: sha(randomBytes(32)) };
   const snapshots: Snapshot[] = [];
   const db = new Jobs(databasePath, budget, "initialize");
+  const connect = labSigning(tmp);
+  await connect(db, "initialize");
   async function save(name: Name) {
     const { archive } = filenames(h, name);
     const result = await backupDatabase({
@@ -469,6 +471,7 @@ async function exercise(local: LocalValidator) {
         continue;
       }
       restarted.assertWritable();
+      await connect(restarted, "resume");
       assert.equal(restarted.read("restoreHold"), undefined);
       assert.equal(restarted.read("restoreQuarantine"), undefined);
       assert.deepEqual(

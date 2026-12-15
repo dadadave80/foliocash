@@ -10,8 +10,11 @@ import {
 import { signer, planner, payer } from "../../packages/sdk/tests/fixtures";
 import { attest } from "../bootstrap/audit";
 import { manifestHash } from "@foliocash/service-auth";
+import { deploymentId } from "../../apps/worker/src/db";
+import { attemptStore } from "../../apps/worker/src/attempt-store";
 
-import { test, expect } from "bun:test";
+import { test, expect, setSystemTime } from "bun:test";
+import { rawResponse } from "../../packages/planner/tests/references";
 import {
   ownerGrant,
   LaunchBudgetSchema,
@@ -61,6 +64,78 @@ test("empty and malformed environments fail without disclosing settings", async 
   expect(() => validAppOrigin("https://a.example/path")).toThrow();
   expect(validAppOrigin("http://localhost:3000").hostname).toBe("localhost");
 });
+
+test("missing launch evidence is distinct from an operator signer failure", async () => {
+  const path = "private-unavailable-bundle";
+  const result = await preflight({
+    SOLANA_RPC_URL: "https://devnet.invalid",
+    FOLIOCASH_PROGRAM_ID: launchRegistry.programAddress,
+    FOLIOCASH_BOOTSTRAP_AUTHORITY: b.bootstrapAuthority,
+    FOLIOCASH_MANIFEST_PATH: path,
+    FOLIOCASH_REGISTRY_PATH: path,
+    PLANNER_KEYPAIR_PATH: path,
+    GRANT_TREASURY_KEYPAIR_PATH: path,
+    RELAYER_KEYPAIR_PATH: path,
+  });
+  for (const gate of ["deployment_and_funds", "worker_signers"]) {
+    expect(result.gates.find((g) => g.gate === gate)).toMatchObject({
+      status: "blocked",
+      evidence: { reason: "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID" },
+    });
+  }
+  expect(JSON.stringify(result)).not.toContain(path);
+});
+
+test("preflight checks entitlement once before prices and refuses exhausted credits", async () => {
+  const original = globalThis.fetch;
+  const key = "private-placeholder";
+  const calls: string[] = [];
+  const now = Date.parse("2026-12-15T00:00:00Z");
+  let remaining = 2;
+  try {
+    setSystemTime(now);
+    globalThis.fetch = (async (url: string) => {
+      calls.push(url);
+      if (url.endsWith("/key"))
+        return Response.json({
+          plan: "Other",
+          accessSource: "operator-confirmed-long-tail-2026",
+          extra: key,
+          rate_limit_request_per_minute: 500,
+          monthly_call_credit: 500000,
+          current_remaining_monthly_calls: remaining,
+        });
+      return new Response(rawResponse(undefined, now));
+    }) as typeof fetch;
+    const check = async (source?: string) => {
+      calls.length = 0;
+      const report = await preflight({
+        COINGECKO_PRO_API_KEY: key,
+        COINGECKO_ACCESS_SOURCE: source,
+      });
+      expect(JSON.stringify(report)).not.toContain(key);
+      return report.gates
+        .filter((g) => g.gate.startsWith("analyst"))
+        .map((g) => g.status);
+    };
+    expect(await check()).toEqual(["blocked", "blocked"]);
+    expect(calls).toHaveLength(1);
+    expect(await check("invalid-source")).toEqual(["blocked", "blocked"]);
+    expect(calls).toHaveLength(0);
+    expect(await check("long-tail-2026")).toEqual(["passed", "passed"]);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toEndWith("/key");
+    remaining = 1;
+    expect(await check("long-tail-2026")).toEqual(["passed", "blocked"]);
+    expect(calls).toHaveLength(2);
+    remaining = 0;
+    expect(await check("long-tail-2026")).toEqual(["blocked", "blocked"]);
+    expect(calls).toHaveLength(1);
+  } finally {
+    setSystemTime();
+    globalThis.fetch = original;
+  }
+});
 test("native grant rounds up, rejects insufficient cap, repeated authorities and unfunded claims", () => {
   expect(ownerGrant("7")).toBe("11");
   expect(ownerGrant("33333333")).toBe("50000000");
@@ -81,8 +156,6 @@ test("native grant rounds up, rejects insufficient cap, repeated authorities and
 });
 
 test("read-only readiness verifies private files, signed IDs and actual role keys without disclosing them", async () => {
-  const { file } = db(),
-    dir = dirname(file);
   const authority = signer("operator");
   const operator = authority.publicKey.toBase58();
   const config = {
@@ -91,6 +164,8 @@ test("read-only readiness verifies private files, signed IDs and actual role key
     planner: b.planner,
   };
   const budget = { ...b, bootstrapAuthority: operator };
+  const { file, jobs } = db(budget),
+    dir = dirname(file);
   const mapping = { version: "test" };
   const report = attest(
     {
@@ -109,7 +184,8 @@ test("read-only readiness verifies private files, signed IDs and actual role key
     return path;
   };
   const backupKey = join(dir, "backup.key");
-  writeFileSync(backupKey, randomBytes(32), { mode: 0o600 });
+  const key = randomBytes(32);
+  writeFileSync(backupKey, key, { mode: 0o600 });
   const env = {
     FOLIOCASH_BOOTSTRAP_INPUT_PATH: join(dir, "no-operator-input"),
     WORKER_SHARED_SECRET: randomBytes(32).toString("base64url"),
@@ -154,9 +230,21 @@ test("read-only readiness verifies private files, signed IDs and actual role key
     expect(JSON.stringify(result)).not.toContain(dir);
     return result.gates.find((x) => x.gate === gate)?.status;
   };
+  expect(await status("worker_settings")).toBe("blocked");
+  const store = attemptStore(env, deploymentId(budget));
+  expect(await store.get(0)).toBeNull();
+  await jobs.connectAttempts(store, key, "initialize");
+  const marker = await store.get(0);
+  expect(marker).toHaveLength(64);
   for (const gate of ["worker_settings", "worker_signers", "backup_settings"])
     expect(await status(gate)).toBe("passed");
+  expect(await store.get(0)).toBe(marker);
+  expect(await store.highest()).toBe(0);
+  const wrongKey = join(dir, "wrong.key");
+  writeFileSync(wrongKey, randomBytes(32), { mode: 0o600 });
   for (const changes of [
+    { FOLIOCASH_BACKUP_KEY_PATH: wrongKey },
+    { DATABASE_PATH: db().file },
     { WORKER_SHARED_SECRET: "!".repeat(32) },
     { WORKER_INTERNAL_URL: "https://worker.example.com" },
     { DATABASE_PATH: "package.json" },
@@ -176,4 +264,6 @@ test("read-only readiness verifies private files, signed IDs and actual role key
   expect(await status("backup_settings", { NODE_ENV: "production" })).toBe(
     "blocked",
   );
+  jobs.checkpoint("restoreHold", true);
+  expect(await status("worker_settings")).toBe("blocked");
 });

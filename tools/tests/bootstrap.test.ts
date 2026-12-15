@@ -100,6 +100,22 @@ test("bootstrap is explicit, finite, named and read-only by default", async () =
   expect(a.estimates.relayer).toBe(
     String(10000000n + BigInt(snapshot.costs.walletRent)),
   );
+  expect(a.estimates.relayerAttempts).toEqual({
+    feeAtObservedRate: "10000",
+    feeCap: "10000",
+    spendingCap: "10000000",
+    signingLimit: "500",
+    capacityAtObservedRate: "500",
+  });
+  expect(
+    (await preview({ ...input, relayerBudgetLamports: "19999" })).estimates
+      .relayerAttempts?.capacityAtObservedRate,
+  ).toBe("1");
+  expect(
+    (await preview({ ...input, maxAttemptFeeLamports: "9999" })).estimates
+      .relayerAttempts?.capacityAtObservedRate,
+  ).toBe("0");
+  expect((await preview()).estimates.relayerAttempts).toBeNull();
   expect(a.registry?.settlementDecimals).toBe(6);
   expect(a.registry?.sources.map((s) => s.ammConfig)).toEqual(
     Array(3).fill(snapshot.feeConfig.address),

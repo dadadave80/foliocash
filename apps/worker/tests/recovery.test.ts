@@ -1,4 +1,9 @@
 import { expect, test } from "bun:test";
+import { randomBytes } from "node:crypto";
+import { chmodSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { attemptStore } from "../src/attempt-store";
+import { deploymentId } from "../src/db";
 import {
   deriveAta,
   decodeTransaction,
@@ -27,7 +32,7 @@ import { grantTx } from "../src/grants";
 import { attemptTx } from "../src/relayer";
 import { reconcile } from "../src/reconcile";
 import type { Chain } from "../src/chain";
-import type { Jobs } from "../src/jobs";
+import { Jobs } from "../src/jobs";
 
 async function signGrant(jobs: Jobs, id: string, hash = validity.blockhash) {
   const tx = grantTx(principal.owner, r, b, hash);
@@ -311,3 +316,90 @@ test("finalized rejection must prove the exact signed bytes, slot and bounded na
   expect(jobs.busy(intent.mandate.address)).toBe(false);
   expect(jobs.get(j.id).receipt).toBeNull();
 });
+
+test("500 distinct signed executions exhaust the worker across restarts despite low fees and expired attempts", async () => {
+  const budget = {
+    ...b,
+    relayerBudgetLamports: "5000000",
+    maxAttemptFeeLamports: "10000",
+  };
+  const { file, jobs, reopen } = db(budget),
+    { rpc } = provider();
+  const secret = randomBytes(32),
+    dir = join(dirname(file), "independent");
+  mkdirSync(dir, { mode: 0o700 });
+  const store = attemptStore(
+    { FOLIOCASH_BACKUP_DIR: dir },
+    deploymentId(budget),
+  );
+  await jobs.connectAttempts(store, secret, "initialize");
+  const intent = attempt(),
+    available = budget.relayerBudgetLamports;
+  async function prepare(i: number) {
+    const job = jobs.reserveAttempt(intent, "5000", available);
+    const blockhash = key("attempt-budget-" + i);
+    const tx = await attemptTx(rpc, r, budget, intent, blockhash);
+    await jobs.beforeAttemptSignature(job.id);
+    tx.sign([payer, planner]);
+    await jobs.prepare(
+      job.id,
+      tx.serialize(),
+      { ...validity, blockhash },
+      tx.message.serialize(),
+    );
+    return job.id;
+  }
+  for (let i = 0; i < 499; i++) {
+    const id = await prepare(i);
+    if (i === 0) {
+      jobs.submitted(id);
+      jobs.unknown(id);
+      jobs.submitted(id);
+      jobs.fail(id, "CHAIN_REJECTION", "118");
+    } else jobs.expireUnsent(id);
+  }
+  const second = reopen();
+  await second.connectAttempts(store, secret, "resume");
+  expect(second.usage("attempt")).toMatchObject({
+    total: 5000n,
+    signedOrReserved: 499n,
+  });
+  expect(second.canReserveAttempt(10000n, available)).toBeTrue();
+  const reserved = jobs.reserveAttempt(intent, "10000", available);
+  expect(second.canReserveAttempt(1n, available)).toBeFalse();
+  expect(() => second.reserveAttempt(intent, "1", available)).toThrow("budget");
+  second.fail(reserved.id, "UNSIGNED_STALE");
+  expect(jobs.canReserveAttempt(10000n, available)).toBeTrue();
+  const older = join(dirname(file), "older.sqlite");
+  jobs.db.query("VACUUM INTO ?").run(older);
+  chmodSync(older, 0o600);
+  const last = await prepare(499);
+  jobs.expireUnsent(last);
+  const reopened = reopen();
+  await reopened.connectAttempts(store, secret, "resume");
+  expect(reopened.usage("attempt")).toMatchObject({
+    total: 5000n,
+    held: 0n,
+    signedOrReserved: 500n,
+  });
+  expect(reopened.canReserveAttempt(1n, available)).toBeFalse();
+  expect(() => reopened.reserveAttempt(intent, "1", available)).toThrow(
+    "budget",
+  );
+  expect(
+    reopened.db.query("SELECT COUNT(*) AS n FROM signed_identities").get(),
+  ).toEqual({ n: 500 });
+  expect(reopened.grantCapacity(funds)).toBe(2n);
+  const restored = new Jobs(older, budget);
+  try {
+    expect(restored.usage("attempt").signed).toBe(499n);
+    expect(restored.canReserveAttempt(1n, available)).toBeFalse();
+    await restored.connectAttempts(store, secret, "resume");
+    expect(restored.usage("attempt").signedOrReserved).toBe(500n);
+    expect(() => restored.reserveAttempt(intent, "1", available)).toThrow(
+      "budget",
+    );
+  } finally {
+    restored.close();
+  }
+}, 30000);

@@ -17,6 +17,7 @@ import {
   requireFreshPrice,
 } from "./provenance";
 import { observePrices } from "./reference";
+import { analystQuota, isSponsoredAccess, type AnalystQuota } from "./access";
 
 const query = new URLSearchParams({
   contract_addresses: REFERENCES.map((r) => r.mint).join(","),
@@ -25,9 +26,11 @@ const query = new URLSearchParams({
   precision: "full",
 });
 const PRICE_URL = TOKEN_PRICE_ENDPOINT + "?" + query;
+const USAGE_URL = "https://pro-api.coingecko.com/api/v3/key";
 const POOLS_ROOT =
   "https://pro-api.coingecko.com/api/v3/onchain/networks/solana";
 const RESEARCH_REFRESH_MS = 15 * 60_000;
+const QUOTA_REFRESH_MS = 15 * 60_000;
 const maxResponseBytes = 512 * 1024;
 
 function parseJson(text: string): unknown {
@@ -130,6 +133,7 @@ export interface CoinGeckoOptions {
   fetch?: (url: string, options: RequestInit) => Promise<Response>;
   timeoutMs?: number;
   now?: () => number;
+  accessSource?: string;
 }
 
 async function readBounded(response: Response) {
@@ -160,12 +164,21 @@ export class CoinGeckoClient {
   readonly #fetch: NonNullable<CoinGeckoOptions["fetch"]>;
   readonly #now: () => number;
   readonly #timeout: number;
+  readonly #accessSource: string | undefined;
+  #usage?: { checkedAt: number; remaining: bigint };
+  #usageRequest?: Promise<AnalystQuota>;
   #priceCache?: Triple<LaunchPrice>;
   #inFlight?: Promise<Triple<LaunchPrice>>;
   readonly #panels = new Map<SourceIndex, ResearchPanel>();
   readonly #panelRequests = new Map<SourceIndex, Promise<ResearchPanel>>();
   #quotaRetry = 0;
   readonly #backoff = new Map<string, { count: number; until: number }>();
+
+  static fromEnvironment(env: Record<string, string | undefined>) {
+    return new CoinGeckoClient(env.COINGECKO_PRO_API_KEY ?? "", {
+      accessSource: env.COINGECKO_ACCESS_SOURCE,
+    });
+  }
 
   constructor(apiKey: string, options: CoinGeckoOptions = {}) {
     if (typeof apiKey !== "string" || !apiKey.trim() || /\s/.test(apiKey))
@@ -174,6 +187,7 @@ export class CoinGeckoClient {
         "Set COINGECKO_PRO_API_KEY in the server environment.",
       );
     this.#key = apiKey;
+    this.#accessSource = options.accessSource;
     this.#fetch = options.fetch ?? fetch;
     this.#now = options.now ?? Date.now;
     this.#timeout = options.timeoutMs ?? 6000;
@@ -185,6 +199,71 @@ export class CoinGeckoClient {
       throw new RangeError(
         "CoinGecko timeout must be between 1 and 30000 milliseconds.",
       );
+  }
+
+  /** Read the provider's current allowance without returning private account fields. */
+  async usage(): Promise<AnalystQuota> {
+    isSponsoredAccess(this.#accessSource, this.#now());
+    if (!this.#usageRequest) {
+      this.#usage = undefined;
+      this.#usageRequest = this.#read(USAGE_URL, "usage")
+        .then((body) => {
+          const checkedAt = this.#now();
+          let record: AnalystQuota;
+          try {
+            record = analystQuota(
+              parseJson(body),
+              this.#accessSource,
+              checkedAt,
+            );
+          } catch (error) {
+            this.#quotaRetry = Math.max(
+              this.#quotaRetry,
+              checkedAt + PRICE_REFRESH_MS,
+            );
+            throw error;
+          }
+          this.#usage = {
+            checkedAt,
+            remaining: BigInt(record.current_remaining_monthly_calls),
+          };
+          return record;
+        })
+        .finally(() => {
+          this.#usageRequest = undefined;
+        });
+    }
+    const record = await this.#usageRequest;
+    isSponsoredAccess(this.#accessSource, this.#now());
+    return structuredClone(record);
+  }
+
+  /** Even a positive allowance may have been spent during the readiness check. */
+  requireCredit(): void {
+    this.#checkedCredit();
+  }
+
+  #checkedCredit() {
+    isSponsoredAccess(this.#accessSource, this.#now());
+    if (!this.#usage || this.#usage.remaining < 1n)
+      throw new PlannerError(
+        "RATE_LIMITED",
+        "No remaining CoinGecko credits in the checked allowance.",
+      );
+    return this.#usage;
+  }
+
+  // Recheck the allowance on first access and at least
+  // every 15 minutes of use. Debit before fetch, including failures. Other
+  // clients can also consume this account's quota between observations.
+  async #reserveCredit(now: number) {
+    if (
+      !this.#usage ||
+      now < this.#usage.checkedAt ||
+      now - this.#usage.checkedAt >= QUOTA_REFRESH_MS
+    )
+      await this.usage();
+    this.#checkedCredit().remaining--;
   }
 
   async #read(url: string, group: string) {
@@ -202,6 +281,7 @@ export class CoinGeckoClient {
         "CoinGecko request in backoff.",
         failure.until,
       );
+    if (url !== USAGE_URL) await this.#reserveCredit(now);
     try {
       const response = await this.#fetch(url, {
         headers: { "x-cg-pro-api-key": this.#key, accept: "application/json" },
@@ -234,6 +314,7 @@ export class CoinGeckoClient {
         );
       if (!response.ok) throw Error();
       const body = await readBounded(response);
+      isSponsoredAccess(this.#accessSource, this.#now());
       this.#backoff.delete(group);
       return body;
     } catch (error) {
@@ -254,6 +335,7 @@ export class CoinGeckoClient {
   async prices(): Promise<Triple<LaunchPrice>> {
     const now = this.#now(),
       cached = this.#priceCache;
+    isSponsoredAccess(this.#accessSource, now);
     if (
       cached &&
       now >= cached[0].fetchedAt &&
@@ -285,6 +367,7 @@ export class CoinGeckoClient {
     SourceIndexSchema.parse(index);
     const cached = this.#panels.get(index),
       now = this.#now();
+    isSponsoredAccess(this.#accessSource, now);
     if (
       cached &&
       now >= cached.fetchedAt &&

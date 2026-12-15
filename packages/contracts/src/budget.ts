@@ -11,6 +11,8 @@ import {
 
 export const STARTER_AMOUNTS = ["500000000", "500000000", "500000000"] as const;
 export const CLAIM_LIMIT = 50n;
+// One deployment's unattended execution ceiling is independent of fee changes.
+export const MAX_EXECUTION_ATTEMPTS = 500n;
 export const OWNER_GRANT_CAP = 50_000_000n;
 export function ownerGrant(lifecycleLamports: string) {
   const amount =

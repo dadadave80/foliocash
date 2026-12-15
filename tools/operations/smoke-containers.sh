@@ -112,30 +112,65 @@ usage() {
   '
 }
 
+# Exercise the packaged migration and signing history across replacement.
+# The synthetic directory adapter only tests persistence on this disposable
+# volume. Production still requires the off-volume destination.
+check_journal() {
+  docker exec --env "SMOKE_PHASE=$1" "$worker" bun --no-env-file -e '
+    import assert from "node:assert/strict";
+    import { randomBytes } from "node:crypto";
+    import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+    import { PublicKey } from "@solana/web3.js";
+    import { DEVNET_GENESIS_HASH, STARTER_AMOUNTS } from "@foliocash/contracts";
+    import { deploymentId } from "./apps/worker/src/db";
+    import { Jobs } from "./apps/worker/src/jobs";
+    import { inspectUnusedJournal } from "./apps/worker/src/attempt-ledger";
+    import { attemptStore } from "./apps/worker/src/attempt-store";
+    const dir = "/data/worker/smoke";
+    const file = dir+"/test.sqlite", input = dir+"/budget.json";
+    const first = process.env.SMOKE_PHASE === "initialize";
+    assert.equal(existsSync(process.env.DATABASE_PATH),false);
+    if (first) {
+      mkdirSync(dir,{mode:0o700});
+      const address = () => new PublicKey(randomBytes(32)).toBase58();
+      writeFileSync(input,JSON.stringify({
+        version:1, genesisHash:DEVNET_GENESIS_HASH, registryHash:"a".repeat(64),
+        planner:address(), relayer:address(), grantTreasury:address(),
+        bootstrapAuthority:address(), mintAuthority:address(),
+        liquidityAuthority:address(), upgradeAuthority:address(),
+        claimLimit:"1", sourceAmounts:STARTER_AMOUNTS, sourceBudgets:STARTER_AMOUNTS,
+        lifecycleLamports:"6635025", grantLamports:"9952538",
+        grantFeeAndRentLamports:"3022900", grantBudgetLamports:"12975438",
+        relayerBudgetLamports:"5000000", maxAttemptFeeLamports:"10000"
+      }),{flag:"wx",mode:0o600});
+    }
+    const b=JSON.parse(readFileSync(input,"utf8")), launch=deploymentId(b);
+    const local={FOLIOCASH_BACKUP_DIR:dir};
+    assert.throws(()=>attemptStore({...local,NODE_ENV:"production"}, launch));
+    const store=attemptStore(local,launch);
+    const key=Buffer.alloc(32,19); // Public fixture for the disposable volume.
+    const mode=first?"initialize":"resume";
+    const jobs=new Jobs(file,b,mode);
+    try {
+      await jobs.connectAttempts(store,key,mode);
+      if(first) jobs.checkpoint("smoke",19);
+      assert.equal(jobs.read("smoke"),19);
+      assert.equal(jobs.usage("attempt").signedOrReserved,0n);
+    } finally { jobs.close() }
+    await inspectUnusedJournal(file,b,store,key);
+    await assert.rejects(inspectUnusedJournal(file,b,store,Buffer.alloc(32,20)));
+    if(!first) console.log("SQLite marker survived replacement on the same private worker volume. Launch, schema and signing marker verified.");
+  '
+}
+
 probe
 echo "Local startup and health checks only, no provider estimate"
 echo "web"
 usage "$web"
 echo "worker"
 usage "$worker"
-docker exec "$worker" bun --no-env-file -e '
-  import { Database } from "bun:sqlite";
-  import assert from "node:assert/strict";
-  import { existsSync } from "node:fs";
-  assert.equal(existsSync(process.env.DATABASE_PATH),false);
-  const db = new Database("/data/worker/smoke.sqlite",{create:true});
-  db.exec("PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; CREATE TABLE marker(id INTEGER PRIMARY KEY); INSERT INTO marker VALUES(19)");
-  db.close();
-'
+check_journal initialize
 docker container rm -f "$worker" >/dev/null
 start_worker
 probe
-docker exec "$worker" bun --no-env-file -e '
-  import { Database } from "bun:sqlite";
-  import assert from "node:assert/strict";
-  const db = new Database("/data/worker/smoke.sqlite",{readonly:true});
-  assert.equal(db.query("SELECT id FROM marker").get().id,19);
-  assert.equal(db.query("PRAGMA integrity_check").get().integrity_check,"ok");
-  db.close();
-  console.log("SQLite marker survived replacement on the same private worker volume");
-'
+check_journal resume

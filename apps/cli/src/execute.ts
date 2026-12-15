@@ -2,10 +2,12 @@ import {
   SignatureSchema,
   U64Schema,
   type ExecuteBatchParams,
+  type RegistryView,
 } from "@foliocash/contracts";
 import {
   check,
   chainClock,
+  CliError,
   env,
   jsonFile,
   loadRegistry,
@@ -14,29 +16,100 @@ import {
 } from "./common";
 import { transact } from "./transaction";
 
+// Only economic execution and its funded demo depend on this provider.
+async function loadPricing(ctx: Context) {
+  const { CoinGeckoClient, parseBenchmarks } = await import(
+    "@foliocash/planner"
+  );
+  const registry = await loadRegistry(ctx);
+  const launch = parseBenchmarks(
+    await jsonFile(env("FOLIOCASH_BENCHMARKS_PATH"), "benchmark manifest"),
+    registry.sources.map((s) => s.mint),
+  );
+  const client = CoinGeckoClient.fromEnvironment(process.env);
+  return {
+    registry,
+    launch,
+    client,
+    accessSource: process.env.COINGECKO_ACCESS_SOURCE,
+  };
+}
+
+export async function prepareDemoExecution(ctx: Context) {
+  const { checkReferences, PlannerError } = await import("@foliocash/planner");
+  try {
+    const pricing = await loadPricing(ctx);
+    const { client, launch, registry } = pricing;
+    const references = await client.observations(launch);
+    // The demo may need another observation after the funding confirmation.
+    client.requireCredit();
+    return {
+      validateFunding(current: RegistryView) {
+        check(
+          current.programAddress === registry.programAddress &&
+            current.address === registry.address &&
+            current.registryHash === registry.registryHash,
+          "The deployment changed during the demo. Check the registry before funding.",
+        );
+        try {
+          client.requireCredit();
+          checkReferences(
+            references,
+            current.sources.map((s) => s.mint),
+          );
+        } catch {
+          throw new CliError(
+            "Demo paused before signing. Check for stale prices or expired CoinGecko access.",
+          );
+        }
+      },
+      execute: (address: string) =>
+        executeWithPricing(ctx, address, true, pricing),
+    };
+  } catch (error) {
+    if (error instanceof PlannerError)
+      throw new CliError(
+        "Demo paused before funding. Check the benchmark mapping, CoinGecko access and fresh prices.",
+      );
+    throw error;
+  }
+}
+
 export async function execute(
   ctx: Context,
   address: string,
   partialPrefix = false,
 ) {
-  // Only this command depends on a market-data provider or a pool.
+  return executeWithPricing(
+    ctx,
+    address,
+    partialPrefix,
+    await loadPricing(ctx),
+  );
+}
+
+async function executeWithPricing(
+  ctx: Context,
+  address: string,
+  partialPrefix: boolean,
+  {
+    registry,
+    launch,
+    client,
+    accessSource,
+  }: Awaited<ReturnType<typeof loadPricing>>,
+) {
   const {
-    CoinGeckoClient,
-    parseBenchmarks,
+    isSponsoredAccess,
     loadSnapshot,
     plan,
     chooseForExecution,
     validUntilSlot,
     assertFresh,
   } = await import("@foliocash/planner");
-  const registry = await loadRegistry(ctx);
-  const launch = parseBenchmarks(
-    await jsonFile(env("FOLIOCASH_BENCHMARKS_PATH"), "benchmark manifest"),
-    registry.sources.map((s) => s.mint),
-  );
-  const references = await new CoinGeckoClient(
-    env("COINGECKO_PRO_API_KEY"),
-  ).observations(launch);
+  // Funding can take longer than the price lifetime. The shared client
+  // rechecks the provider timestamps and refreshes expired cache entries.
+  const references = await client.observations(launch);
   const market = await loadSnapshot({
     rpc: ctx.rpc,
     registry,
@@ -76,7 +149,10 @@ export async function execute(
       references,
     },
     market.snapshot.contextSlot,
-    () => assertFresh(market),
+    () => {
+      isSponsoredAccess(accessSource, Date.now());
+      assertFresh(market);
+    },
   );
 }
 

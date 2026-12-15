@@ -17,12 +17,10 @@ import {
   PositiveU64Schema,
 } from "@foliocash/contracts";
 import { readLaunch } from "@foliocash/service-auth";
-import {
-  DevnetRpc,
-  decodeTransaction,
-  verifySignedTransaction,
-} from "@foliocash/sdk";
+import { DevnetRpc, verifySignedTransaction } from "@foliocash/sdk";
 import { checkOperatorPins, InputSchema } from "../bootstrap/input";
+import { deploymentRoles } from "../deploy-program";
+import { verifyDeploymentReceipt } from "../bootstrap/upload-history";
 import { cases } from "../program-tests/gate-input";
 import {
   checkTrace,
@@ -402,21 +400,13 @@ export async function verifyLive(release: Release) {
   const rpc = new DevnetRpc(process.env.SOLANA_RPC_URL ?? "");
   await rpc.assertDevnet();
   const deployment = await finalized(rpc, d.deploySignature, d.slot);
-  const msg = decodeTransaction(deployment.bytes).message;
-  const keys = msg.staticAccountKeys.map((k) => k.toBase58());
-  ensure(
-    deployment.result.meta.err === null &&
-      keys.includes(d.program) &&
-      keys
-        .slice(0, msg.header.numRequiredSignatures)
-        .includes(d.upgradeAuthority) &&
-      msg.compiledInstructions.some(
-        (i) =>
-          keys[i.programIdIndex] ===
-            "BPFLoaderUpgradeab1e11111111111111111111111" &&
-          i.accountKeyIndexes.some((n) => keys[n] === d.program),
-      ),
-    "DEPLOYMENT_HISTORY",
+  const elf = await Bun.file("target/deploy/foliocash.so").bytes();
+  ensure(sha(elf) === x.programSha256, "RELEASE_PROGRAM_BYTES");
+  await verifyDeploymentReceipt(
+    deploymentRoles(x, process.env.FOLIOCASH_BUFFER_ADDRESS),
+    elf,
+    deployment.bytes,
+    deployment.result.meta,
   );
   const a = compareAudit(
     json("artifacts/devnet/execution.json"),

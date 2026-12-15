@@ -1,6 +1,8 @@
 import { Database } from "bun:sqlite";
 import {
+  accessSync,
   closeSync,
+  constants,
   lstatSync,
   mkdirSync,
   openSync,
@@ -21,6 +23,30 @@ const initial = readFileSync(
 );
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 export const MIGRATION_DIGEST = digest(initial);
+// A recorded migration can survive a dropped table, trigger or unique index.
+// Compare the live definitions to SQLite's own rendering of the reviewed SQL.
+function definitions(db: Database) {
+  return JSON.stringify(
+    db
+      .query(
+        "SELECT type,name,tbl_name,sql FROM main.sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name",
+      )
+      .all(),
+  );
+}
+let expectedDefinitions: string | undefined;
+function reviewedDefinitions() {
+  if (expectedDefinitions === undefined) {
+    const pristine = new Database(":memory:", { strict: true });
+    try {
+      pristine.exec(initial);
+      expectedDefinitions = definitions(pristine);
+    } finally {
+      pristine.close();
+    }
+  }
+  return expectedDefinitions;
+}
 export function verifySchema(db: Database) {
   const info = db
     .query<{ user_version: number }, []>("PRAGMA user_version")
@@ -29,12 +55,14 @@ export function verifySchema(db: Database) {
     .query<
       { version: number; digest: string },
       []
-    >("SELECT version,digest FROM schema_migrations ORDER BY version DESC LIMIT 1")
-    .get();
+    >("SELECT version,digest FROM schema_migrations LIMIT 2")
+    .all();
   if (
     info?.user_version !== 1 ||
-    version?.version !== 1 ||
-    version.digest !== MIGRATION_DIGEST
+    version.length !== 1 ||
+    version[0].version !== 1 ||
+    version[0].digest !== MIGRATION_DIGEST ||
+    definitions(db) !== reviewedDefinitions()
   )
     throw Error("Worker schema does not match the reviewed migration");
 }
@@ -61,9 +89,12 @@ export function checkDatabaseFile(file: string) {
     !stat.isFile() ||
     stat.nlink !== 1 ||
     stat.uid !== process.getuid?.() ||
-    (stat.mode & 0o077) !== 0
+    (stat.mode & 0o777) !== 0o600
   )
     throw Error("Use an owner-only SQLite volume");
+  accessSync(file, constants.R_OK | constants.W_OK);
+  accessSync(dirname(file), constants.X_OK | constants.W_OK);
+  return stat;
 }
 
 /** Never silently recreate the journal on a missing volume. Only initial provisioning may create it. */
@@ -87,7 +118,7 @@ export function openDatabase(
   });
   try {
     db.exec(
-      "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=400;",
+      "PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL; PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=400;",
     );
     if (mode === "initialize") {
       db.transaction(() => {

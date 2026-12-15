@@ -4,6 +4,7 @@ import {
   MandateTermsSchema,
   U64Schema,
   type CreateMandateParams,
+  type RegistryView,
 } from "@foliocash/contracts";
 import { sdk } from "@foliocash/sdk";
 import {
@@ -48,7 +49,11 @@ export async function readIntent(ctx: Context) {
     await jsonFile(ctx.args.intent, "--intent"),
   );
 }
-export async function create(ctx: Context, intent: CreateMandateParams) {
+export async function create(
+  ctx: Context,
+  intent: CreateMandateParams,
+  validateFunding?: (registry: RegistryView) => void,
+) {
   const registry = await loadRegistry(ctx);
   const { slot, unix } = await chainClock(ctx.rpc);
   check(
@@ -71,5 +76,7 @@ export async function create(ctx: Context, intent: CreateMandateParams) {
         prior.owner === "11111111111111111111111111111111"),
     "This mandate already exists. Inspect status or reconcile the original transaction.",
   );
-  return transact(ctx, { kind: "create", registry, intent }, slot);
+  return transact(ctx, { kind: "create", registry, intent }, slot, () =>
+    validateFunding?.(registry),
+  );
 }

@@ -60,7 +60,7 @@ export async function backupDatabase(input: Snapshot & { output: string }) {
 
 // Only a dedicated, explicitly configured Railway bucket is a candidate for
 // off-volume recovery. Never discover credentials from generic AWS variables.
-function destination(env: Record<string, string | undefined>) {
+export function backupDestination(env: Record<string, string | undefined>) {
   const directory = env.FOLIOCASH_BACKUP_DIR;
   const endpoint = env.FOLIOCASH_BACKUP_S3_ENDPOINT;
   const bucket = env.FOLIOCASH_BACKUP_S3_BUCKET;
@@ -71,6 +71,7 @@ function destination(env: Record<string, string | undefined>) {
     const dir = privateDirectory(directory);
     return {
       target: dir,
+      client: null,
       offVolume: false,
       scratch: dir,
       async save(file: string, name: string, sha256: string) {
@@ -112,6 +113,7 @@ function destination(env: Record<string, string | undefined>) {
   });
   return {
     target: bucket,
+    client,
     offVolume: true,
     scratch: tmpdir(),
     async save(file: string, name: string, sha256: string) {
@@ -137,7 +139,7 @@ function destination(env: Record<string, string | undefined>) {
 export function checkBackupSettings(env: Record<string, string | undefined>) {
   const key = readKey(env.FOLIOCASH_BACKUP_KEY_PATH ?? "");
   key.fill(0);
-  const target = destination(env);
+  const target = backupDestination(env);
   if (env.NODE_ENV === "production" && !target.offVolume)
     throw Error("Production requires verified off-volume backups");
   return { offVolume: target.offVolume, writeReadback: "not_checked" };
@@ -162,7 +164,7 @@ async function rotate(
     return { status: "disabled", lastBackupAt: null, offVolume: false };
   const keyPath = env.FOLIOCASH_BACKUP_KEY_PATH;
   if (!keyPath) throw Error("Backup key required");
-  const dest = destination(env);
+  const dest = backupDestination(env);
   const key = readKey(keyPath);
   const scope = createHash("sha256")
     .update(key)

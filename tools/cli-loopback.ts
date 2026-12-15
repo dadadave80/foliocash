@@ -28,7 +28,7 @@ import {
   parsePrices,
   TOKEN_PRICE_ENDPOINT,
 } from "@foliocash/planner";
-import { rawResponse } from "../packages/planner/tests/references";
+import { allowance, rawResponse } from "../packages/planner/tests/references";
 import { options, type Context } from "../apps/cli/src/common";
 import { run } from "../apps/cli/src/index";
 import { Journal } from "../apps/cli/src/journal";
@@ -222,12 +222,16 @@ async function exercise(h: LocalValidator) {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input, init) => {
     const url = String(input);
-    if (url.startsWith(TOKEN_PRICE_ENDPOINT + "?")) {
+    if (
+      url.startsWith(TOKEN_PRICE_ENDPOINT + "?") ||
+      url === "https://pro-api.coingecko.com/api/v3/key"
+    ) {
       assert(!ownerOnly);
       assert.equal(
         new Headers(init?.headers).get("x-cg-pro-api-key"),
         marketEnv.COINGECKO_PRO_API_KEY,
       );
+      if (url.endsWith("/key")) return allowance();
       prices++;
       return new Response(rawResponse(undefined, Date.now()));
     }
