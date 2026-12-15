@@ -33,6 +33,7 @@
     "devnet:fund": "bun tools/fund-devnet.ts",
     "devnet:fund-cli": "bun tools/fund-cli.ts",
     "devnet:measure-setup": "bun tools/measure-setup.ts",
+    "devnet:price-probes": "bun tools/price-probes.ts",
     "devnet:bootstrap": "bun tools/bootstrap/index.ts",
     "devnet:audit-bootstrap": "bun tools/bootstrap/history.ts",
     "devnet:recover-extension": "bun tools/bootstrap/recover-extension.ts",
