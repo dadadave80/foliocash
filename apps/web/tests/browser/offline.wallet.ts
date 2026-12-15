@@ -59,6 +59,9 @@ test("an unreachable Privy service preserves drafting and owner instructions wit
   baseURL,
 }) => {
   const blocked = new Set<string>();
+  const configPath = "/api/v1/apps/cofflinetest0000000000000";
+  let blockedConfigReads = 0;
+  const configFailures: Promise<unknown>[] = [];
   const requests = new Set<string>();
   const errors: string[] = [];
   const listings = "https://explorer-api.walletconnect.com/v3/wallets";
@@ -66,6 +69,29 @@ test("an unreachable Privy service preserves drafting and owner instructions wit
   page.on("console", (entry) => {
     if (!["warning", "error"].includes(entry.type())) return;
     const value = entry.text();
+    // Privy reports a typed warning only after its last fetch attempt. Fast
+    // reloads used to cancel that attempt and miss the terminal failure.
+    if (
+      entry.type() === "warning" &&
+      blockedConfigReads > configFailures.length &&
+      entry.location().url.startsWith(baseURL + "/_next/static/chunks/") &&
+      value.startsWith("Error generating app config: ") &&
+      entry.args().length === 2
+    ) {
+      configFailures.push(
+        entry
+          .args()[1]
+          .evaluate((error) => {
+            if (!(error instanceof Error)) return null;
+            return {
+              code: "code" in error ? error.code : null,
+              cause: error.cause instanceof Error ? error.cause.name : null,
+            };
+          })
+          .catch(() => null),
+      );
+      return;
+    }
     if (
       (value.includes("net::ERR_INTERNET_DISCONNECTED") &&
         blocked.has(new URL(entry.location().url, baseURL).hostname)) ||
@@ -87,6 +113,12 @@ test("an unreachable Privy service preserves drafting and owner instructions wit
     }
     if (url.protocol === "blob:" || url.protocol === "data:")
       return route.continue();
+    if (
+      url.origin === "https://auth.privy.io" &&
+      url.pathname === configPath &&
+      route.request().method() === "GET"
+    )
+      blockedConfigReads++;
     blocked.add(url.hostname);
     // The SDK also fetches WalletConnect's wallet directory on each load.
     // Model an explicit directory outage, while Privy stays disconnected.
@@ -111,7 +143,9 @@ test("an unreachable Privy service preserves drafting and owner instructions wit
     name: "Wallet connection delayed",
   });
   await expect(delayed).toBeVisible();
-  expect(blocked.has("auth.privy.io")).toBe(true);
+  await expect.poll(() => configFailures.length).toBe(1);
+  expect(blockedConfigReads).toBeGreaterThan(0);
+  await expect(delayed).toBeVisible();
   await viewport(page, "mobile-draft");
   await expect(page.getByRole("button", { name: "Compare plans" })).toHaveCount(
     0,
@@ -177,6 +211,8 @@ test("an unreachable Privy service preserves drafting and owner instructions wit
   await expect(
     page.getByRole("heading", { name: "Independent recovery" }),
   ).toBeInViewport();
+  for (const failure of await Promise.all(configFailures))
+    expect(failure).toEqual({ code: "connection_failed", cause: "TypeError" });
   expect(errors).toEqual([]);
   expect(
     [...requests].filter(
