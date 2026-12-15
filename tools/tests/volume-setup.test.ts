@@ -142,6 +142,33 @@ test("exact platform metadata is allowed without admitting unknown settings or a
   ).not.toBe(target);
 });
 
+test("allow only the documented Runtime V2 marker alongside an isolated, authenticated mount", () => {
+  const flagged = {
+    ...runtime,
+    RAILWAY_BETA_ENABLE_RUNTIME_V2: "1",
+    RAILWAY_OTHER_EMPTY: "",
+  };
+  expect(setupMount(flagged, mount, 0, target)).toBe(mount);
+  for (const variation of [
+    { RAILWAY_BETA_ENABLE_RUNTIME_V2: "0" },
+    { RAILWAY_BETA_ENABLE_RUNTIME_V2: "true" },
+    { RAILWAY_BETA_ENABLE_RUNTIME_V2: "1\n" },
+    { RAILWAY_BETA_ENABLE_RUNTIME_V2: "1 " },
+    { RAILWAY_BETA_ENABLE_RUNTIME_V2_EXTRA: "1" },
+    { RAILWAY_BETA_ENABLE_RUNTIME_V3: "1" },
+    { RAILWAY_RUN_UID: "0" },
+    { RAILWAY_TOKEN: "set" },
+    { RAILWAY_TCP_PROXY_PORT: "4040" },
+    { RAILWAY_PUBLIC_DOMAIN: "set" },
+    { RAILWAY_VOLUME_ID: randomUUID() },
+    { RAILWAY_OTHER_EMPTY: "set" },
+    { FOLIOCASH_BACKUP_KEY_B64: "set" },
+  ])
+    expect(() =>
+      setupMount({ ...flagged, ...variation }, mount, 0, target),
+    ).toThrow();
+});
+
 test("only an unambiguous, unprivileged image user can own the directory", () => {
   const bun = "bun:x:1001:1002::/home/bun:/bin/bash";
   expect(bunIdentity("root:x:0:0::/root:/bin/bash\n" + bun + "\n")).toEqual({

@@ -45,7 +45,10 @@ export function unexpectedSetupVariables(
 ) {
   return Object.keys(env).filter(
     (name) =>
-      (env[name] || (includeEmpty && env[name] === "")) && !permitted.has(name),
+      (env[name] || (includeEmpty && env[name] === "")) &&
+      !permitted.has(name) &&
+      // Only the platform runtime marker. No other beta or runtime setting.
+      !(name === "RAILWAY_BETA_ENABLE_RUNTIME_V2" && env[name] === "1"),
   );
 }
 

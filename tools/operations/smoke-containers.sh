@@ -185,7 +185,8 @@ withhold_fields privacy --env RAILWAY_TCP_PROXY_PORT=4000
 withhold_fields target_match --env RAILWAY_VOLUME_ID=9aaef523-4981-4a0a-a3d0-c1c07df4615b
 withhold_fields environment --env RAILWAY_ENVIRONMENT=other
 echo "Bounded platform names, empty and unrelated counts verified. Root, public settings, wrong target and alias refused."
-setup=("${metadata_only[@]}" --cap-add=CHOWN)
+setup=("${metadata_only[@]}" --cap-add=CHOWN
+  --env RAILWAY_BETA_ENABLE_RUNTIME_V2=1 --env RAILWAY_OTHER_EMPTY=)
 mount=(--mount "type=volume,source=$volume,target=/data,volume-nocopy")
 inspect_disposable_volume() {
   local observation expected=$1
@@ -225,6 +226,8 @@ refuse_setup
 refuse_setup "${mount[@]}" --env RAILWAY_SERVICE_NAME=web
 refuse_setup "${mount[@]}" --env RAILWAY_VOLUME_ID=9aaef523-4981-4a0a-a3d0-c1c07df4615b
 refuse_setup "${mount[@]}" --env RAILWAY_ENVIRONMENT=other
+refuse_setup "${mount[@]}" --env RAILWAY_BETA_ENABLE_RUNTIME_V2=0
+refuse_setup "${mount[@]}" --env RAILWAY_BETA_ENABLE_RUNTIME_V3=1
 refuse_setup "${mount[@]}" --env RAILWAY_REPLICA_UNKNOWN=1
 refuse_setup "${mount[@]}" --env FOLIOCASH_BACKUP_KEY_B64=synthetic
 refuse_setup "${mount[@]}" --user bun
