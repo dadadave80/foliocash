@@ -1,5 +1,6 @@
 import { checkPreflight } from "./opening";
 import { setupEvidence } from "./setup";
+import { checkDemoFile } from "../verify-cli-journey";
 import { rehearsalEvidence } from "./rehearsal";
 export { checkPreflight } from "./opening";
 import { isDeepStrictEqual } from "node:util";
@@ -31,6 +32,7 @@ import {
   deploymentEvidence,
   serviceEvidence,
   programEvidence,
+  checkGateCases,
   cliEvidence,
   workerEvidence,
   restoreEvidence,
@@ -95,15 +97,26 @@ export const localReferences = {
     "bootstrap-local",
     "hosting-gate",
   ],
-  G1: ["program-local", "cli-local"],
-  G2: ["program-local", "transaction-capacity", "launch-rehearsal-local"],
+  G1: ["program-local", "cli-local", "devnet/cli"],
+  G2: [
+    "program-local",
+    "transaction-capacity",
+    "launch-rehearsal-local",
+    "devnet/execution",
+  ],
   G3: [
     "service-local",
     "browser-local",
     "transaction-capacity",
     "devnet/setup",
   ],
-  G4: ["program-local", "service-local", "cli-local"],
+  G4: [
+    "program-local",
+    "service-local",
+    "cli-local",
+    "devnet/execution",
+    "devnet/cli",
+  ],
   G5: ["preflight", "bootstrap-local", "program-local"],
   G6: [
     "worker-local",
@@ -112,7 +125,7 @@ export const localReferences = {
     "restore-local",
     "hosting-gate",
   ],
-  G7: ["cli-local", "extraction-probe", "proof-status"],
+  G7: ["cli-local", "extraction-probe", "proof-status", "devnet/cli"],
   G8: ["release-manifest"],
 };
 export const names = Object.keys(
@@ -133,9 +146,12 @@ export function gateReferences(
   id: keyof typeof localReferences,
   live: boolean,
 ) {
-  return [...localReferences[id], ...(live ? releaseReferences[id] : [])].map(
-    (name) => "artifacts/" + name + ".json",
-  );
+  return [
+    ...new Set([
+      ...localReferences[id],
+      ...(live ? releaseReferences[id] : []),
+    ]),
+  ].map((name) => "artifacts/" + name + ".json");
 }
 const gate = z.strictObject({
   id: z.enum(names),
@@ -290,6 +306,35 @@ export async function validatePackage() {
   );
   checkPreflight(json("artifacts/preflight.json"), live);
   setupEvidence(json("artifacts/devnet/setup.json"));
+  const manifest = z
+    .object({ costs: z.unknown(), registryHash: hash })
+    .parse(json("artifacts/bootstrap-manifest.json"));
+  const demo = checkDemoFile(
+    json("artifacts/devnet/cli.json"),
+    manifest.costs,
+  ).record;
+  const execution = z
+    .looseObject({
+      registryHash: hash,
+      genesisHash: z.literal(DEVNET_GENESIS_HASH),
+      reservedLamports: positive,
+      executable: z.object({ address: AddressSchema }),
+    })
+    .parse(json("artifacts/devnet/execution.json"));
+  const campaign = checkGateCases(execution);
+  ensure(
+    demo.registryHash === manifest.registryHash &&
+      execution.registryHash === manifest.registryHash &&
+      demo.programAddress === execution.executable.address &&
+      campaign.rows.every(
+        (r) =>
+          r.mandate !== demo.cli.mandate && BigInt(r.feeLamports) <= 10000n,
+      ) &&
+      BigInt(execution.reservedLamports) <= 80000n &&
+      campaign.rows.reduce((sum, r) => sum + BigInt(r.feeLamports), 0n) ===
+        BigInt(execution.reservedLamports),
+    "CAMPAIGN_BINDINGS",
+  );
   checkHost(json("artifacts/hosting-gate.json"), live);
   checkProof(json("artifacts/proof-status.json"), release.proof);
   const probe = z.object({

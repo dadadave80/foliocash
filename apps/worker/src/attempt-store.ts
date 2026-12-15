@@ -23,6 +23,12 @@ export interface AttemptStore {
   create(index: number, value: string): Promise<boolean>;
 }
 
+/** Handoff can inspect an uninitialized destination. Startup still requires a sentinel. */
+export type InspectableAttemptStore = AttemptStore & {
+  offVolume: boolean;
+  isEmpty(): Promise<boolean>;
+};
+
 // The sentinel at zero is in addition to all authorized signing attempts.
 const capacity = Number(MAX_EXECUTION_ATTEMPTS) + 1;
 
@@ -62,7 +68,11 @@ function privateFile(fd: number) {
   return stat;
 }
 
-function local(dir: string, deployment: string, scope: string): AttemptStore {
+function local(
+  dir: string,
+  deployment: string,
+  scope: string,
+): InspectableAttemptStore {
   const original = lstatSync(dir);
   const prefix = "attempt-v1-" + deployment + "-";
   function checkDirectory() {
@@ -99,17 +109,27 @@ function local(dir: string, deployment: string, scope: string): AttemptStore {
       closeSync(fd);
     }
   }
+  function inspect() {
+    checkDirectory();
+    const names = readdirSync(dir).filter((n) => n.startsWith(prefix));
+    const high = names.length === 0 ? null : highestIndex(prefix, names);
+    for (const name of names) {
+      if (read(join(dir, name)) === null) throw Error("Missing attempt marker");
+    }
+    checkDirectory();
+    return high;
+  }
   return {
     scope,
+    offVolume: false,
+    async isEmpty() {
+      const empty = inspect() === null && read(path(0)) === null;
+      checkDirectory();
+      return empty;
+    },
     async highest() {
-      checkDirectory();
-      const names = readdirSync(dir).filter((n) => n.startsWith(prefix));
-      const high = highestIndex(prefix, names);
-      for (const name of names) {
-        if (read(join(dir, name)) === null)
-          throw Error("Missing attempt marker");
-      }
-      checkDirectory();
+      const high = inspect();
+      if (high === null) throw Error("Invalid attempt history length");
       return high;
     },
     async get(index) {
@@ -150,27 +170,58 @@ function local(dir: string, deployment: string, scope: string): AttemptStore {
   };
 }
 
-async function markerBody(response: Response) {
+async function boundedBody(response: Response, limit: number) {
   const length = response.headers.get("content-length");
-  if (!response.body || (length !== null && length !== "64"))
+  if (length !== null && (!/^\d{1,4}$/.test(length) || Number(length) > limit))
     throw Error("Invalid attempt length");
-  const bytes = Buffer.alloc(64);
-  const reader = response.body.getReader();
+  const bytes = Buffer.alloc(limit);
+  const reader = response.body?.getReader();
   try {
     let used = 0;
-    for (;;) {
+    while (reader) {
       const part = await reader.read();
       if (part.done) break;
       if (used + part.value.length > bytes.length)
-        throw Error("Oversized attempt marker");
+        throw Error("Oversized attempt response");
       bytes.set(part.value, used);
       used += part.value.length;
     }
-    if (used !== bytes.length) throw Error("Truncated attempt marker");
-    return digest(bytes.toString("utf8"));
+    if (length !== null && length !== String(used))
+      throw Error("Truncated attempt response");
+    return bytes.subarray(0, used);
   } finally {
-    reader.releaseLock();
+    reader?.releaseLock();
   }
+}
+
+// S3 may return an empty response or a structured error. A proxy error,
+// missing bucket or conflicting object identity cannot establish slot state.
+async function verifyStorageError(
+  response: Response,
+  expected: "NoSuchKey" | "PreconditionFailed",
+  bucket: string,
+  key: string,
+) {
+  const code = response.headers.get("x-amz-error-code");
+  if (code !== null && code !== expected)
+    throw Error("Unexpected storage error");
+  const body = await boundedBody(response, 4096);
+  if (!body.length) return;
+  const xml = new TextDecoder("utf-8", { fatal: true }).decode(body);
+  if (xml.includes("<!DOCTYPE")) throw Error("Unexpected storage document");
+  const error = Bun.XML.parse(xml).Error;
+  if (
+    typeof error !== "object" ||
+    error.Code !== expected ||
+    error["#text"] !== undefined ||
+    Object.values(error).some((v) => typeof v !== "string") ||
+    (error.Key !== undefined && error.Key !== key) ||
+    (error.BucketName !== undefined && error.BucketName !== bucket) ||
+    (error.Resource !== undefined &&
+      error.Resource !== "/" + key &&
+      error.Resource !== "/" + bucket + "/" + key)
+  )
+    throw Error("Unexpected storage error");
 }
 
 function remote(
@@ -178,12 +229,12 @@ function remote(
   bucket: string,
   deployment: string,
   scope: string,
-): AttemptStore {
+): InspectableAttemptStore {
   const prefix = "foliocash/attempts/v1/" + deployment + "/";
   async function request<T>(
     index: number,
     operation: { method: "GET" } | { method: "PUT"; value: string },
-    inspect: (response: Response) => Promise<T> | T,
+    inspect: (response: Response, key: string) => Promise<T> | T,
   ): Promise<T> {
     const key = prefix + slot(index);
     const { method } = operation;
@@ -205,8 +256,13 @@ function remote(
         credentials: "omit",
         ...put,
       });
-      if (response.redirected) throw Error("Redirected attempt request");
-      return await inspect(response);
+      if (
+        response.redirected ||
+        response.headers.get("x-amz-delete-marker") === "true" ||
+        (response.ok && response.headers.has("x-amz-error-code"))
+      )
+        throw Error("Inconsistent attempt response");
+      return await inspect(response, key);
     } catch {
       // Transport and stream errors can embed a still-valid presigned URL.
       throw Error("Attempt storage request failed");
@@ -214,66 +270,91 @@ function remote(
       void response?.body?.cancel().catch(() => {});
     }
   }
+  async function inspect(handoff: boolean) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // ListObjectsV2 must provide one complete page for this launch.
+      // Bun's native list operation has no AbortSignal option.
+      const page = await Promise.race([
+        client.list({ prefix, maxKeys: capacity }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(Error("Attempt listing timeout")),
+            5_000,
+          );
+        }),
+      ]);
+      // Bun omits Contents on a zero-key page. Missing KeyCount never
+      // establishes emptiness, even if Contents is also absent.
+      const contents =
+        page.contents === undefined && page.keyCount === 0 ? [] : page.contents;
+      if (
+        page.isTruncated !== false ||
+        page.prefix !== prefix ||
+        ((handoff || page.name !== undefined) && page.name !== bucket) ||
+        ((handoff || page.maxKeys !== undefined) &&
+          page.maxKeys !== capacity) ||
+        page.continuationToken !== undefined ||
+        page.nextContinuationToken !== undefined ||
+        page.startAfter !== undefined ||
+        page.delimiter !== undefined ||
+        page.encodingType !== undefined ||
+        (page.commonPrefixes !== undefined &&
+          (!Array.isArray(page.commonPrefixes) ||
+            page.commonPrefixes.length)) ||
+        !Array.isArray(contents) ||
+        contents.length > capacity ||
+        page.keyCount !== contents.length
+      )
+        throw Error("Incomplete attempt listing");
+      if (contents.length === 0) return null;
+      return highestIndex(
+        prefix,
+        contents.map(({ key, size }) => {
+          if ((handoff || size !== undefined) && size !== 64)
+            throw Error("Invalid attempt marker size");
+          return key;
+        }),
+      );
+    } catch {
+      throw Error("Attempt storage listing failed");
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  function get(index: number) {
+    return request(index, { method: "GET" }, async (r, key) => {
+      if (r.status === 404) {
+        await verifyStorageError(r, "NoSuchKey", bucket, key);
+        return null;
+      }
+      if (r.status !== 200) throw Error("Attempt read failed");
+      return digest((await boundedBody(r, 64)).toString("utf8"));
+    });
+  }
   return {
     scope,
+    offVolume: true,
+    async isEmpty() {
+      // An inconsistent listing or a concurrent sentinel writer must not
+      // make this prefix available for a second launch.
+      return (await inspect(true)) === null && (await get(0)) === null;
+    },
     async highest() {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        // ListObjectsV2 must provide one complete page for this launch.
-        // Bun's native list operation has no AbortSignal option.
-        const page = await Promise.race([
-          client.list({ prefix, maxKeys: capacity }),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(
-              () => reject(Error("Attempt listing timeout")),
-              5_000,
-            );
-          }),
-        ]);
-        if (
-          page.isTruncated !== false ||
-          page.prefix !== prefix ||
-          (page.name !== undefined && page.name !== bucket) ||
-          (page.maxKeys !== undefined && page.maxKeys !== capacity) ||
-          page.continuationToken !== undefined ||
-          page.nextContinuationToken !== undefined ||
-          page.startAfter !== undefined ||
-          page.delimiter !== undefined ||
-          page.encodingType !== undefined ||
-          (page.commonPrefixes !== undefined &&
-            (!Array.isArray(page.commonPrefixes) ||
-              page.commonPrefixes.length)) ||
-          !Array.isArray(page.contents) ||
-          page.contents.length > capacity ||
-          page.keyCount !== page.contents.length
-        )
-          throw Error("Incomplete attempt listing");
-        return highestIndex(
-          prefix,
-          page.contents.map(({ key, size }) => {
-            if (size !== undefined && size !== 64)
-              throw Error("Invalid attempt marker size");
-            return key;
-          }),
-        );
-      } catch {
-        throw Error("Attempt storage listing failed");
-      } finally {
-        clearTimeout(timer);
-      }
+      const high = await inspect(false);
+      if (high === null) throw Error("Attempt storage listing failed");
+      return high;
     },
-    get(index) {
-      return request(index, { method: "GET" }, (r) => {
-        if (r.status === 404) return null;
-        if (r.status !== 200) throw Error("Attempt read failed");
-        return markerBody(r);
-      });
-    },
+    get,
     create(index, value) {
-      return request(index, { method: "PUT", value }, (r) => {
-        if (r.status === 412) return false;
+      return request(index, { method: "PUT", value }, async (r, key) => {
+        if (r.status === 412) {
+          await verifyStorageError(r, "PreconditionFailed", bucket, key);
+          return false;
+        }
         if (![200, 201, 204].includes(r.status))
           throw Error("Attempt write failed");
+        await boundedBody(r, 0);
         return true;
       });
     },
@@ -283,7 +364,7 @@ function remote(
 export function attemptStore(
   env: Record<string, string | undefined>,
   deployment: string,
-): AttemptStore {
+): InspectableAttemptStore {
   digest(deployment);
   const dest = backupDestination(env);
   if (env.NODE_ENV === "production" && !dest.offVolume)

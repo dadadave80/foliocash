@@ -21,10 +21,14 @@
     {
       "id": "G1",
       "status": "blocked",
-      "evidence": ["artifacts/program-local.json", "artifacts/cli-local.json"],
-      "observed": "Local SBF sold from a mandate PDA to a separate beneficiary. The independent CLI journal contains finalized loopback transactions. Three registered Raydium pools and the frozen lookup table were verified on devnet.",
+      "evidence": [
+        "artifacts/program-local.json",
+        "artifacts/cli-local.json",
+        "artifacts/devnet/cli.json"
+      ],
+      "observed": "A dedicated mandate sold 3 A on devnet. The independent beneficiary gained 2.992488 Test USD at slot 533314019. Owner cash and protected C were unchanged. The six-action CLI run matched finalized history.",
       "remaining": [
-        "A finalized devnet sale from dedicated custody with a separately owned payout"
+        "Repeat the read-only verification of this exact separate payout as part of the final release bundle"
       ]
     },
     {
@@ -33,11 +37,12 @@
       "evidence": [
         "artifacts/program-local.json",
         "artifacts/transaction-capacity.json",
-        "artifacts/launch-rehearsal-local.json"
+        "artifacts/launch-rehearsal-local.json",
+        "artifacts/devnet/execution.json"
       ],
-      "observed": "Signed local one-, two- and three-leg transactions fit with a lookup table. With a shared AMM config the signed three-source batch measured 1249 bytes legacy, 1251 bytes v0 and 634 bytes v0 with a lookup table. Only the last fit. With a copy of the frozen table and the deployed program binary, an isolated validator reproduced the 634-byte Complete batch and all eight projected outcomes.",
+      "observed": "Finalized devnet execution measured 817 bytes for one leg and 1033 for two using legacy messages. The three-source Complete used 634 bytes, 30 accounts and 101925 compute units with the frozen table. The local 1249-byte legacy and 1251-byte v0 three-source alternatives exceeded the packet limit.",
       "remaining": [
-        "Confirm full signed live transaction sizes, compute and finalization on the approved frozen table"
+        "Revalidate the recorded messages and frozen table against the pinned deployment during final release checks"
       ]
     },
     {
@@ -49,7 +54,7 @@
         "artifacts/transaction-capacity.json",
         "artifacts/devnet/setup.json"
       ],
-      "observed": "Local Chromium setup used 933 bytes with a separate recipient and 901 bytes paying the owner. Three unsigned simulations on the deployed devnet program used 901 bytes with one signature slot, no address table and zero new proceeds. The protected source stayed untouched. No live wallet was prompted.",
+      "observed": "Local Chromium setup used 933 bytes with a separate recipient and 901 bytes paying the owner. Three unsigned simulations on the deployed devnet program used 901 bytes with one signature slot, no address table and zero new proceeds. The protected source stayed untouched. No live wallet was prompted. Real CLI setups used 899 bytes with owner payout and 931 for the separate beneficiary, each with one owner signature.",
       "remaining": [
         "Count real Privy and connected-wallet prompts through setup and unattended execution"
       ]
@@ -60,11 +65,13 @@
       "evidence": [
         "artifacts/program-local.json",
         "artifacts/service-local.json",
-        "artifacts/cli-local.json"
+        "artifacts/cli-local.json",
+        "artifacts/devnet/execution.json",
+        "artifacts/devnet/cli.json"
       ],
-      "observed": "Local checks covered floor, cap and surplus boundaries, stopping, replay, Complete shortfall, a later CPI failure, attribution and owner exits.",
+      "observed": "Four devnet sales and four expected rejections finalized. The rejected transactions preserved trading state. The first three mandates returned 1.175 A, 2.7 B and 2.15 C in nine vault closures. The separate CLI run recovered 3 B after a paid stale rejection. Local tests cover floor, cap and surplus boundaries and donations.",
       "remaining": [
-        "Finalize the negative and positive devnet probes, both user journeys and independent exits"
+        "Verify both wallet-funded app journeys and owner returns through the reviewed deployment"
       ]
     },
     {
@@ -90,7 +97,7 @@
         "artifacts/restore-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Two local validators finalized sales with Chromium closed. The Patient worker used zero execution positions during 605.168 seconds of synthetic stale prices. Scheduled polling recovered without a client wake-up. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed.",
+      "observed": "Two local validators finalized sales with Chromium closed. The Patient worker used zero execution positions during 605.576 seconds of synthetic stale prices. Scheduled polling recovered without a client wake-up. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed.",
       "remaining": [
         "Measure the recurring Free deployment, browser closure, reconnect and interrupted sends",
         "Rehearse an off-volume restore and check actual usage, quota and budget limits"
@@ -102,11 +109,12 @@
       "evidence": [
         "artifacts/cli-local.json",
         "artifacts/extraction-probe.json",
-        "artifacts/proof-status.json"
+        "artifacts/proof-status.json",
+        "artifacts/devnet/cli.json"
       ],
-      "observed": "The independent CLI completed its local validator flow. Lean checked 64 statements over translated Rust accounting code with 52 reviewed input hashes.",
+      "observed": "Independent devnet CLI setup, sale to a distinct beneficiary, stale rejection, owner cancellation and both vault returns finalized. Lean checked 64 statements over translated Rust accounting code with 52 reviewed input hashes.",
       "remaining": [
-        "Independent CLI devnet transactions and final history plus successful proof CI at the reviewed source"
+        "Check the same CLI transaction references in the combined journey export and verify proof CI at the reviewed source"
       ]
     },
     {

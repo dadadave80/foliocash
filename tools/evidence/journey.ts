@@ -22,6 +22,7 @@ import {
   ExecutionReceiptSchema,
   HashSchema,
   LaunchBudgetSchema,
+  MIN_UNATTENDED_RECEIPT,
   PositiveU64Schema,
   SOURCE_INDICES,
   SignatureSchema,
@@ -30,6 +31,7 @@ import {
   U64Schema,
   decodeInstruction,
   distinct,
+  relayerLimits,
   type Accounting,
   type DevnetConfig,
   type InstructionPlan,
@@ -41,11 +43,13 @@ import {
   MAX_TRANSACTION_BYTES,
   buildCancelInstruction,
   buildCreateAndFundInstruction,
+  buildExecuteBatchInstruction,
   buildRecoverInstruction,
   buildTransaction,
   decodeTransaction,
   deriveAta,
   readExecutionReceipt,
+  sameBytes,
   verifyDeployment,
   verifyMandateAccount,
   verifySignedTransaction,
@@ -79,19 +83,30 @@ const app = flow.extend({
   grant: reference,
   confirmedRecipient: AddressSchema.optional(),
 });
-export const JourneyEvidenceSchema = z.strictObject({
+const cli = flow.extend({
+  relayer: AddressSchema,
+  maxAttemptFeeLamports: relayerLimits.maxAttemptFeeLamports,
+});
+const launch = z.strictObject({
   version: z.literal(1),
   genesisHash: z.literal(DEVNET_GENESIS_HASH),
   programAddress: AddressSchema,
   registryHash: HashSchema,
+});
+export const JourneyEvidenceSchema = launch.extend({
   patient: app.extend({ cancellation: reference }),
   completeOnly: app.extend({
     cancellation: z.null(),
     fills: z.tuple([ExecutionReceiptSchema]),
   }),
-  cli: flow.extend({
-    relayer: AddressSchema,
-    maxAttemptFeeLamports: PositiveU64Schema,
+  cli,
+});
+// The independent demo uses one Patient prefix and no application grant.
+// A failed stale-sequence attempt, if any, is separate from committed fills.
+export const CliJourneyEvidenceSchema = launch.extend({
+  cli: cli.extend({
+    fills: z.tuple([ExecutionReceiptSchema]),
+    cancellation: reference,
   }),
 });
 type Input = z.infer<typeof JourneyEvidenceSchema>;
@@ -100,6 +115,14 @@ type Flow = Input["patient" | "completeOnly" | "cli"];
 function check(ok: unknown, message: string): asserts ok {
   if (!ok) throw Error("Journey evidence: " + message);
 }
+
+const token = z.object({
+  accountIndex: U64Schema,
+  mint: AddressSchema,
+  owner: AddressSchema,
+  programId: z.literal(TOKEN_PROGRAM),
+  uiTokenAmount: z.object({ amount: U64Schema, decimals: z.literal("6") }),
+});
 
 async function history(rpc: DevnetRpc, ref: Ref) {
   const status = await rpc.getSignatureStatus(ref.signature);
@@ -161,16 +184,33 @@ async function history(rpc: DevnetRpc, ref: Ref) {
     const i = index(address);
     return BigInt(meta.postBalances[i]) - BigInt(meta.preBalances[i]);
   };
-  return { ref, raw, bytes, message, signatures, meta, index, nativeDelta };
+  const tokens = (rows: unknown[], native: string[]) => {
+    const balances = z.array(token).parse(rows);
+    check(
+      balances.every(
+        ({ accountIndex }) =>
+          BigInt(accountIndex) < BigInt(native.length) &&
+          native[Number(accountIndex)] !== "0",
+      ),
+      "token account has no corresponding native balance",
+    );
+    return balances;
+  };
+  return {
+    ref,
+    raw,
+    bytes,
+    message,
+    signatures,
+    meta,
+    index,
+    nativeDelta,
+    preTokens: tokens(meta.preTokenBalances, meta.preBalances),
+    postTokens: tokens(meta.postTokenBalances, meta.postBalances),
+    checkedTokenIndices: new Set<string>(),
+  };
 }
 type History = Awaited<ReturnType<typeof history>>;
-const token = z.object({
-  accountIndex: U64Schema,
-  mint: AddressSchema,
-  owner: AddressSchema,
-  programId: z.literal(TOKEN_PROGRAM),
-  uiTokenAmount: z.object({ amount: U64Schema, decimals: z.literal("6") }),
-});
 
 // Owner and grant messages use only static keys. Never assume a missing
 // balance is zero except when the ATA can be created, closed or protected.
@@ -182,12 +222,10 @@ function movement(
   mayClose = false,
 ) {
   const i = t.index(deriveAta(authority, mint));
-  const value = (rows: unknown[], optional: boolean) => {
-    const found = z
-      .array(token)
-      .parse(rows)
-      .filter((v) => v.accountIndex === String(i));
-    if (optional && found.length === 0) return 0n;
+  t.checkedTokenIndices.add(String(i));
+  const value = (rows: History["preTokens"], optional: boolean) => {
+    const found = rows.filter((v) => v.accountIndex === String(i));
+    if (optional && found.length === 0) return null;
     check(
       found.length === 1 &&
         found[0].mint === mint &&
@@ -196,9 +234,62 @@ function movement(
     );
     return BigInt(found[0].uiTokenAmount.amount);
   };
-  const before = value(t.meta.preTokenBalances, mayCreate);
-  const after = value(t.meta.postTokenBalances, mayClose);
-  return { before, after, delta: after - before };
+  const pre = value(t.preTokens, mayCreate);
+  const post = value(t.postTokens, mayClose);
+  if (mayClose)
+    check(
+      mayCreate ? (pre === null) === (post === null) : post === null,
+      "protected account changed or vault did not close",
+    );
+  const before = pre ?? 0n,
+    after = post ?? 0n;
+  return { before, after, delta: after - before, existed: pre !== null };
+}
+
+// For single-signer messages the fee payer is key zero. Combined with
+// conservation in history(), this limits the debit to the fee and actual
+// account deposits, less any rent returned from the vault being closed.
+function checkCustodyEffects(t: History, deposits: string[], closed?: string) {
+  const { meta } = t;
+  const credits = new Set(deposits.map(t.index));
+  const refund = closed === undefined ? undefined : t.index(closed);
+  // All classic-token ATAs created by one message have the same rent
+  // minimum. System addresses already funded above it need no top-up.
+  const created = [...credits].filter((i) =>
+    t.checkedTokenIndices.has(String(i)),
+  );
+  const topped = created.find(
+    (i) => meta.preBalances[i] !== meta.postBalances[i],
+  );
+  if (topped !== undefined) {
+    const rent = BigInt(meta.postBalances[topped]);
+    for (const i of created) {
+      const before = BigInt(meta.preBalances[i]);
+      check(
+        BigInt(meta.postBalances[i]) === (before > rent ? before : rent),
+        "inconsistent new token account deposits",
+      );
+    }
+  }
+  check(
+    (meta.loadedAddresses === undefined ||
+      isDeepStrictEqual(meta.loadedAddresses, {
+        writable: [],
+        readonly: [],
+      })) &&
+      [...t.preTokens, ...t.postTokens].every((row) =>
+        t.checkedTokenIndices.has(row.accountIndex),
+      ) &&
+      meta.preBalances.every((before, i) => {
+        const after = meta.postBalances[i];
+        if (i === 0) return true;
+        if (i === refund) return before !== "0" && after === "0";
+        if (credits.has(i))
+          return after !== "0" && BigInt(after) >= BigInt(before);
+        return before === after;
+      }),
+    "unexpected token or native custody effects",
+  );
 }
 async function onlySigner(
   t: History,
@@ -226,19 +317,21 @@ async function grant(
       debit <= amount + BigInt(b.grantFeeAndRentLamports),
     "native grant mismatch",
   );
+  const deposits = [owner];
   for (const i of SOURCE_INDICES) {
     const mint = r.sources[i].mint,
-      q = BigInt(b.sourceAmounts[i]);
+      q = BigInt(b.sourceAmounts[i]),
+      wallet = movement(t, owner, mint, true);
+    if (!wallet.existed) deposits.push(deriveAta(owner, mint));
     check(
-      movement(t, owner, mint, true).delta === q &&
-        movement(t, b.grantTreasury, mint).delta === -q,
+      wallet.delta === q && movement(t, b.grantTreasury, mint).delta === -q,
       "starter inventory mismatch",
     );
   }
-  check(
-    movement(t, owner, r.settlementMint, true).delta === 0n,
-    "settlement movement in grant",
-  );
+  const cash = movement(t, owner, r.settlementMint, true);
+  check(cash.delta === 0n, "settlement movement in grant");
+  if (!cash.existed) deposits.push(deriveAta(owner, r.settlementMint));
+  checkCustodyEffects(t, deposits);
 }
 async function ownerMessage(
   t: History,
@@ -288,20 +381,31 @@ async function setup(t: History, f: Flow, m: MandateView, r: RegistryView) {
       -t.nativeDelta(owner) >= BigInt(t.meta.fee),
     "setup measurement mismatch",
   );
-  check(
-    movement(t, recipient, r.settlementMint, true).delta === 0n,
-    "existing cash changed at setup",
-  );
+  const cash = movement(t, recipient, r.settlementMint, true);
+  check(cash.delta === 0n, "existing cash changed at setup");
+  const deposits = [m.address];
+  if (!cash.existed) deposits.push(m.recipientAta);
   let protectedHolding = false;
+  const inventory: bigint[] = [];
   for (const i of SOURCE_INDICES) {
     const mint = r.sources[i].mint,
       cap = BigInt(terms.caps[i]),
-      wallet = movement(t, owner, mint, cap === 0n, cap === 0n);
+      wallet = movement(t, owner, mint, cap === 0n, cap === 0n),
+      vault = movement(t, m.address, mint, true, cap === 0n);
     check(
-      wallet.delta === -cap &&
-        movement(t, m.address, mint, true, cap === 0n).delta === cap,
+      wallet.delta === -cap && vault.delta === cap,
       "unexpected setup deposits",
     );
+    inventory[i] = vault.after;
+    if (cap > 0n && !vault.existed) deposits.push(deriveAta(m.address, mint));
+    if (vault.existed) {
+      const rec = f.recoveries.find((v) => v.sourceIndex === i);
+      check(
+        rec &&
+          BigInt(rec.returned) >= vault.after - BigInt(m.accounting.spent[i]),
+        "missing recovery of pre-existing inventory",
+      );
+    }
     // Missing protected ATA rows may be legitimate. Only positive amounts
     // on both sides of this signed setup count as evidence of a holding.
     if (cap === 0n && wallet.before > 0n && wallet.after === wallet.before) {
@@ -315,7 +419,8 @@ async function setup(t: History, f: Flow, m: MandateView, r: RegistryView) {
       protectedHolding = true;
     }
   }
-  return protectedHolding;
+  checkCustodyEffects(t, deposits);
+  return { protectedHolding, inventory };
 }
 async function recover(
   t: History,
@@ -329,12 +434,18 @@ async function recover(
     vault = deriveAta(m.address, mint);
   await ownerMessage(t, m, buildRecoverInstruction(r, m, i, true), cli);
   const { before, after } = movement(t, m.address, mint, false, true);
+  const wallet = movement(t, m.owner, mint, true);
   check(
     before === BigInt(rec.returned) &&
       before >= BigInt(m.terms.caps[i]) - BigInt(m.accounting.spent[i]) &&
-      movement(t, m.owner, mint, true).delta === before &&
+      wallet.delta === before &&
       after === 0n,
     "recovery must return all inventory including excess deposits",
+  );
+  checkCustodyEffects(
+    t,
+    wallet.existed ? [] : [deriveAta(m.owner, mint)],
+    vault,
   );
   const rent = -t.nativeDelta(vault),
     deposited = t.nativeDelta(deriveAta(m.owner, mint));
@@ -352,6 +463,8 @@ async function replay(
   m: MandateView,
   r: RegistryView,
   b: LaunchBudget,
+  demo: boolean,
+  openingInventory: bigint[],
 ) {
   const cli = "relayer" in f;
   const feeLimit = cli
@@ -363,6 +476,7 @@ async function replay(
     raised: "0",
     spent: ["0", "0", "0"],
   };
+  const inventory = [...openingInventory];
   let fees = 0n;
   for (const claimed of f.fills) {
     const t = await history(rpc, claimed);
@@ -375,6 +489,25 @@ async function replay(
     );
     const execution = decodeInstruction(ix.data);
     check(execution.tag === "execute", "missing signed execution");
+    if (demo) {
+      const p = execution.params;
+      check(
+        p.kind === "partial" &&
+          p.legs.length === 1 &&
+          BigInt(p.legs[0].minOut) >= MIN_UNATTENDED_RECEIPT &&
+          sameBytes(
+            t.message.serialize(),
+            buildTransaction({
+              feePayer: feeLimit.payer,
+              instructions: [buildExecuteBatchInstruction(r, m, p)],
+              blockhash: t.message.recentBlockhash,
+              computeUnitLimit: 400_000,
+              priorityFeeMicroLamports: 0n,
+            }).message.serialize(),
+          ),
+        "expected the independent CLI Patient prefix",
+      );
+    }
     // Replay every recorded successful transaction from zero using the same
     // reader as the worker. Omitted fills cannot match both sequence and totals.
     const receipt = await readExecutionReceipt(
@@ -403,6 +536,20 @@ async function replay(
       receipt && isDeepStrictEqual(receipt, claimed),
       "receipt differs from committed execution",
     );
+    // The SDK has authenticated each row and the exact in-transaction
+    // debit, including zero for a skipped suffix. Between transactions a
+    // vault may receive donations, but it cannot lose observed inventory.
+    for (const { sourceIndex: i } of execution.params.legs) {
+      const vault = (row: z.infer<typeof token>) =>
+        row.owner === m.address && row.mint === r.sources[i].mint;
+      const pre = t.preTokens.find(vault),
+        post = t.postTokens.find(vault);
+      check(
+        pre && post && BigInt(pre.uiTokenAmount.amount) >= inventory[i],
+        "unexplained loss of vault inventory before execution",
+      );
+      inventory[i] = BigInt(post.uiTokenAmount.amount);
+    }
     fees += BigInt(t.meta.fee);
     for (const leg of receipt.legs) {
       const i = leg.sourceIndex;
@@ -422,6 +569,7 @@ async function replay(
     );
     const t = await history(rpc, f.cancellation);
     await ownerMessage(t, m, buildCancelInstruction(m), cli);
+    checkCustodyEffects(t, []);
     check(
       -t.nativeDelta(m.owner) === BigInt(t.meta.fee),
       "unexpected cancellation debit",
@@ -432,6 +580,12 @@ async function replay(
     accounting.lifecycle !== "active" &&
       isDeepStrictEqual(accounting, m.accounting),
     "incomplete or inconsistent terminal accounting",
+  );
+  check(
+    f.recoveries.every(
+      (rec) => BigInt(rec.returned) >= inventory[rec.sourceIndex],
+    ),
+    "missing return of observed vault inventory",
   );
   return fees;
 }
@@ -485,7 +639,26 @@ export async function verifyJourneys(
   config: DevnetConfig,
   budget: LaunchBudget,
 ): Promise<void> {
-  const record = JourneyEvidenceSchema.parse(input);
+  return verifyRecord(JourneyEvidenceSchema.parse(input), rpc, config, budget);
+}
+
+/** Verify only the standalone CLI demonstration. This cannot satisfy the
+ * app grant, protected holding, Complete-only or human observation gates. */
+export async function verifyCliJourney(
+  rpc: DevnetRpc,
+  config: DevnetConfig,
+  budget: LaunchBudget,
+  raw: unknown,
+): Promise<void> {
+  return verifyRecord(CliJourneyEvidenceSchema.parse(raw), rpc, config, budget);
+}
+
+async function verifyRecord(
+  record: Input | z.infer<typeof CliJourneyEvidenceSchema>,
+  rpc: DevnetRpc,
+  config: DevnetConfig,
+  budget: LaunchBudget,
+): Promise<void> {
   const b = LaunchBudgetSchema.parse(budget);
   check(
     record.registryHash === config.registry.registryHash &&
@@ -510,18 +683,26 @@ export async function verifyJourneys(
     },
     config,
   );
-  const { patient, completeOnly, cli } = record;
-  const flows = [patient, completeOnly, cli];
+  const full = "patient" in record;
+  const flows: Flow[] = full
+    ? [record.patient, record.completeOnly, record.cli]
+    : [record.cli];
+  // A grant reference can be shared between two app flows of one owner.
+  // It can never be reused as a mandate action.
+  const grantSignatures = new Set(
+    flows.flatMap((f) => ("grant" in f ? [f.grant.signature] : [])),
+  );
   check(
     distinct(flows.map((f) => f.mandate)) &&
-      distinct(
-        flows.flatMap((f) => [
+      distinct([
+        ...grantSignatures,
+        ...flows.flatMap((f) => [
           f.setup.signature,
           ...f.fills.map((x) => x.signature),
           ...(f.cancellation ? [f.cancellation.signature] : []),
           ...f.recoveries.map((x) => x.signature),
         ]),
-      ),
+      ]),
     "repeated mandate or transaction",
   );
   const grants = new Map<string, Ref>();
@@ -540,7 +721,7 @@ export async function verifyJourneys(
       );
       if (m.recipient !== m.owner) assertOwner(m.recipient, r, b);
       check(
-        f === patient
+        full && f === record.patient
           ? m.terms.mode === "patient" &&
               m.accounting.lifecycle === "cancelled" &&
               f.fills.every((v) => v.kind === "partial")
@@ -573,9 +754,21 @@ export async function verifyJourneys(
       assertOwner(m.planner, r, b);
       assertOwner(f.relayer, r, b);
       assertOwner(m.recipient, r, b);
+      if (!full)
+        check(
+          m.terms.mode === "patient" &&
+            m.accounting.lifecycle === "cancelled" &&
+            f.fills[0].kind === "partial",
+          "expected Patient fill and owner cancellation",
+        );
     }
-    const protectedHolding = await setup(await history(rpc, f.setup), f, m, r);
-    const fees = await replay(rpc, f, m, r, b);
+    const { protectedHolding, inventory } = await setup(
+      await history(rpc, f.setup),
+      f,
+      m,
+      r,
+    );
+    const fees = await replay(rpc, f, m, r, b, !full, inventory);
     if ("grant" in f) {
       spentFees += fees;
       protectedAppHolding ||= protectedHolding;
@@ -584,7 +777,7 @@ export async function verifyJourneys(
       await recover(await history(rpc, rec), rec, m, r, "relayer" in f);
   }
   check(
-    protectedAppHolding,
+    !full || protectedAppHolding,
     "no positive protected holding verified at app setup",
   );
   check(

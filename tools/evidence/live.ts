@@ -30,6 +30,7 @@ import {
 import { ensure, file, json, sha, sha1, sourceFingerprint } from "./files";
 import { checkGateCases } from "./local";
 import { JourneyEvidenceSchema, verifyJourneys } from "./journey";
+import { DemoRecord, verifyDemo } from "../verify-cli-journey";
 import { verifyPlannerReport } from "./planner";
 import { type Release } from "./report";
 
@@ -360,6 +361,8 @@ export async function verifyLive(release: Release) {
   const journeys = JourneyEvidenceSchema.parse(
     json("artifacts/devnet/journeys.json"),
   );
+  const demo = DemoRecord.parse(json("artifacts/devnet/cli.json"));
+  ensure(isDeepStrictEqual(journeys.cli, demo.cli), "CLI_RECORD_MISMATCH");
   const observed = z
     .object({ feeConfig: z.unknown(), verifiedAt: z.iso.datetime() })
     .parse(launch.report);
@@ -436,6 +439,7 @@ export async function verifyLive(release: Release) {
       );
     else ensure(result.meta.err === null, "FAILED_SETUP");
   }
+  await verifyDemo(process.env.SOLANA_RPC_URL ?? "", demo);
   await verifyJourneys(journeys, rpc, config, budget);
   await verifyPublic(release, config);
 }

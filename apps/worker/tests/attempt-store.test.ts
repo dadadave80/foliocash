@@ -424,10 +424,8 @@ test("remote failures never turn into available slots or disclose presigned URLs
           headers: { location: "https://other.invalid" },
         }),
     );
-    if (status === 404) expect(await store.get(2)).toBeNull();
-    else await expect(store.get(2)).rejects.toThrow();
-    if (status === 412) expect(await store.create(2, first)).toBe(false);
-    else await expect(store.create(2, first)).rejects.toThrow();
+    await expect(store.get(2)).rejects.toThrow();
+    await expect(store.create(2, first)).rejects.toThrow();
   }
   for (const fn of [
     async () =>
@@ -454,6 +452,112 @@ test("remote failures never turn into available slots or disclose presigned URLs
   expect(await store.create(2, first).catch((e) => (e as Error).message)).toBe(
     "Attempt storage request failed",
   );
+});
+
+test("a missing marker requires an empty 404 or a matching NoSuchKey error", async () => {
+  const store = attemptStore(railway, deployment);
+  mockList(async () => page([]));
+  const key = listPrefix + "0";
+  const bucket = railway.FOLIOCASH_BACKUP_S3_BUCKET;
+  const missing = `<?xml version="1.0" encoding="UTF-8"?>
+<Error>
+  <Code>NoSuchKey</Code><Message>The specified key does not exist.</Message>
+  <BucketName>${bucket}</BucketName><Key>${key}</Key>
+  <Resource>/${bucket}/${key}</Resource><RequestId>fixture</RequestId>
+</Error>`;
+  for (const body of [
+    null,
+    "",
+    "<Error><Code>NoSuchKey</Code></Error>",
+    missing,
+  ]) {
+    transport(async () => new Response(body, { status: 404 }));
+    expect(await store.get(0)).toBeNull();
+    expect(await store.isEmpty()).toBeTrue();
+  }
+  for (const body of [
+    "<html>Not Found</html>",
+    "<Error><Code>NoSuchBucket</Code></Error>",
+    "<Error><Code>AccessDenied</Code></Error>",
+    "<Error><Code>NoSuchKey</Code><Code>NoSuchBucket</Code></Error>",
+    "<Error><Code>NoSuchKey</Code>",
+    "<html><Code>NoSuchKey</Code></html>",
+    "<Error><Code>NoSuchKey</Code>AccessDenied</Error>",
+    missing.replace(bucket, "other-bucket"),
+    missing.replace(key, key + "1"),
+    missing.replace("/" + bucket + "/", "/other/"),
+    missing + " ".repeat(4096),
+  ]) {
+    transport(async () => new Response(body, { status: 404 }));
+    await expect(store.get(0)).rejects.toThrow(
+      "Attempt storage request failed",
+    );
+    await expect(store.isEmpty()).rejects.toThrow(
+      "Attempt storage request failed",
+    );
+  }
+  for (const [name, value] of [
+    ["x-amz-error-code", "NoSuchBucket"],
+    ["x-amz-delete-marker", "true"],
+    ["content-length", "1"],
+  ] as const) {
+    transport(
+      async () =>
+        new Response(null, { status: 404, headers: { [name]: value } }),
+    );
+    await expect(store.isEmpty()).rejects.toThrow(
+      "Attempt storage request failed",
+    );
+  }
+});
+
+test("marker PUT acknowledges only empty success or an unambiguous failed precondition", async () => {
+  const store = attemptStore(railway, deployment);
+  for (const status of [200, 201, 204]) {
+    transport(async () => new Response(null, { status }));
+    expect(await store.create(0, first)).toBeTrue();
+  }
+  const conflict =
+    "<Error><Code>PreconditionFailed</Code><Condition>If-None-Match</Condition></Error>";
+  for (const body of [null, "", conflict]) {
+    transport(async () => new Response(body, { status: 412 }));
+    expect(await store.create(0, first)).toBeFalse();
+  }
+  for (const status of [200, 201, 412]) {
+    for (const body of [
+      "<Error><Code>AccessDenied</Code></Error>",
+      "<Error><Code>NoSuchKey</Code></Error>",
+      "<html>Error</html>",
+      " ",
+    ]) {
+      transport(async () => new Response(body, { status }));
+      await expect(store.create(0, first)).rejects.toThrow(
+        "Attempt storage request failed",
+      );
+    }
+  }
+  for (const r of [
+    new Response(conflict),
+    new Response(null, { status: 204, headers: { "content-length": "23" } }),
+    new Response(null, {
+      status: 200,
+      headers: { "x-amz-error-code": "AccessDenied" },
+    }),
+    new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(Buffer.from("unexpected"));
+          c.close();
+        },
+      }),
+      { status: 200, headers: { "content-length": "0" } },
+    ),
+  ]) {
+    transport(async () => r);
+    await expect(store.create(0, first)).rejects.toThrow(
+      "Attempt storage request failed",
+    );
+  }
 });
 
 test("timeouts fail closed without retrying or exposing the signed URL", async () => {

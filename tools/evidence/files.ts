@@ -255,6 +255,7 @@ const evidenceFiles = [
   "hosting-gate",
   "transaction-capacity",
   "devnet/setup",
+  "devnet/cli",
   "proof-status",
   "release-manifest",
   "acceptance",

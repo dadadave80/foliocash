@@ -39,6 +39,7 @@
     "devnet:audit-bootstrap": "bun tools/bootstrap/history.ts",
     "devnet:recover-extension": "bun tools/bootstrap/recover-extension.ts",
     "devnet:verify-registry": "bun tools/bootstrap/registry.ts",
+    "devnet:verify-cli": "bun tools/verify-cli-journey.ts",
     "test:devnet": "bun tools/devnet-execution-gates.ts",
     "data:check-live": "bun tools/check-live-data.ts",
     "evidence:planner": "bun tools/record-planner-cases.ts",

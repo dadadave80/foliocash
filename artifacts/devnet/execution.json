@@ -1,0 +1,420 @@
+{
+  "status": "verified",
+  "network": "devnet",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "approvalSha256": "5fbe48c81469ba658bd4da2c8e47d326cdeec6a952a5cf20406da3fd686fbaa5",
+  "observedAt": "2026-12-15T10:37:19.455Z",
+  "executable": {
+    "address": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+    "programData": "6ypB84KqwJJA96mzVtaKQwpnrDRZKNu8qAdMbRUbsRGw",
+    "bytes": 67024,
+    "slot": "533262030",
+    "upgradeAuthority": "3znPjQixLhoVLbdjTUSs1wpkMDtG2T1F5ueBvjYw8nBz",
+    "sha256": "14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851"
+  },
+  "cpmm": {
+    "program": "DRaycpLY18LhpbydsBWbVJtxpNv9oXPgjRSfpF2bWpYb",
+    "programData": "3KvTa2fYhMxMZNfHho5oX34yLQLwRauoU2JScBkugvXF",
+    "deployedAtSlot": "515685818",
+    "upgradeAuthority": "DRayw6sn9fCvbhx5ZLtAVGAgAk6qAAX7UT7urzkXTeM5",
+    "sha256": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
+    "contextSlot": "533314197"
+  },
+  "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+  "lookupTable": "4KxeBMJ4LsagwMu2pViiCLUwXaYQ54rHwsVSbKnprKTC",
+  "setup": [
+    {
+      "signature": "FEUe9xuk7Mr5EACMQ4VCWhLGsEsdoSPN8DHGRCHGRwa2XdDg7t9GDUw6MRtzsGMLTLeG9WRG8C4vDSSjkSoPQvV",
+      "mandate": "7LKweCrpvWNYKD8YFbKEnThLgAGJJTzeCGLirvX2ahTk",
+      "slot": "533311049",
+      "bytes": 899,
+      "signatures": 1,
+      "accountCount": 20,
+      "lookupTable": false,
+      "feeLamports": "5000",
+      "computeUnits": "118098"
+    },
+    {
+      "signature": "NhzzhLPXVfW9wJwuhgY72L7dytHte3XUUzkmKfhatm38XuwiwwbL6PBwydCGAmx2yi4NsDnvahszaWm5gs7Qmyk",
+      "mandate": "TtTrgsQy2WUvDFLFtcdWVFXewhrmVBWjnEJJYS31AP4",
+      "slot": "533311108",
+      "bytes": 899,
+      "signatures": 1,
+      "accountCount": 20,
+      "lookupTable": false,
+      "feeLamports": "5000",
+      "computeUnits": "118434"
+    },
+    {
+      "signature": "537Gt658pcrnCjg8cFCnRk1CY7PvpD8rFtq5oas4i66GkakQUzCdZFQArY6V6Qjv1TeAJHFy3RuUtyJUMKwLUnES",
+      "mandate": "DBNpbTsz2ZnSHrxvSq2BVcku8v6jE9vNLoi2384i9A8j",
+      "slot": "533311165",
+      "bytes": 899,
+      "signatures": 1,
+      "accountCount": 20,
+      "lookupTable": false,
+      "feeLamports": "5000",
+      "computeUnits": "122931"
+    }
+  ],
+  "rows": [
+    {
+      "name": "patientOne",
+      "signature": "3yg8nSab9Xb6Ezn6pJjEyGVQadu6G4sq2WijkJVvdcakReGRUZx3WRa7h4f9d621KCJnAg8sMWFasKpQSE2jYDoD",
+      "mandate": "7LKweCrpvWNYKD8YFbKEnThLgAGJJTzeCGLirvX2ahTk",
+      "slot": "533311655",
+      "bytes": 817,
+      "signatures": 2,
+      "accountCount": 18,
+      "lookupTable": false,
+      "feeLamports": "10000",
+      "computeUnits": "38823",
+      "params": {
+        "expectedSequence": "0",
+        "validUntilSlot": "533311704",
+        "kind": "partial",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "amountIn": "2000000",
+            "minOut": "1900000"
+          }
+        ]
+      },
+      "preSlot": "533311628",
+      "postSlot": "533311656",
+      "preStateDigest": "bd76b956cb6926d47b1cda4556453d6a6bc3f91e485db354b82c288aad7717e9",
+      "postStateDigest": "624f84f8ada7686f95efa7ffa4d40e14ccf68e994d73d873d627d49267129fd8",
+      "observedError": null,
+      "successfulSwapCpis": 1,
+      "receipt": {
+        "signature": "3yg8nSab9Xb6Ezn6pJjEyGVQadu6G4sq2WijkJVvdcakReGRUZx3WRa7h4f9d621KCJnAg8sMWFasKpQSE2jYDoD",
+        "slot": "533311655",
+        "mandate": "7LKweCrpvWNYKD8YFbKEnThLgAGJJTzeCGLirvX2ahTk",
+        "kind": "partial",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "1994999",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "2000000",
+            "credit": "1994999"
+          }
+        ]
+      }
+    },
+    {
+      "name": "stale",
+      "signature": "4NupUQLvhwXSpYcRwGgRwZujyV1ANzYNg3ZRNRb2eB79WWN3YHxGZdo1BsS1ZBYmQFSxPjJmsVQMUt7RJEZQXHgC",
+      "mandate": "7LKweCrpvWNYKD8YFbKEnThLgAGJJTzeCGLirvX2ahTk",
+      "slot": "533311688",
+      "bytes": 817,
+      "signatures": 2,
+      "accountCount": 18,
+      "lookupTable": false,
+      "feeLamports": "10000",
+      "computeUnits": "2946",
+      "params": {
+        "expectedSequence": "0",
+        "validUntilSlot": "533311735",
+        "kind": "partial",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "amountIn": "2000000",
+            "minOut": "1900000"
+          }
+        ]
+      },
+      "preSlot": "533311659",
+      "postSlot": "533311691",
+      "preStateDigest": "624f84f8ada7686f95efa7ffa4d40e14ccf68e994d73d873d627d49267129fd8",
+      "postStateDigest": "624f84f8ada7686f95efa7ffa4d40e14ccf68e994d73d873d627d49267129fd8",
+      "observedError": "6110",
+      "successfulSwapCpis": 0,
+      "receipt": null
+    },
+    {
+      "name": "completeShortfall",
+      "signature": "kgc9HnULYnn21ZB6KgnoBpQVnjy8d9xkQTshJrKpBu8RnfBjrUnafS7u7fKGrGKmnwN3WuKw8XL2udfn8U5SmxR",
+      "mandate": "7LKweCrpvWNYKD8YFbKEnThLgAGJJTzeCGLirvX2ahTk",
+      "slot": "533311717",
+      "bytes": 1033,
+      "signatures": 2,
+      "accountCount": 24,
+      "lookupTable": false,
+      "feeLamports": "10000",
+      "computeUnits": "68078",
+      "params": {
+        "expectedSequence": "1",
+        "validUntilSlot": "533311768",
+        "kind": "complete",
+        "legs": [
+          {
+            "sourceIndex": 1,
+            "amountIn": "1000000",
+            "minOut": "950000"
+          },
+          {
+            "sourceIndex": 2,
+            "amountIn": "1000000",
+            "minOut": "950000"
+          }
+        ]
+      },
+      "preSlot": "533311693",
+      "postSlot": "533311719",
+      "preStateDigest": "624f84f8ada7686f95efa7ffa4d40e14ccf68e994d73d873d627d49267129fd8",
+      "postStateDigest": "624f84f8ada7686f95efa7ffa4d40e14ccf68e994d73d873d627d49267129fd8",
+      "observedError": "6128",
+      "successfulSwapCpis": 2,
+      "receipt": null
+    },
+    {
+      "name": "laterFailure",
+      "signature": "51z5gaBoY9o4FcP59W98cvAj5Yp3ovgCeYPEyyb9CYWGS7tFeutE77BQpiwG7SiFaJ5soiAZnvUgubbP7mrdn7ZD",
+      "mandate": "7LKweCrpvWNYKD8YFbKEnThLgAGJJTzeCGLirvX2ahTk",
+      "slot": "533311748",
+      "bytes": 1033,
+      "signatures": 2,
+      "accountCount": 24,
+      "lookupTable": false,
+      "feeLamports": "10000",
+      "computeUnits": "64719",
+      "params": {
+        "expectedSequence": "1",
+        "validUntilSlot": "533311796",
+        "kind": "partial",
+        "legs": [
+          {
+            "sourceIndex": 1,
+            "amountIn": "1000000",
+            "minOut": "950000"
+          },
+          {
+            "sourceIndex": 2,
+            "amountIn": "1000000",
+            "minOut": "18446744073709551615"
+          }
+        ]
+      },
+      "preSlot": "533311721",
+      "postSlot": "533311751",
+      "preStateDigest": "624f84f8ada7686f95efa7ffa4d40e14ccf68e994d73d873d627d49267129fd8",
+      "postStateDigest": "624f84f8ada7686f95efa7ffa4d40e14ccf68e994d73d873d627d49267129fd8",
+      "observedError": "6005",
+      "successfulSwapCpis": 1,
+      "receipt": null
+    },
+    {
+      "name": "modeRejected",
+      "signature": "SRA2rXPzNRzqFH7n4hfd5BnFLd81gqfzZjrrgbcQmyvRpotfTDUimx4kbUXLMgHorEamBpfydNFT3bRE5FLpVBH",
+      "mandate": "TtTrgsQy2WUvDFLFtcdWVFXewhrmVBWjnEJJYS31AP4",
+      "slot": "533311780",
+      "bytes": 817,
+      "signatures": 2,
+      "accountCount": 18,
+      "lookupTable": false,
+      "feeLamports": "10000",
+      "computeUnits": "4461",
+      "params": {
+        "expectedSequence": "0",
+        "validUntilSlot": "533311828",
+        "kind": "partial",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "amountIn": "1000000",
+            "minOut": "950000"
+          }
+        ]
+      },
+      "preSlot": "533311753",
+      "postSlot": "533311783",
+      "preStateDigest": "038da0f9cb2fed84895887b0aa110def1070b2c533ccdf08e925d074265e8c11",
+      "postStateDigest": "038da0f9cb2fed84895887b0aa110def1070b2c533ccdf08e925d074265e8c11",
+      "observedError": "6113",
+      "successfulSwapCpis": 0,
+      "receipt": null
+    },
+    {
+      "name": "completeThree",
+      "signature": "2A1Xtqj51cfDz1GTWz2CJzMBRvXSRDppW7RVS43tdqFGLd9pwA9eXP4f15xVQCuparu54LVoSPc2JC6QTXgW42pL",
+      "mandate": "TtTrgsQy2WUvDFLFtcdWVFXewhrmVBWjnEJJYS31AP4",
+      "slot": "533311811",
+      "bytes": 634,
+      "signatures": 2,
+      "accountCount": 30,
+      "lookupTable": true,
+      "feeLamports": "10000",
+      "computeUnits": "101925",
+      "params": {
+        "expectedSequence": "0",
+        "validUntilSlot": "533311860",
+        "kind": "complete",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "amountIn": "4000000",
+            "minOut": "3800000"
+          },
+          {
+            "sourceIndex": 1,
+            "amountIn": "4000000",
+            "minOut": "3800000"
+          },
+          {
+            "sourceIndex": 2,
+            "amountIn": "2050000",
+            "minOut": "1947500"
+          }
+        ]
+      },
+      "preSlot": "533311784",
+      "postSlot": "533311813",
+      "preStateDigest": "038da0f9cb2fed84895887b0aa110def1070b2c533ccdf08e925d074265e8c11",
+      "postStateDigest": "618b1c9999bc91118e5d9e40ea81c99eceff70169e2615543c44fdcfc94e694f",
+      "observedError": null,
+      "successfulSwapCpis": 3,
+      "receipt": {
+        "signature": "2A1Xtqj51cfDz1GTWz2CJzMBRvXSRDppW7RVS43tdqFGLd9pwA9eXP4f15xVQCuparu54LVoSPc2JC6QTXgW42pL",
+        "slot": "533311811",
+        "mandate": "TtTrgsQy2WUvDFLFtcdWVFXewhrmVBWjnEJJYS31AP4",
+        "kind": "complete",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "10024016",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "4000000",
+            "credit": "3989993"
+          },
+          {
+            "sourceIndex": 1,
+            "debit": "4000000",
+            "credit": "3989984"
+          },
+          {
+            "sourceIndex": 2,
+            "debit": "2050000",
+            "credit": "2044039"
+          }
+        ]
+      }
+    },
+    {
+      "name": "patientTwo",
+      "signature": "qZD3XGohwG9KT77TqZu3ZV8rKRahViK4XtxCBwB1XCjNMm3hPkqU3GbwQRKKffPAHRo5pF6angEJoWFakt5pK8t",
+      "mandate": "DBNpbTsz2ZnSHrxvSq2BVcku8v6jE9vNLoi2384i9A8j",
+      "slot": "533311844",
+      "bytes": 1033,
+      "signatures": 2,
+      "accountCount": 24,
+      "lookupTable": false,
+      "feeLamports": "10000",
+      "computeUnits": "75234",
+      "params": {
+        "expectedSequence": "0",
+        "validUntilSlot": "533311894",
+        "kind": "partial",
+        "legs": [
+          {
+            "sourceIndex": 1,
+            "amountIn": "1000000",
+            "minOut": "950000"
+          },
+          {
+            "sourceIndex": 2,
+            "amountIn": "1000000",
+            "minOut": "950000"
+          }
+        ]
+      },
+      "preSlot": "533311819",
+      "postSlot": "533311847",
+      "preStateDigest": "d37227b81a6068140cd9d42ec88b3e9fae60906e31f8bffb1284e35ab8183b02",
+      "postStateDigest": "9ebead3390ea009f94c399eb87ce93645566d64628329489e6154aa73d9567fb",
+      "observedError": null,
+      "successfulSwapCpis": 2,
+      "receipt": {
+        "signature": "qZD3XGohwG9KT77TqZu3ZV8rKRahViK4XtxCBwB1XCjNMm3hPkqU3GbwQRKKffPAHRo5pF6angEJoWFakt5pK8t",
+        "slot": "533311844",
+        "mandate": "DBNpbTsz2ZnSHrxvSq2BVcku8v6jE9vNLoi2384i9A8j",
+        "kind": "partial",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "1993976",
+        "legs": [
+          {
+            "sourceIndex": 1,
+            "debit": "1000000",
+            "credit": "997491"
+          },
+          {
+            "sourceIndex": 2,
+            "debit": "1000000",
+            "credit": "996485"
+          }
+        ]
+      }
+    },
+    {
+      "name": "completePrefix",
+      "signature": "5DHYdhnDPna1vQFAd4jb9REUTz9URgW7TKnAuvVztFx9AZAhzEP9Nmbbp9XAk4hzqHXGqefkzWzwySP7pSaeRVas",
+      "mandate": "DBNpbTsz2ZnSHrxvSq2BVcku8v6jE9vNLoi2384i9A8j",
+      "slot": "533311878",
+      "bytes": 1033,
+      "signatures": 2,
+      "accountCount": 24,
+      "lookupTable": false,
+      "feeLamports": "10000",
+      "computeUnits": "44908",
+      "params": {
+        "expectedSequence": "1",
+        "validUntilSlot": "533311927",
+        "kind": "complete",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "amountIn": "2025000",
+            "minOut": "1923750"
+          },
+          {
+            "sourceIndex": 1,
+            "amountIn": "500000",
+            "minOut": "475000"
+          }
+        ]
+      },
+      "preSlot": "533311851",
+      "postSlot": "533311880",
+      "preStateDigest": "9ebead3390ea009f94c399eb87ce93645566d64628329489e6154aa73d9567fb",
+      "postStateDigest": "b9e46226289418b7cf7ef4fe13b2692b0cdbbdbc68ce85c82bd83ec4113c643c",
+      "observedError": null,
+      "successfulSwapCpis": 1,
+      "receipt": {
+        "signature": "5DHYdhnDPna1vQFAd4jb9REUTz9URgW7TKnAuvVztFx9AZAhzEP9Nmbbp9XAk4hzqHXGqefkzWzwySP7pSaeRVas",
+        "slot": "533311878",
+        "mandate": "DBNpbTsz2ZnSHrxvSq2BVcku8v6jE9vNLoi2384i9A8j",
+        "kind": "complete",
+        "sequenceBefore": "1",
+        "sequenceAfter": "2",
+        "raisedBefore": "1993976",
+        "raisedAfter": "4013907",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "2025000",
+            "credit": "2019931"
+          }
+        ]
+      }
+    }
+  ],
+  "reservedLamports": "80000"
+}

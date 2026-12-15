@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "programAddress": "FcVxh9fYcPxBZGogMw5FBBnenWLThpjrsskZNc6BmLEF",
+  "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+  "cli": {
+    "mandate": "DVJceyUJEkGNAUfp5hLRJMPvPpZNhc3xA6ME1msm2pkM",
+    "setup": {
+      "signature": "43diuo2EyEwAEcUf22w94MpvGcR2ixpYLuhfbCXdgXjKyWFpaE4ptNNjm3FsjGjzaZZgLKVR5BycDZpQa9oXQoM",
+      "slot": "533313999",
+      "bytes": 931,
+      "signatures": 1
+    },
+    "fills": [
+      {
+        "signature": "3qg7Vdf61tJH8izLyhrXinYEJcMuznVwfKQCuczQTuh8DFYnVxwc3JNnw6dtbayWL6bY3pmbYpXBgD3VyeQGMMen",
+        "slot": "533314019",
+        "mandate": "DVJceyUJEkGNAUfp5hLRJMPvPpZNhc3xA6ME1msm2pkM",
+        "kind": "partial",
+        "sequenceBefore": "0",
+        "sequenceAfter": "1",
+        "raisedBefore": "0",
+        "raisedAfter": "2992488",
+        "legs": [
+          {
+            "sourceIndex": 0,
+            "debit": "3000000",
+            "credit": "2992488"
+          }
+        ]
+      }
+    ],
+    "cancellation": {
+      "signature": "4XbAuc97s4dcd1BGxPxSxwgPVwMf88S3K4PALTwhZkMxoijd96EmpG4PmkYyLZ8d9mE2vA5pPcgAa1uafaQitSni",
+      "slot": "533314072"
+    },
+    "recoveries": [
+      {
+        "signature": "2fsRpLmaKva9ZHZ8875Mmf3WdD3YGRzRiX8d3YEzEN9g36NJvCp5htPpoYhimUxSVFdyEY68bcuw9VFHPSqqEkju",
+        "slot": "533314096",
+        "sourceIndex": 0,
+        "returned": "0"
+      },
+      {
+        "signature": "2BAEte3pSADwq5xVVGKNpMkfm2zcoG86ZuTZtfUgfQ4sn3HH8QEc3Dk8w9W4mGbWeSQeb2WHG5EqvjCqsxVukGjt",
+        "slot": "533314116",
+        "sourceIndex": 1,
+        "returned": "3000000"
+      }
+    ],
+    "relayer": "5ocX3RcFhvLVurFWWyDcsWrQeSstC9xjkXS67whqugmG",
+    "maxAttemptFeeLamports": "10000"
+  },
+  "stale": {
+    "signature": "25yLvFAPuxqukG3eCmV5xKhV951nMhXNoVkFC1eqYvD9t33SJr4qrU6vNu9F7geQyNq7XVDn1iB7b5b9Qia2ETbm",
+    "slot": "533314050"
+  },
+  "intentSha256": "b17b1a0d2c95e0365cfa04b88f05f13aad5176281b3ccc89ed40a2a1932b5d9b",
+  "ownerGrossLamports": "3612125",
+  "relayerFeesLamports": "20000",
+  "ownerRefundLamports": "1508950"
+}
