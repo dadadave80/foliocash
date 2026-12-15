@@ -1,4 +1,5 @@
-/** Test-validator genesis data only. Tokens, authorities and reserves are synthetic. */
+/** Isolated validator only. Synthetic actors with synthetic or copied public markets. */
+import type { LaunchCopy } from "./launch-copy";
 import { createHash } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -51,6 +52,7 @@ function token(mint: string, owner: string, balance: bigint) {
 }
 
 export type FixtureOptions = {
+  launchCopy?: LaunchCopy;
   ownerSourceAmount?: bigint;
   treasurySourceAmount?: bigint;
   ownerLamports?: bigint;
@@ -128,6 +130,34 @@ export async function fixture(dir: string, options: FixtureOptions = {}) {
     recipient,
   ])
     await genesis(id, SYSTEM_PROGRAM, Buffer.alloc(0));
+
+  if (options.launchCopy) {
+    const { accounts, registry, tableAddress } = options.launchCopy;
+    for (const a of accounts) {
+      const data = Buffer.from(a.data);
+      // The frozen ALT already contains these keys. Activate them at local
+      // genesis without changing the real membership, order or authority.
+      if (a.address === tableAddress) data.writeBigUInt64LE(0n, 12);
+      await genesis(a.address, a.owner, data, BigInt(a.lamports));
+    }
+    const ownerId = owner.publicKey.toBase58();
+    for (const s of registry.sources) {
+      await genesis(
+        deriveAta(ownerId, s.mint),
+        TOKEN_PROGRAM,
+        token(s.mint, ownerId, ownerSourceAmount),
+      );
+    }
+    return {
+      bootstrap,
+      owner,
+      planner,
+      relayer,
+      recipient,
+      registry,
+      treasury,
+    };
+  }
 
   const [config, bump] = PublicKey.findProgramAddressSync(
     [Buffer.from("amm_config"), Buffer.from([0, 1])],

@@ -17,6 +17,7 @@ import {
 } from "@solana/web3.js";
 import {
   CPMM_PROGRAM,
+  registryRoles,
   DEVNET_GENESIS_HASH,
   SYSTEM_PROGRAM,
   type AccountRead,
@@ -76,9 +77,19 @@ async function createHarness(options: LoopbackOptions, tmp: string) {
   const cpmm = resolve(
     process.env.FOLIOCASH_CPMM_ELF || ".tools/program-data/raydium-devnet.so",
   );
-  const program = resolve("target/test-program/fixture/foliocash.so");
+  const program = resolve(
+    options.launchCopy
+      ? "target/deploy/foliocash.so"
+      : "target/test-program/fixture/foliocash.so",
+  );
   const cpmmHash = sha(await readFile(cpmm)),
     programHash = sha(await readFile(program));
+  if (options.launchCopy)
+    assert.equal(
+      programHash,
+      options.launchCopy.programSha256,
+      "FolioCash executable does not match the signed launch",
+    );
   assert.equal(cpmmHash, CPMM_SHA256, "Run bash tools/fetch-cpmm.sh");
   const genesisDir = join(tmp, "genesis");
   const actors = await fixture(genesisDir, options);
@@ -350,17 +361,25 @@ async function createHarness(options: LoopbackOptions, tmp: string) {
       assert.equal((await account(ownerId)).owner, SYSTEM_PROGRAM);
     for (const id of [registry.programAddress, CPMM_PROGRAM])
       assert((await account(id)).executable);
-    const table = await lookup();
-    await submit(
-      "initialize",
-      bootstrap,
-      [],
-      buildInitializeRegistryInstruction(
-        registry,
-        bootstrap.publicKey.toBase58(),
-      ),
-      table,
-    );
+    const copy = options.launchCopy;
+    const table = copy
+      ? verifyLookupTableAccount(
+          await account(copy.tableAddress),
+          copy.tableAddress,
+          [registry.address, ...registryRoles(registry)],
+        )
+      : await lookup();
+    if (!copy)
+      await submit(
+        "initialize",
+        bootstrap,
+        [],
+        buildInitializeRegistryInstruction(
+          registry,
+          bootstrap.publicKey.toBase58(),
+        ),
+        table,
+      );
     assert.deepEqual(
       verifyRegistryAccount(
         await account(registry.address),

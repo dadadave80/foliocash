@@ -16,6 +16,7 @@ const leg = (
   minOut = String((BigInt(amountIn) * 9n) / 10n),
 ) => ({ sourceIndex, amountIn, minOut });
 type Fixture = Pick<Campaign, "registry" | "table" | "policies"> & {
+  legs?: GateInput["legs"];
   genesis: string;
   url: string;
   tmp: string;
@@ -51,7 +52,7 @@ export async function testGates(f: Fixture) {
       },
       prefix: { address: policies.prefix.address, creation: f.signatures[2] },
     },
-    legs: {
+    legs: f.legs ?? {
       patientOne: [leg(0, "100000000")],
       completeShortfall: [leg(1, "10000000"), leg(2, "20000000")],
       laterFailure: [

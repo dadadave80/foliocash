@@ -29,13 +29,20 @@ import {
 import { testGates } from "./validator-gates";
 import { measureSetup } from "../measure-setup";
 import { withLocalValidator } from "./loopback";
+import { loadLaunchCopy } from "./launch-copy";
+import { compareProbes, rehearse } from "./rehearsal";
 assert(
   process.argv.length === 2 ||
     (process.argv.length === 3 &&
-      ["--sdk-fixtures", "--gate-selftest"].includes(process.argv[2])),
+      ["--sdk-fixtures", "--gate-selftest"].includes(process.argv[2])) ||
+    (process.argv.length === 4 && process.argv[2] === "--launch-selftest"),
 );
 const exportSdk = process.argv[2] === "--sdk-fixtures";
-const gateSelftest = process.argv[2] === "--gate-selftest";
+const launchCopy =
+  process.argv[2] === "--launch-selftest"
+    ? await loadLaunchCopy(process.argv[3])
+    : undefined;
+const gateSelftest = !!launchCopy || process.argv[2] === "--gate-selftest";
 const receipts: Record<string, unknown>[] = [];
 const sha = (d: Uint8Array | string) =>
   createHash("sha256").update(d).digest("hex");
@@ -43,6 +50,7 @@ await withLocalValidator(
   {
     ownerSourceAmount: gateSelftest ? 2_000_000_000n : undefined,
     freezeTable: gateSelftest,
+    launchCopy,
   },
   async (h) => {
     const {
@@ -72,41 +80,55 @@ await withLocalValidator(
       amountIn: string,
       minOut = "0",
     ): ExecutionLeg => ({ sourceIndex, amountIn, minOut });
+    const rehearsal = launchCopy ? await rehearse(h) : undefined;
+    const pricing = rehearsal?.prices;
     async function setup(
       mode: "patient" | "complete_only",
       nonceHex: string,
-      caps: [string, string, string],
+      input:
+        | [string, string, string]
+        | NonNullable<typeof pricing>["templates"]["patient"],
       target = "750000000",
       surplus = "10000000",
     ) {
+      const { durationSeconds, ...fixed } = Array.isArray(input)
+        ? {
+            mode,
+            target,
+            surplus,
+            caps: input,
+            durationSeconds: "3600",
+            floors: [
+              { num: "9", den: "10" },
+              { num: "9", den: "10" },
+              { num: "9", den: "10" },
+            ] as MandateView["terms"]["floors"],
+          }
+        : input;
+      const terms: MandateView["terms"] = {
+        ...fixed,
+        expiresAtUnixSeconds: String(
+          BigInt(Date.now()) / 1000n + BigInt(durationSeconds),
+        ),
+      };
+      assert.equal(mode, terms.mode);
       const plan = buildCreateAndFundInstruction(registry, {
         owner: ownerId,
         planner: plannerId,
         recipient: gateSelftest ? ownerId : recipient,
         nonceHex,
-        terms: {
-          mode,
-          target,
-          surplus,
-          expiresAtUnixSeconds: String(BigInt(Date.now()) / 1000n + 3600n),
-          caps,
-          floors: [
-            { num: "9", den: "10" },
-            { num: "9", den: "10" },
-            { num: "9", den: "10" },
-          ],
-        },
+        terms,
       });
       await submit("fund-" + mode, owner, [], plan);
       const m = await state(plan.accounts[4].address);
       assert.equal(m.accounting.raised, "0");
-      assert.deepEqual(m.terms.caps, caps);
+      assert.deepEqual(m.terms, terms);
       for (const i of SOURCE_INDICES) {
         const vault = await account(
           deriveAta(m.address, registry.sources[i].mint),
         );
         assert.equal(vault.data.length, 165);
-        assert.equal(balance(vault), BigInt(caps[i]));
+        assert.equal(balance(vault), BigInt(terms.caps[i]));
       }
       return m;
     }
@@ -350,21 +372,26 @@ await withLocalValidator(
         assert.equal(results[2].vaultCredits[0], "0");
       }
     }
-    let patient = await setup("patient", "01".repeat(16), [
+    const defaultCaps: [string, string, string] = [
       "500000000",
       "500000000",
       "500000000",
-    ]);
+    ];
+    let patient = await setup(
+      "patient",
+      "01".repeat(16),
+      pricing?.templates.patient ?? defaultCaps,
+    );
     if (gateSelftest) {
-      const completeOnly = await setup("complete_only", "02".repeat(16), [
-        "500000000",
-        "500000000",
-        "500000000",
-      ]);
+      const completeOnly = await setup(
+        "complete_only",
+        "02".repeat(16),
+        pricing?.templates.completeOnly ?? defaultCaps,
+      );
       const prefix = await setup(
         "patient",
         "03".repeat(16),
-        ["500000000", "500000000", "500000000"],
+        pricing?.templates.prefix ?? defaultCaps,
         "40000000",
         "1000000",
       );
@@ -379,10 +406,14 @@ await withLocalValidator(
         SystemProgram.transfer({
           fromPubkey: owner.publicKey,
           toPubkey: gatePayer.publicKey,
-          lamports: 2000000n,
+          lamports: rehearsal?.transfer ?? 2000000n,
         }),
       );
+      let measured:
+        | Awaited<ReturnType<NonNullable<typeof rehearsal>["afterRecovery"]>>
+        | undefined;
       const report = await testGates({
+        legs: pricing?.legs,
         registry,
         table,
         planner,
@@ -395,6 +426,7 @@ await withLocalValidator(
         client: rpc,
         signatures,
         async afterProbes() {
+          const locked = await rehearsal?.portfolio();
           const active = await state(patient.address);
           await submit(
             "cancel-gate-patient",
@@ -404,6 +436,11 @@ await withLocalValidator(
           );
           for (const m of [patient, completeOnly, prefix])
             await close(await state(m.address));
+          if (rehearsal && locked)
+            measured = await rehearsal.afterRecovery(
+              gatePayer.publicKey.toBase58(),
+              locked,
+            );
           const { exercise } = await import("../cli-loopback");
           const client = await exercise({ ...h, relayer: gatePayer }, true);
           return client.rows
@@ -411,11 +448,30 @@ await withLocalValidator(
             .map((r) => r.signature);
         },
       });
+      if (rehearsal) {
+        assert(measured);
+        compareProbes(rehearsal.prices, report.rows);
+        const payer = await rpc.getAccount(gatePayer.publicKey.toBase58(), {
+          commitment: "finalized",
+        });
+        assert(payer && BigInt(payer.lamports) === rehearsal.walletRent);
+      }
       console.log(
         JSON.stringify(
           {
-            scope:
-              "Isolated loopback transaction and journal self-test. Synthetic accounts. No devnet execution.",
+            scope: launchCopy
+              ? "Isolated validator with copied public market accounts, synthetic inventory and rebased lookup activation. No devnet execution."
+              : "Isolated loopback transaction and journal self-test. Synthetic accounts. No devnet execution.",
+            launch: launchCopy
+              ? {
+                  slot: launchCopy.slot,
+                  sha256: launchCopy.sha256,
+                  measured,
+                  market: rehearsal?.market,
+                  rent: rehearsal?.rent,
+                  remainingAfterCli: rehearsal?.walletRent.toString(),
+                }
+              : undefined,
             genesis,
             localProgramSha256: programHash,
             devnetCpmmSha256: cpmmHash,

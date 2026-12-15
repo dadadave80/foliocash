@@ -1,14 +1,14 @@
 {
   "scope": "Local Chromium and disposable validators with a test signer, injected authentication and synthetic references",
-  "checkedAt": "2026-12-15T03:52:32.838Z",
+  "checkedAt": "2026-12-15T08:55:19.770Z",
   "flows": [
     {
       "mode": "patient",
-      "genesis": "H42BRJzmyb7qi9JLJRQJz2W8FJtcXYBk3A92Q8rGd5hx",
+      "genesis": "EnfdiKyWqPka3rqgZD6cC7wdqHThDv8U8D4MB9S53T4E",
       "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
       "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
       "starter": {
-        "signature": "2eDNArRU186gsVFAngHmNiye5v722JvLbFiwpFjgbRcynRF1UqbjoakpbBvKuUJwm4UzDe4eLjSq8hLTEk6G74iK",
+        "signature": "3DeyAHaX72mt4WBbh57BHmhxS5QG3iVHqyxSZ4j2DGQoZAgqwUPfPiNNcivFwiUTUkQ7tsfj22Lbs7xN3yFLhThX",
         "slot": "16",
         "stage": "finalized"
       },
@@ -26,34 +26,34 @@
       "ownerCashAfter": "0",
       "settlementBefore": "0",
       "settlementAfter": "99748010",
-      "closedAt": 1797305874789,
+      "closedAt": 1797324041345,
       "outage": {
-        "startedAt": 1797305874790,
-        "pausedAt": 1797305884793,
-        "restoredAt": 1797306479958,
+        "startedAt": 1797324041345,
+        "pausedAt": 1797324051753,
+        "restoredAt": 1797324646919,
         "staleReads": [
-          1797305883150,
-          1797305893606,
-          1797305914039,
-          1797305954355,
-          1797306034934,
-          1797306195119,
-          1797306355239
+          1797324050134,
+          1797324060571,
+          1797324081200,
+          1797324121329,
+          1797324201694,
+          1797324361771,
+          1797324522353
         ],
-        "observedHeartbeats": 64,
-        "maxHeartbeatAgeMs": 9149,
-        "firstSlot": "92",
-        "lastSlot": "2193",
+        "observedHeartbeats": 62,
+        "maxHeartbeatAgeMs": 9555,
+        "firstSlot": "93",
+        "lastSlot": "2195",
         "signedOrReserved": "0",
         "raised": "0"
       },
-      "attemptCreatedAt": 1797306676060,
-      "finalizedBy": 1797306691266,
-      "restartAt": 1797306691282,
+      "attemptCreatedAt": 1797324843021,
+      "finalizedBy": 1797324858404,
+      "restartAt": 1797324858466,
       "receipt": {
-        "signature": "5CWZKYJC7zDGogFGVg8TQ9ThoCQLF9HrkhHMHCEYbbNo7wMWm2T5mLvmzg3gecW3X9zoHXHC7DuomiY2XPDHTsuj",
-        "slot": "2876",
-        "mandate": "4YDrJTpbNFYddcdygYp7yBLuVwANsp55AbQFB4rAuKCq",
+        "signature": "qDBjM79zJ22KZiuR6ojHogZHxVoKn4netZZPim1baYRFRot41JRABxSnFheVGXwrHKTdJvqm1fqm4LEBuSPURib",
+        "slot": "2877",
+        "mandate": "9B8B97PJtnACXqx45KFnrcuxyBX8Yt2vogNRC7CviZN9",
         "kind": "partial",
         "sequenceBefore": "0",
         "sequenceAfter": "1",
@@ -68,14 +68,14 @@
         ]
       },
       "mandate": {
-        "owner": "DrUxfqs1JWV1ricrr7E5SHn6rni5RVw4avzwjsSeLLbW",
-        "planner": "F4CrYzq1CHxNHiyJNJgXt37nTshKmQP6kY6ySNxuCXPP",
-        "recipient": "8k9tdgEPUdjfZ7m2chaSeRb99XYRsbKQJkjgwErqwczj",
-        "nonceHex": "2f1de7d12d26a849c5d631248983ce1d",
+        "owner": "3NKGLuUtkuh4CjtVpQ7JF8JXrD8eWsJrEcqJBZhioNaK",
+        "planner": "EbJBTYh3yMg8TfXCBDQ5QwYc8otdFL44eN11m14Vtq8w",
+        "recipient": "9i8QNrvjpCo33G347yHJ81msgUC6RMHx2zZsgNoJHExp",
+        "nonceHex": "ca9b5206f44e2f79f7a4938f769edb19",
         "terms": {
           "target": "750000000",
           "surplus": "7500000",
-          "expiresAtUnixSeconds": "1797309473",
+          "expiresAtUnixSeconds": "1797327639",
           "mode": "patient",
           "caps": [
             "100000000",
@@ -97,10 +97,10 @@
             }
           ]
         },
-        "address": "4YDrJTpbNFYddcdygYp7yBLuVwANsp55AbQFB4rAuKCq",
+        "address": "9B8B97PJtnACXqx45KFnrcuxyBX8Yt2vogNRC7CviZN9",
         "programAddress": "9SDDGJyYVoqZ7ufMGzkpV1WNa5weAURKBEZYt8dehAMu",
         "bump": 255,
-        "recipientAta": "7nUdcfhqWjZAVW39krCFrg3qwC67x27gg5GZK7AK66PS",
+        "recipientAta": "4dqukNjAuinjyfCEuR6J2WxFLdw5fpsHj4D29xJ4uvsh",
         "registryAddress": "HfkeGqxor3J3JazAJT6fWgnJnbVJHBK8rHg4fzfaMjdY",
         "registryHash": "7889305cecbabcefe34d055d1bff04bc53d87b97322256d257cb2f6112df30f6",
         "accounting": {
@@ -121,20 +121,20 @@
       ],
       "ownerTransactions": [
         {
-          "signature": "27WVyuHGyHQ5L2buXAXvMx1eYipRYRJc7A1PGg37JL5f6RrN7rkJmmcHferfKnzncNohYDUbzGUefibvepqehyiE",
+          "signature": "ftLexgKxZT1RifUPjxevbFh9RT6ha5nf6hMAtFNnmYrDomoWzxu7hwSLknwAuLFeiHDZGdS13tTyjR2ay2aCWze",
           "slot": "92",
           "bytes": 933,
           "stage": "finalized"
         },
         {
-          "signature": "3PaFyoL9P42wnSPrhvSXuQJdEK92ome8oXTXdNPAWs97CjSNkUQFdjwKQTGkSHDfjajmpfdcmTwQzzuE53NLn5W8",
-          "slot": "2931",
+          "signature": "HbTPYDFTtDJmsvjxig8hrHocY3ki4LTTfRwA3rRjCvaymNpw47LPWAUVbWCSwA9G7GH8RNWt3Xf6Kv1F9CgMzML",
+          "slot": "2933",
           "bytes": 259,
           "stage": "finalized"
         },
         {
-          "signature": "319M57rb9MTT3ebbAA4FTNKnnEPVzvQ5z4vx4NUyZiSpJwYXLWMvWGkpeja4fSwjwPkxqjU6vz5NTqCbfo3mQzJC",
-          "slot": "2957",
+          "signature": "4geNFjVnGuyVuAy9JoTEuGhhcYfbJgGfd3XrLLQ3J8TEKmusMGFUcUXRuAGRUmZUMb3GpmkSMfs2uLzMTnoSmLTF",
+          "slot": "2959",
           "bytes": 492,
           "stage": "finalized"
         }
@@ -142,11 +142,11 @@
     },
     {
       "mode": "complete_only",
-      "genesis": "Ga3paEcy9jHNsqS2ttyRtbDCpKsgRWBSJ9UfFAE5GX84",
+      "genesis": "G3agu8DRZZbUoJWesvDnUf55CyT3xnnDBJ7LniSWgqJc",
       "programHash": "5fd40907f344740c5c22ed3bbc49b850f159fc4926662244dbf5e62d03e010bb",
       "cpmmHash": "30a9273dda17d7b3513889af1dab1185d9facc4756a6edf36c42f30ba228d8d1",
       "starter": {
-        "signature": "yDwew5ZTfMDudD8czMp2YREiUUxiM7TSTmzgFDg5j6dvA63wu1A2RXsGwgmPyr6Fi48kAE1tz7iB35JLrus2oEK",
+        "signature": "31ySfnfb6SWLuwW3wuD3H1zpZJHVYLTXraAPpgCKFX5yVoEAw39sJpxGUEZfD17NLugMG9qQTQgvHn8cRT2o48C",
         "slot": "16",
         "stage": "finalized"
       },
@@ -164,14 +164,14 @@
       "ownerCashAfter": "700000000",
       "settlementBefore": "0",
       "settlementAfter": "700000000",
-      "closedAt": 1797306727199,
-      "attemptCreatedAt": 1797306736081,
-      "finalizedBy": 1797306751122,
-      "restartAt": 1797306751333,
+      "closedAt": 1797324894204,
+      "attemptCreatedAt": 1797324902962,
+      "finalizedBy": 1797324918100,
+      "restartAt": 1797324918237,
       "receipt": {
-        "signature": "gredDZXRU5zoBofBrpngZT7p9e1bKkKb4SewtqvpiVF49MQK1uhtYRzizdVwSwibEhHV1AERZiQdiK67uQSc7Sa",
+        "signature": "AirsKmAuBxcgi7wNbPFFg7sAKMMkGanTZhwKW39LY7FeQ7pdMkCw1dFDnBt44CgZmMB8Nr4RkkEQJayx2CVaTyi",
         "slot": "123",
-        "mandate": "B11SavBvTe4qYh8GeVSg6EZ7ZMT79tXz3TcyQTPQ64gr",
+        "mandate": "CCCw3Q7xcFkmPkPDtFKiCjp39tq7C2B1h171mYzU6L6J",
         "kind": "complete",
         "sequenceBefore": "0",
         "sequenceAfter": "1",
@@ -196,14 +196,14 @@
         ]
       },
       "mandate": {
-        "owner": "49ZufHAtrUaSBtNYiNEUQJ3bPrUKxPepcKrrSr4D6AH5",
-        "planner": "f1ESuhdcpnaGfPZU4tr1fX16Zv4xFkxq4JymdajiYbP",
-        "recipient": "49ZufHAtrUaSBtNYiNEUQJ3bPrUKxPepcKrrSr4D6AH5",
-        "nonceHex": "bfba0d4f4fe6a19d3b78cb0bee816205",
+        "owner": "Dk6UxLgZQtNntMfQTLSJupaTokrTH6vgW5et6JSvkfkp",
+        "planner": "6TW2fR4nAoZ8E7TS4kzrPf3VbXakQuCfG53iw7Euua8Q",
+        "recipient": "Dk6UxLgZQtNntMfQTLSJupaTokrTH6vgW5et6JSvkfkp",
+        "nonceHex": "cec8e95d4e951dc226700b607b03e168",
         "terms": {
           "target": "700000000",
           "surplus": "7000000",
-          "expiresAtUnixSeconds": "1797310325",
+          "expiresAtUnixSeconds": "1797328492",
           "mode": "complete_only",
           "caps": [
             "300000000",
@@ -225,10 +225,10 @@
             }
           ]
         },
-        "address": "B11SavBvTe4qYh8GeVSg6EZ7ZMT79tXz3TcyQTPQ64gr",
+        "address": "CCCw3Q7xcFkmPkPDtFKiCjp39tq7C2B1h171mYzU6L6J",
         "programAddress": "9SDDGJyYVoqZ7ufMGzkpV1WNa5weAURKBEZYt8dehAMu",
-        "bump": 252,
-        "recipientAta": "2yM7LpCcc44pp7LA7mc213pJusr9mXb7P3s7bYLx6AKk",
+        "bump": 253,
+        "recipientAta": "42AYGp2HsBRZAdquvjUZ692f5zXcRA7D8Z9eM8n5viq3",
         "registryAddress": "HfkeGqxor3J3JazAJT6fWgnJnbVJHBK8rHg4fzfaMjdY",
         "registryHash": "7889305cecbabcefe34d055d1bff04bc53d87b97322256d257cb2f6112df30f6",
         "accounting": {
@@ -249,25 +249,25 @@
       ],
       "ownerTransactions": [
         {
-          "signature": "5x5WGRmYjRuRUkq4pDNiNz6D8NocrbLWSUiMvXVdSJ5dqJPPaD3tVaLydibREaJPw2gwmtCYNS89553ib1R9Jhn8",
+          "signature": "4Nyb61nC5mBC76WLaNRAirxLB4CMjawa2MPrUh3xzHTWn3rcjpfMe4ned5F1rCd6q2faTCu2VGJuvaqBySnfRfYn",
           "slot": "92",
           "bytes": 901,
           "stage": "finalized"
         },
         {
-          "signature": "haNvZoNQqdwSMYoJYdf3oQA8HCBTfTCcw13Yvrx5dWtE3oMgMPix13B8eLTSB1Fe6YXa4tTvxqH489ty9oZg2qj",
+          "signature": "4e9wdTw24T8hyc29SX5EwRSsJh72av6xBBYYLuzaF9BCtXUD6y6EzTmi4M8t9EhwbQ6D96XmPYjacEZQx51jUhze",
           "slot": "178",
           "bytes": 492,
           "stage": "finalized"
         },
         {
-          "signature": "492cYdCG455JYPvXh7BPv1hZH7HDm6VC2KraxdqCcxXGvZoqKtrwF97ynr9E3eNPohiCwgWwF7FQShvRb3mS2LRo",
-          "slot": "179",
+          "signature": "4WuMj8qLMXWDX2SsRAeRsEGztKEBMigJD53v8RwHu8edMFf1iGxQZ1wPczR1V9swduVDPEGBt2KHsCD3utcySPSx",
+          "slot": "178",
           "bytes": 492,
           "stage": "finalized"
         },
         {
-          "signature": "4C9kN1KsAa6fVnE1xWT7tYMTddnZT3H5atUSh48YV1AjPoqpVTpNBLkvnwPPmt73Z9xhHA7ngYMChUmxazGcL569",
+          "signature": "2CxH61D8Q1yrEeDz1rAv4tMuQ9wHpL8c19o1rhDi5zo8Xn7nvLNZJ18M28bQwXgkbueAwcUvoXf2f5vzqxGn9d8p",
           "slot": "179",
           "bytes": 492,
           "stage": "finalized"

@@ -21,10 +21,7 @@
     {
       "id": "G1",
       "status": "blocked",
-      "evidence": [
-        "artifacts/program-local.json",
-        "artifacts/cli-local.json"
-      ],
+      "evidence": ["artifacts/program-local.json", "artifacts/cli-local.json"],
       "observed": "Local SBF sold from a mandate PDA to a separate beneficiary. The independent CLI journal contains finalized loopback transactions. Three registered Raydium pools and the frozen lookup table were verified on devnet.",
       "remaining": [
         "A finalized devnet sale from dedicated custody with a separately owned payout"
@@ -35,9 +32,10 @@
       "status": "blocked",
       "evidence": [
         "artifacts/program-local.json",
-        "artifacts/transaction-capacity.json"
+        "artifacts/transaction-capacity.json",
+        "artifacts/launch-rehearsal-local.json"
       ],
-      "observed": "Signed local one-, two- and three-leg transactions fit with a lookup table. With a shared AMM config the signed three-source batch measured 1249 bytes legacy, 1251 bytes v0 and 634 bytes v0 with a lookup table. Only the last fit.",
+      "observed": "Signed local one-, two- and three-leg transactions fit with a lookup table. With a shared AMM config the signed three-source batch measured 1249 bytes legacy, 1251 bytes v0 and 634 bytes v0 with a lookup table. Only the last fit. With a copy of the frozen table and the deployed program binary, an isolated validator reproduced the 634-byte Complete batch and all eight projected outcomes.",
       "remaining": [
         "Confirm full signed live transaction sizes, compute and finalization on the approved frozen table"
       ]
@@ -114,9 +112,7 @@
     {
       "id": "G8",
       "status": "blocked",
-      "evidence": [
-        "artifacts/release-manifest.json"
-      ],
+      "evidence": ["artifacts/release-manifest.json"],
       "observed": "The local package includes setup instructions, separate evidence records, four labelled previews and a recording script.",
       "remaining": [
         "Separately authorized public repository, working app, hosted CI, actual devnet recording, public access checks and final human review"

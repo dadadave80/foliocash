@@ -1,5 +1,6 @@
 import { checkPreflight } from "./opening";
 import { setupEvidence } from "./setup";
+import { rehearsalEvidence } from "./rehearsal";
 export { checkPreflight } from "./opening";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -95,7 +96,7 @@ export const localReferences = {
     "hosting-gate",
   ],
   G1: ["program-local", "cli-local"],
-  G2: ["program-local", "transaction-capacity"],
+  G2: ["program-local", "transaction-capacity", "launch-rehearsal-local"],
   G3: [
     "service-local",
     "browser-local",
@@ -302,6 +303,7 @@ export async function validatePackage() {
   });
   probe.parse(json("artifacts/public-devnet-probe.json"));
   const program = programEvidence(json("artifacts/program-local.json"));
+  await rehearsalEvidence(json("artifacts/launch-rehearsal-local.json"));
   matchFiles(program.program.sourceSha256);
   ensure(
     program.program.sha256 === release.localProgram.sha256 &&
