@@ -18,6 +18,10 @@ Open the [planner](https://foliocash.up.railway.app/planner) and choose **Sign i
   </picture>
 </a>
 
+## Demo video
+
+[Watch the 3-minute demo](https://youtu.be/bmLxsw3YlFE)
+
 ## How CoinGecko API is used
 
 [Data by CoinGecko API](https://www.coingecko.com/en/api). The worker calls the API server-side with the Analyst key in the `x-cg-pro-api-key` header. The key never reaches the browser.
