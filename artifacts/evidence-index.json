@@ -14,8 +14,8 @@
     },
     {
       "path": "artifacts/acceptance.json",
-      "bytes": 5944,
-      "sha256": "8f45b08f85c2ac94c570ad9d4c5e62a498fbc12f8fe5a222a3b1f84cd1d51d89"
+      "bytes": 6113,
+      "sha256": "cb20853d62740ea0c4898df609cedfb2fbc68c9c6d854661e5bd46faef795264"
     },
     {
       "path": "artifacts/bootstrap-local.json",
@@ -29,8 +29,8 @@
     },
     {
       "path": "artifacts/browser-local.json",
-      "bytes": 8568,
-      "sha256": "86c459abc81ff6e6b7690301b60ed078be6727515218e04666ba52712b2c6842"
+      "bytes": 8567,
+      "sha256": "df944d133f0e8cb01a857c9fa9f012d42e78e83011d1624b28f4ad639b21f374"
     },
     {
       "path": "artifacts/cli-local.json",
@@ -83,14 +83,19 @@
       "sha256": "4e213541ec1036ecf038faeaecb94bfb2ead01a37a372ed8e134f6785a5bce01"
     },
     {
+      "path": "artifacts/launch-rehearsal-local.json",
+      "bytes": 21758,
+      "sha256": "166196990ee61bea0f5140285b2f6ee7b9aa2756bbc0471a88fee687fb3510c8"
+    },
+    {
       "path": "artifacts/preflight.json",
       "bytes": 5360,
       "sha256": "2961552d9c80aac6d84fd8b11b116230b12d9f9b09dac35aba471b92aed58537"
     },
     {
       "path": "artifacts/program-local.json",
-      "bytes": 40542,
-      "sha256": "392f8069e22b431de8bde79c1c2b42b19183699f2cf6ce3c247a7b6786b5b8d8"
+      "bytes": 40960,
+      "sha256": "a4f43a9995d1bbc025c86af9d0ba8a11e9ad68831e53ed704c9dd1821d7a1cde"
     },
     {
       "path": "artifacts/proof-status.json",
@@ -105,7 +110,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "b611b5a5dae6750357c5c4e1e3dce91b6cc69c13de5d36536421bed02fadf7f3"
+      "sha256": "ca682b8c7760b5a33496c0c3a7d949d73eecc6bc1418877a5b37e20ce61497ab"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -189,8 +194,8 @@
     },
     {
       "path": "docs/program-tests.md",
-      "bytes": 28579,
-      "sha256": "5e567bde404c03b2236d938b226a5fa6e3483134e44050e7db5e9f5db9d491d5"
+      "bytes": 31310,
+      "sha256": "3df8eb0b9cabe6648bbc92fd97fb5e7509501e4e12fad2d60d435d05aad28d23"
     },
     {
       "path": "docs/protocol-v1.md",
@@ -224,7 +229,7 @@
     }
   ],
   "source": {
-    "sha256": "bb4fd13afd3518aa4d40ff94e6df02433d2cdb0d95fbc4f8397fad2462ffb794",
-    "files": 357
+    "sha256": "21c6940ec1679c26317ff78138a5dfd57ad1f5798ff82bad6ab46d0dd5895ad1",
+    "files": 363
   }
 }

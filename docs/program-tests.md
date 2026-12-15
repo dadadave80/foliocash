@@ -51,7 +51,7 @@ Run `bun --no-env-file run test:browser:validator` for the short test inside the
 
 In Patient, the owner confirmed a different recipient and protected B and C. One 933-byte v0 setup funded A. With Chromium closed, a single swap credited 99.748010 Test USD to the recipient and left owner cash unchanged. In Complete, one 901-byte v0 setup funded all three sources. A single three-leg batch credited 700.000000 Test USD to the owner. In both cases the worker started the attempt after browser shutdown and finalized before reopening. The restored browser verified the original funding and receipt links. After the private service stopped, the owner cancelled Patient and recovered all remaining inventory from both mandates. Real Privy sign-in and wallet prompts require a separate live check.
 
-In the extended Patient run, Chromium was closed for 816.493 seconds. The test supplied stale reference prices for 605.168 seconds. The first observed pause preceded restoration by 595.165 seconds. The scheduler made 7 stale reads, the test observed 64 distinct heartbeats, and no execution position was reserved or signed. The mandate remained unchanged from local slot 92 through 2193. With no WebSocket, browser or API wake-up, scheduled polling created the attempt 196.102 seconds after fresh prices returned. These measurements cover a local validator and a synthetic provider outage. They do not establish hosted availability.
+In the extended Patient run, Chromium was closed for 817.121 seconds. The test supplied stale reference prices for 605.574 seconds. The first observed pause preceded restoration by 595.166 seconds. The scheduler made 7 stale reads, the test observed 62 distinct heartbeats, and no execution position was reserved or signed. The mandate remained unchanged from local slot 93 through 2195. With no WebSocket, browser or API wake-up, scheduled polling created the attempt 196.102 seconds after fresh prices returned. These measurements cover a local validator and a synthetic provider outage. They do not establish hosted availability.
 
 ## Interrupted upload
 
@@ -118,6 +118,35 @@ At 08:31 UTC on 15 December, reserve slot 533282764 showed 5,000 units of each s
 The examples would lock 9.2 A, 7.7 B and 5.2 C. At the observed prices they would sell 8.025 A, 5 B and 3.05 C for 16.032922 Test USD. With the launch base fee of 5,000 lamports and observed deposits, the gross owner allowance is 19,895,075 lamports. It covers three setups at 4,351,600 each, one cancellation and nine recoveries at 759,475 each. This reserves every possible account deposit without relying on a refund. The eight execution attempts have a separate 80,000-lamport ceiling. The additional CLI payment, its stale probe and fee-payer funding are outside this estimate.
 
 This calculation uses manual enforcement examples. It neither ranks a benchmark portfolio nor establishes that a trade, failure or recovery took place. Recheck the amounts before requesting authorization. Resolve each relative duration to an absolute expiry once and review the precise signed terms and fee limits before proceeding.
+
+### Isolated rehearsal with copied markets
+
+The [local transcript](../artifacts/launch-rehearsal-local.json) starts from 19 public accounts read at finalized devnet slot 533289113. It uses the reviewed FolioCash binary and pinned Raydium executable, a separate local genesis and synthetic actors. No operator balance or key was imported. The frozen lookup table retains the same 23 addresses in the same order. The test changes only its last extension slot to zero so the table can activate on the new ledger. Token supplies in the copy do not describe the synthetic inventory.
+
+Eight local executions matched the projection, including zero committed credit after the two-swap shortfall, the later swap failure and both early rejections. The three-leg Complete transaction fit in 634 bytes with the frozen lookup table. Each of the three CLI setups used one owner signature and 899 bytes. These are local legacy setup messages. The unsigned web measurements above use v0.
+
+| Isolated result | Measured value |
+| --- | ---: |
+| Cash credited before the separate CLI exercise | 16.032922 Test USD |
+| Returned inventory after nine vault closures | 1.175 A, 2.7 B, 2.15 C |
+| Owner gross including 13 fees | 31,231,880 lamports |
+| Refunded vault deposits | 18,353,520 lamports |
+| Net owner cost excluding separate payer funding | 12,878,360 lamports |
+| Dedicated payer funding plus separate fee | 990,880 + 5,000 lamports |
+| Payer balance after eight cases and two CLI attempts | 890,880 lamports |
+
+The local validator charged higher deposits than devnet. Use current devnet reads for any funding decision. The rehearsal validates local effects and does not count as a devnet fill, grant or wallet prompt.
+
+To reproduce, first run the read-only capture with the signed launch and independently pinned operator identities. Write the output to a new private file. The capture needs the devnet RPC and public pins only. It never needs a signing key. Keep the raw base64 dump outside version control and evidence exports.
+
+```sh
+umask 077
+set -C
+bun run devnet:capture-rehearsal > .tools/program-data/launch-market-v1.json
+shasum -a 256 .tools/program-data/launch-market-v1.json
+```
+
+Transfer only the public copy, matching source and dependencies, reviewed program at `target/deploy/foliocash.so` and pinned Raydium ELF to the isolated environment described above. Verify the digest against the capture. Run `bun --no-env-file run test:launch:validator "$REVIEWED_COPY_SHA256"` with the approved digest. The [replay checker](../tools/evidence/rehearsal.ts) reconstructs projected sales from the recorded local market and checks them against the ordered receipts, owner balances and fees. Local test identities and slots will vary.
 
 ### Execution and independent verification
 

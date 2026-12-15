@@ -18,7 +18,7 @@
 | T03 extraction | Proof | verified | [Probe](../artifacts/extraction-probe.json) at 8ca7cc1 passed two theorems, axiom audit and kernel replay | None locally | Maintain translated route |
 | T04 markets | Lead + operations review | verified | [72 deployment receipts](funding.md), [21 devnet setup receipts](../artifacts/bootstrap-manifest.json), registry at 533268736, independent history and balance checks | No blocker for setup | Preserve the signed launch and journals |
 | T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy, formatting and exact executable readback | Devnet custody journey | Verify actual source funding, cancellation and recovery |
-| T06 execution | Program + SDK review | in review | [Eight local probes](../artifacts/program-local.json), 21 gate tests, [34 signed layouts](../artifacts/transaction-capacity.json), [devnet projection](program-tests.md#read-only-sizing) and 39 sizing assertions | Dedicated mandates and probe authorization | Recheck the read-only projection before any signing |
+| T06 execution | Program + SDK review | in review | [Eight local probes](../artifacts/program-local.json), 21 gate tests, [34 signed layouts](../artifacts/transaction-capacity.json), [devnet projection](program-tests.md#read-only-sizing), [eight isolated launch cases](program-tests.md#isolated-rehearsal-with-copied-markets) and 23 copy and replay tests | Dedicated mandates and probe authorization | Recheck the read-only projection before any signing |
 | T07 SDK | SDK + independent review | in review | 38 tests, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
 | T08 references | Data + independent review | verified | 14 tests, 214 assertions, [sponsor coverage](preflight.md), [fixed production mappings](../config/benchmarks.json) and a subsequent live read | Freshness required at each use | Retain the launch factors and recheck quota |
 | T09 planner | Data + SDK review | in review | 36 tests, 3,092 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
@@ -30,6 +30,14 @@
 | T15 acceptance | Lead + evidence review | in review | [44 indexed files and 357 source inputs](../artifacts/evidence-index.json) at a400ef0, 427 Bun tests with 12,774 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 09:08 the local verification of source 39c50f7 passed for 45 evidence files and 363 source inputs. The full release check exited 1 with G0 through G8 blocked. The combined suite passed 450 tests across 55 files with 12,900 assertions. After linking the local replay to G2, all 32 focused evidence tests passed. TypeScript, scoped formatting, 286 local links and whitespace passed. No configured secret matched across 405 candidate files.
+
+At 09:07 the baseline and both journal runs exited successfully on three new ledgers. The [baseline transcript](../artifacts/program-local.json) covers 22 Mollusk tests, 25 validator operations, eight journal cases and 53 source hashes. The [isolated launch replay](../artifacts/launch-rehearsal-local.json) matched all eight small cases using the reviewed binary. The four successes credited 16.032922 Test USD before the separate CLI exercise. Thirteen owner operations cost 31,231,880 local lamports gross and returned 18,353,520 from vault closures. The separate payer covered eight attempts and two CLI operations and retained its local rent. Live costs and funded mandate results remain unverified.
+
+Independent review reproduced the gross, net, cash and recovered source amounts and found two omissions in the evidence checks. Exact lookup order and cross-transaction chronology now have regression coverage. The 23 copy and replay tests passed with 126 assertions.
+
+At 08:55 the [extended local browser check](program-tests.md) passed in both modes. During 605.574 seconds of stale prices, seven reads and 62 observed heartbeats produced zero reservations. Scheduled polling resumed without Chromium, credited 99.748010 Test USD in Patient and a separate Complete run credited 700.000000. All six vaults were recovered after stopping the private service. Both identities and prices were supplied by the test.
 
 At 08:51 local evidence validation passed for a400ef0 with 44 indexed files and 357 source inputs. The full release command correctly exited 1 with G0 through G8 open. An isolated source export with no local configuration installed 476 packages from the frozen offline cache. TypeScript, the production Next.js build and all 23 Chromium journeys passed. Lifecycle scripts were disabled. This export test did not check history-dependent proof provenance.
 
@@ -88,6 +96,10 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
 ## Devnet and provider evidence
+
+### 15 December 2026 at 08:56 UTC
+
+A read-only capture verified the signed launch and read 19 public accounts together at finalized slot 533289113. The private account dump has SHA-256 `b58df4106fb800dcc7e8e0d85f7c6eb09a55edff7ef8f96679db70c842ed587b`. Its raw bytes stay out of Git. The copy supports the local rehearsal only. No wallet was opened and no devnet transaction was signed.
 
 ### 15 December 2026 at 08:12 UTC
 
