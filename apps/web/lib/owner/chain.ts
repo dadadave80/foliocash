@@ -50,10 +50,10 @@ export async function readWalletTokens(
   const mints = [...r.sources.map((s) => s.mint), r.settlementMint];
   const atas = mints.map((mint) => deriveAta(owner, mint));
   const { accounts, contextSlot } = await rpc.getMultipleAccounts(
-    [r.address, ...atas],
+    [r.address, owner, ...atas],
     { commitment: "finalized" },
   );
-  const [raw, ...tokens] = accounts;
+  const [raw, wallet, ...tokens] = accounts;
   ensure(
     raw &&
       tokens.length === 4 &&
@@ -61,6 +61,15 @@ export async function readWalletTokens(
       verifyRegistryAccount(raw, r.address, r.programAddress).registryHash ===
         r.registryHash,
     "Couldn’t verify the devnet markets.",
+  );
+  ensure(
+    wallet === null ||
+      (wallet &&
+        wallet.address === owner &&
+        wallet.contextSlot === contextSlot &&
+        !wallet.executable &&
+        wallet.owner === SYSTEM_PROGRAM),
+    "Couldn’t verify the devnet SOL balance.",
   );
   const amounts = atas.map((address, i) => {
     const a = tokens[i];
@@ -77,7 +86,12 @@ export async function readWalletTokens(
       mint: mints[i],
     }).amount;
   });
-  return { contextSlot, sources: three((i) => amounts[i]), cash: amounts[3] };
+  return {
+    contextSlot,
+    nativeLamports: wallet?.lamports ?? "0",
+    sources: three((i) => amounts[i]),
+    cash: amounts[3],
+  };
 }
 
 function clockTime(account: AccountRead | null, slot: string) {

@@ -9,6 +9,8 @@ import type {
 } from "@foliocash/contracts";
 import { api, assertSameDeployment, sameDeployment } from "../lib/api";
 import {
+  currentDraft,
+  savedDraft,
   defaults,
   DraftSchema,
   LimitsSchema,
@@ -33,9 +35,6 @@ import { CashRequestForm } from "./CashRequestForm";
 import { DirectHoldings, PortfolioTable } from "./PortfolioTable";
 import { PlanComparison } from "./PlanComparison";
 
-const currentDraft = (address?: string) =>
-  "foliocash.current." + (address || "visitor");
-
 function emptyWalletHint(p: Portfolio) {
   if (p.grant) {
     switch (p.grant.progress.stage) {
@@ -56,7 +55,7 @@ function emptyWalletHint(p: Portfolio) {
 }
 
 function Workspace() {
-  const { ready, account, delayed } = useWallet();
+  const { ready, account, delayed, walletOnly } = useWallet();
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(defaults);
   const [draftReady, setDraftReady] = useState(false);
@@ -72,7 +71,7 @@ function Workspace() {
     recipient: string | null;
   } | null>(null);
   const pQuery = useResource(
-    account?.address ?? null,
+    walletOnly ? null : (account?.address ?? null),
     () => api.portfolio(account!),
     "Couldn’t load balances for this wallet. Retry or check service status.",
     30_000,
@@ -132,7 +131,9 @@ function Workspace() {
         (account
           ? sessionStorage.getItem(currentDraft(account.address))
           : null) ||
-        localStorage.getItem("foliocash.draft");
+        localStorage.getItem(
+          savedDraft(walletOnly ? account?.address : undefined),
+        );
       if (value) {
         const parsed = DraftSchema.safeParse(JSON.parse(value));
         if (parsed.success) {
@@ -161,7 +162,7 @@ function Workspace() {
     // Before hydration a native form submission would put the cash terms in the URL.
     // Allow edits only once the saved draft (if any) has been restored.
     setDraftReady(true);
-  }, [account?.address]);
+  }, [account?.address, walletOnly]);
   useEffect(() => {
     if (!key) return;
     try {
@@ -226,7 +227,7 @@ function Workspace() {
     invalidate();
     try {
       readCash(draft);
-      if (!account) {
+      if (!account || walletOnly) {
         change(draft);
         return;
       }
@@ -296,7 +297,14 @@ function Workspace() {
         ) : (
           <section className="panel inset stack">
             <h2>Wallet holdings</h2>
-            <Notice>{pQuery.error}</Notice>
+            {walletOnly ? (
+              <p className="help">
+                Balances come directly from Solana devnet. Starter assets,
+                quotes and new sales are paused.
+              </p>
+            ) : (
+              <Notice>{pQuery.error}</Notice>
+            )}
             <DirectHoldings key={balanceRetry} account={account} />
             <div className="row wrap">
               <button
@@ -307,7 +315,7 @@ function Workspace() {
                   pQuery.refresh();
                 }}
               >
-                Retry holdings
+                {walletOnly ? "Refresh holdings" : "Retry holdings"}
               </button>
               <Link href="/portfolio" className="text-link">
                 Find mandates on devnet
@@ -327,7 +335,7 @@ function Workspace() {
             setRecipient(address);
           }}
           busy={working}
-          enabled={!account || canCompare}
+          enabled={!account || !!walletOnly || canCompare}
           deposits={deposits}
           limitHint={limitHint}
           restoreCaps={savedZeroCaps ? restoreWalletCaps : undefined}

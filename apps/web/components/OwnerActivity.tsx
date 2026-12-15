@@ -11,11 +11,13 @@ import { assets, moment, shorten, units } from "../lib/format";
 import { useResource } from "../lib/useResource";
 import type { Account } from "../lib/session";
 import { Notice } from "./Common";
+import { useWallet } from "./PrivyProvider";
 import { Address, TxLink } from "./Shell";
 
 export function useJournal(account: Account, address?: string) {
+  const { walletOnly } = useWallet();
   return useResource(
-    account.address + ":" + (address ?? "all"),
+    walletOnly ? null : account.address + ":" + (address ?? "all"),
     async () => {
       const db = new BrowserJournal();
       const items = (await db.list(account.address)).filter(

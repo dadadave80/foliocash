@@ -250,7 +250,10 @@ export default function Home() {
               </a>
             </div>
             <p className={styles.disclaimer}>
-              {!process.env.NEXT_PUBLIC_PRIVY_APP_ID && "Draft preview · "}
+              {!process.env.NEXT_PUBLIC_PRIVY_APP_ID
+                ? "Draft preview · "
+                : process.env.NEXT_PUBLIC_WALLET_ONLY === "true" &&
+                  "Wallet balances and drafts · Sales paused · "}
               Solana devnet · Test tokens have no cash value.
             </p>
           </div>

@@ -10,6 +10,7 @@ export type Account = {
 };
 export interface WalletSession {
   configured: boolean;
+  walletOnly?: boolean;
   ready: boolean;
   delayed: boolean;
   authenticated: boolean;

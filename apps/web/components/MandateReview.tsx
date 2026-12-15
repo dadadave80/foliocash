@@ -331,7 +331,18 @@ function AccountReview({ account }: { account: Account }) {
   );
 }
 export function MandateReview() {
-  const { account } = useWallet();
+  const { account, walletOnly } = useWallet();
+  if (walletOnly)
+    return (
+      <PageHeading
+        title="New mandates are paused"
+        description="You can still save a draft and view your devnet balances."
+      >
+        <Link href="/planner" className="btn secondary">
+          <ArrowLeft /> Back to planner
+        </Link>
+      </PageHeading>
+    );
   return (
     <>
       <PageHeading

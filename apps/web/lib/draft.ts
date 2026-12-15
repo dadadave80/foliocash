@@ -15,6 +15,11 @@ import {
 import { formatUnits, parseUnits } from "@foliocash/sdk";
 import { three, assets } from "./format";
 
+export const currentDraft = (address?: string) =>
+  "foliocash.current." + (address || "visitor");
+export const savedDraft = (address?: string) =>
+  address ? "foliocash.draft." + address : "foliocash.draft";
+
 export const durations = [
   ["900", "15 minutes"],
   ["1800", "30 minutes"],

@@ -154,7 +154,8 @@ export function Credit() {
   );
 }
 export function RequiredWallet() {
-  const { ready, account, authenticated, delayed, configured } = useWallet();
+  const { ready, account, authenticated, delayed, configured, walletOnly } =
+    useWallet();
   if (!configured)
     return (
       <section className="panel inset stack">
@@ -188,8 +189,9 @@ export function RequiredWallet() {
         {delayed
           ? "Reload to retry sign-in. "
           : "Use the Solana wallet that funded the mandate. "}
-        You can cancel and recover directly on devnet if the planner is
-        unavailable.
+        {walletOnly
+          ? "You can view vault balances and sale receipts here."
+          : "You can cancel and recover directly on devnet if the planner is unavailable."}
       </p>
       <div className="row wrap">
         <WalletButton />
@@ -211,6 +213,7 @@ export function Loading({ label }: { label: string }) {
   );
 }
 export function HowItWorks() {
+  const { walletOnly } = useWallet();
   const [open, set] = useState(false);
   return (
     <>
@@ -233,31 +236,44 @@ export function HowItWorks() {
                 redemption value.
               </p>
             </div>
-            <div>
-              <h3>Set the sale limits</h3>
-              <p>
-                After sign-in, choose which holdings to protect. For each
-                permitted asset, set a maximum sale and the minimum Test USD per
-                token. Compare plans at current pool prices.
-              </p>
-            </div>
-            <div>
-              <h3>Approve the mandate</h3>
-              <p>
-                Review the fixed terms before your wallet opens. Approval moves
-                only the allowed quantities to dedicated vaults. A planner can
-                submit qualifying trades until the target, cancellation or
-                expiry.
-              </p>
-            </div>
-            <div>
-              <h3>Track receipts and recover</h3>
-              <p>
-                New proceeds go to the recipient you choose. After completion,
-                expiry or cancellation, only you can recover the remaining
-                tokens from each vault.
-              </p>
-            </div>
+            {walletOnly ? (
+              <div>
+                <h3>Check your wallet</h3>
+                <p>
+                  Sign in to view your devnet balances, mandates and sale
+                  receipts. You can save a draft on this device. Live quotes,
+                  funding and sales are paused.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <h3>Set the sale limits</h3>
+                  <p>
+                    After sign-in, choose which holdings to protect. For each
+                    permitted asset, set a maximum sale and the minimum Test USD
+                    per token. Compare plans at current pool prices.
+                  </p>
+                </div>
+                <div>
+                  <h3>Approve the mandate</h3>
+                  <p>
+                    Review the fixed terms before your wallet opens. Approval
+                    moves only the allowed quantities to dedicated vaults. A
+                    planner can submit qualifying trades until the target,
+                    cancellation or expiry.
+                  </p>
+                </div>
+                <div>
+                  <h3>Track receipts and recover</h3>
+                  <p>
+                    New proceeds go to the recipient you choose. After
+                    completion, expiry or cancellation, only you can recover the
+                    remaining tokens from each vault.
+                  </p>
+                </div>
+              </>
+            )}
             <Link
               href="/evidence"
               onClick={() => set(false)}

@@ -42,6 +42,7 @@ function Harness() {
   const delayed = sessionStorage.getItem("scenario") === "delayed";
   const session: WalletSession = {
     configured: true,
+    walletOnly: sessionStorage.getItem("scenario") === "balance-connected",
     authenticated: !delayed,
     ready: !delayed,
     delayed,

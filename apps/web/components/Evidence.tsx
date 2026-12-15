@@ -117,14 +117,16 @@ function Command({ children, label }: { children: string; label: string }) {
   );
 }
 function IndependentRecovery() {
-  const { configured } = useWallet();
+  const { configured, walletOnly } = useWallet();
   return (
     <section className="panel inset stack" id="recovery">
       <h2>Independent recovery</h2>
       <p>
-        {configured
-          ? "In Mandates, the owner can cancel and recover directly on Solana devnet."
-          : "This preview cannot sign transactions. Owners can still recover their tokens directly on Solana devnet."}{" "}
+        {walletOnly
+          ? "This site can read your vaults. Use the SDK or CLI for owner recovery."
+          : configured
+            ? "In Mandates, the owner can cancel and recover directly on Solana devnet."
+            : "This preview cannot sign transactions. Owners can still recover their tokens directly on Solana devnet."}{" "}
         The public SDK also works without this website, the planner, market data
         or liquidity.
       </p>
@@ -300,9 +302,9 @@ function DataGuide() {
   );
 }
 export function Evidence() {
-  const { configured } = useWallet();
+  const { configured, walletOnly } = useWallet();
   const status = useResource(
-    configured ? "status" : null,
+    configured && !walletOnly ? "status" : null,
     api.health,
     "The planner service is unavailable.",
     30_000,
@@ -356,7 +358,7 @@ export function Evidence() {
           <section id="status" className="panel inset stack">
             <div className="row wrap between">
               <h2>Service status</h2>
-              {configured && (
+              {configured && !walletOnly && (
                 <button
                   className="btn bare small"
                   type="button"
@@ -368,7 +370,13 @@ export function Evidence() {
                 </button>
               )}
             </div>
-            {!configured ? (
+            {walletOnly ? (
+              <p>
+                Sign in to view balances and mandates on Solana devnet. Drafts
+                stay on your device. Starter assets, live quotes and automatic
+                sales are paused.
+              </p>
+            ) : !configured ? (
               <p>
                 Public preview. You can save a draft and inspect the{" "}
                 <Link href="/#receipt" prefetch={false}>

@@ -191,6 +191,7 @@ function LiveMandate({
   address: string;
   config: DevnetConfig;
 }) {
+  const { walletOnly } = useWallet();
   const key = account.address + ":" + address;
   const history = useJournal(account, address);
   const create = history.data?.find((e) => e.action.kind === "create");
@@ -209,7 +210,7 @@ function LiveMandate({
     12_000,
   );
   const status = useResource(
-    key,
+    walletOnly ? null : key,
     async () => {
       const data = await api.status(account, address);
       verifyMandate(data.mandate, config.registry);
@@ -282,17 +283,28 @@ function LiveMandate({
                 stay fixed while you wait.
               </Notice>
             )}
-            <RecoveryPanel
-              account={account}
-              position={position}
-              config={config}
-              entries={history.data ?? []}
-              refresh={refresh}
-            />
+            {walletOnly ? (
+              <Link className="text-link" href="/evidence#recovery">
+                Independent recovery <ArrowRight />
+              </Link>
+            ) : (
+              <RecoveryPanel
+                account={account}
+                position={position}
+                config={config}
+                entries={history.data ?? []}
+                refresh={refresh}
+              />
+            )}
             <OwnerActivity account={account} history={history} />
             <section className="panel inset stack">
               <h2>Planner status</h2>
-              {service ? (
+              {walletOnly ? (
+                <p>
+                  Balances and receipts come directly from Solana devnet. New
+                  sales are paused.
+                </p>
+              ) : service ? (
                 <>
                   {service.lastObservation &&
                     (active ? (
@@ -358,12 +370,16 @@ function AccountProgress({
   return <LiveMandate account={account} address={address} config={cfg.data} />;
 }
 export function MandateProgress({ address }: { address: string }) {
-  const { account } = useWallet();
+  const { account, walletOnly } = useWallet();
   return (
     <>
       <PageHeading
         title="Mandate progress"
-        description="Follow new proceeds and recover the tokens left in each vault."
+        description={
+          walletOnly
+            ? "Check sale receipts and the tokens left in each vault."
+            : "Follow new proceeds and recover the tokens left in each vault."
+        }
       >
         <Link href="/portfolio" className="btn secondary">
           <ArrowLeft />

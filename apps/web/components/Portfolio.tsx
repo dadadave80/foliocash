@@ -126,12 +126,15 @@ function RecordLink({ m, time }: { m: MandateView; time?: string }) {
   );
 }
 function Records({ account }: { account: Account }) {
+  const { walletOnly } = useWallet();
   const history = useJournal(account);
   const records = useResource(
     account.address,
     async () => {
       const config = await api.config();
-      const p = await api.portfolio(account).catch(() => null);
+      const p = walletOnly
+        ? null
+        : await api.portfolio(account).catch(() => null);
       checkSelected(account);
       if (p) {
         assertSameDeployment(config, p.config);
@@ -164,7 +167,7 @@ function Records({ account }: { account: Account }) {
           </div>
           {records.loading && <Loading label="Reading mandates" />}
           {records.error && <Notice>{records.error}</Notice>}
-          {data && !data.p && (
+          {data && !data.p && !walletOnly && (
             <Notice>
               The service is unavailable. Showing devnet accounts. Open a
               mandate to check expiry and recover.
@@ -186,6 +189,8 @@ function Records({ account }: { account: Account }) {
                     key={m.address}
                   />
                 ))
+              ) : walletOnly ? (
+                <p>No mandates found for this wallet on Solana devnet.</p>
               ) : (
                 <p>
                   No mandates found for this wallet. After you fund one, track
@@ -209,16 +214,20 @@ function Records({ account }: { account: Account }) {
   );
 }
 export function Portfolio() {
-  const { account } = useWallet();
+  const { account, walletOnly } = useWallet();
   return (
     <>
       <PageHeading
         title="Mandates"
-        description="Track new cash receipts, review your limits and return unused tokens."
+        description={
+          walletOnly
+            ? "Check your devnet receipts, sale limits and vault balances."
+            : "Track new cash receipts, review your limits and return unused tokens."
+        }
       >
         <Link href="/planner" className="btn primary">
           <Plus />
-          New request
+          {walletOnly ? "New draft" : "New request"}
         </Link>
       </PageHeading>
       {account ? (

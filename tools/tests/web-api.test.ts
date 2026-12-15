@@ -96,6 +96,31 @@ test("owner recovery configuration remains available independently, without Priv
   expect(await result.json()).toEqual(config);
   expect(result.headers.get("cache-control")).toBe("no-store");
 });
+test("wallet-only builds serve the public registry and never forward worker requests", async () => {
+  let forwarded = 0;
+  const deps = {
+    env: { ...env, NEXT_PUBLIC_WALLET_ONLY: "true" },
+    provider,
+    registry: async () => config,
+    fetch: async () => {
+      forwarded++;
+      throw Error("Unexpected worker request");
+    },
+  };
+  expect((await handleWebRequest(req("/api/config"), deps)).status).toBe(200);
+  for (const request of [
+    req("/api/status"),
+    req("/api/portfolio"),
+    req("/api/grants/starter", {}),
+    req("/api/plans", {}),
+    req("/api/mandates/build", {}),
+  ]) {
+    const result = await handleWebRequest(request, deps);
+    expect(result.status).toBe(503);
+    expect(await result.json()).toMatchObject({ code: "SERVICE_UNAVAILABLE" });
+  }
+  expect(forwarded).toBe(0);
+});
 test("only configured private destinations receive the minimal authenticated service request", async () => {
   for (const target of [
     "http://169.254.169.254",

@@ -16,6 +16,7 @@ COPY apps/web/ apps/web/
 # Only values meant for every browser may enter the build.
 ARG NEXT_PUBLIC_PRIVY_APP_ID
 ARG NEXT_PUBLIC_PRIVY_CLIENT_ID
+ARG NEXT_PUBLIC_WALLET_ONLY
 ARG NEXT_PUBLIC_APP_URL=http://localhost:3000
 ENV NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SOLANA_CLUSTER=devnet
 RUN bun run build && \

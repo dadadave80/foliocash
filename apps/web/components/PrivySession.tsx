@@ -22,6 +22,8 @@ import { DEVNET_HTTP, DEVNET_WS } from "../lib/owner/chain";
 import { linkedWallets, selectWallet, type Account } from "../lib/session";
 import { WalletContext } from "./PrivyProvider";
 
+const walletOnly = process.env.NEXT_PUBLIC_WALLET_ONLY === "true";
+
 const config = {
   loginMethods: ["email", "google", "wallet"],
   appearance: {
@@ -104,6 +106,7 @@ function Session({ children }: { children: ReactNode }) {
         handlers.current.wallet?.address === address,
       token: () => handlers.current.getAccessToken(),
       sign: async (transaction) => {
+        if (walletOnly) throw Error("This site only reads devnet balances.");
         const wallet = handlers.current.wallet;
         if (!value.active() || !wallet) throw Error("Wallet changed");
         const { signedTransaction } = await handlers.current.signTransaction({
@@ -126,6 +129,7 @@ function Session({ children }: { children: ReactNode }) {
     <WalletContext.Provider
       value={{
         configured: true,
+        walletOnly,
         ready: isReady,
         delayed: !isReady && delayed,
         authenticated,

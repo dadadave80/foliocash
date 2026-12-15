@@ -84,6 +84,68 @@ test("an external recipient survives editing, requires separate consent and rema
   );
   await expect(page.getByLabel("Recipient wallet address")).toHaveCount(0);
 });
+test("wallet-only mode reads balances and mandates and saves drafts without the worker or signing", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openTestWallet(page, "balance-connected");
+  await expect(page.getByText("0.1 devnet SOL", { exact: true })).toBeVisible();
+  const balances = page.getByLabel("Verified wallet balances");
+  await expect(balances.locator("dd")).toHaveText([
+    "460",
+    "0",
+    "479.639884",
+    "142.000001",
+  ]);
+  await expect(
+    page.getByRole("button", { name: /Compare plans|Claim starter assets/ }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Refresh holdings" }).click();
+  await expect(balances.locator("dd").last()).toHaveText("142.000001");
+  const target = page.getByLabel("Additional cash target");
+  await target.fill("50");
+  const save = page.getByRole("button", { name: "Save draft" });
+  await save.click();
+  await expect(page.getByText("Draft saved", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("foliocash.draft")),
+  ).toBeNull();
+  const switchWallet = async () => {
+    await page.locator(".connected").click();
+    await page.getByRole("button", { name: "Use this wallet" }).click();
+  };
+  await switchWallet();
+  await expect(target).toHaveValue("750");
+  await switchWallet();
+  await expect(target).toHaveValue("50");
+  await page.evaluate(() => {
+    for (const key of Object.keys(sessionStorage))
+      if (key.startsWith("foliocash.current.")) sessionStorage.removeItem(key);
+  });
+  await page.reload();
+  await expect(target).toHaveValue("50");
+  await save.click();
+  await page.getByRole("button", { name: "Remove saved draft" }).click();
+  await page.reload();
+  await expect(target).toHaveValue("750");
+  await checkLayout(page);
+  await page.getByRole("link", { name: "Find mandates on devnet" }).click();
+  await page.locator(".record-link").click();
+  const vaults = page.getByRole("region", { name: "Vault balances" });
+  await expect(vaults.getByRole("rowheader")).toHaveCount(3);
+  await expect(vaults).toContainText("500.000001");
+  await expect(
+    page.getByRole("button", {
+      name: /Cancel mandate|Recover|Refresh attempts|Close empty vault/,
+    }),
+  ).toHaveCount(0);
+  await page.goto("/mandates/new");
+  await expect(page.getByText("New mandates are paused")).toBeVisible();
+  await page.goto("/evidence");
+  await expect(page.getByText(/automatic sales are paused/)).toBeVisible();
+  for (const name of ["workerRequests", "prompt", "sends"])
+    expect(await metric(page, name)).toBeNull();
+});
 test("returning without a planner shows finalized balances separately from proceeds", async ({
   page,
 }) => {

@@ -115,6 +115,12 @@ export async function handleWebRequest(
     }
     const route = routeFor(request.method, path);
     if (!route) throw new ServiceError(404, "NOT_FOUND", "Unknown operation.");
+    if (env.NEXT_PUBLIC_WALLET_ONLY === "true")
+      throw new ServiceError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "The trading service is paused.",
+      );
     if (request.headers.has(SERVICE_HEADER))
       throw new ServiceError(400, "INVALID_REQUEST", "Unexpected credentials.");
     const site = request.headers.get("origin");

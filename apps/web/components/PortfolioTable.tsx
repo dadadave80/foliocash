@@ -193,12 +193,13 @@ export function DirectHoldings({ account }: { account: Account }) {
   if (balances.loading)
     return <p className="help">Checking devnet balances…</p>;
   if (!balances.data) return <p className="help">{balances.error}</p>;
-  const { contextSlot, sources, cash } = balances.data;
+  const { contextSlot, nativeLamports, sources, cash } = balances.data;
   return (
     <div className="stack tight">
       <p className="help">
         Finalized wallet balances from devnet · Slot {contextSlot}
       </p>
+      <p>{units(nativeLamports, 9)} devnet SOL</p>
       <dl className="pairs" aria-label="Verified wallet balances">
         {SOURCE_INDICES.map((i) => (
           <div key={i}>

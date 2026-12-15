@@ -253,6 +253,8 @@ export const fixtureFetch = (async (
         : "quoted";
   const p = portfolio(mode === "stale" ? Date.now() - 125_000 : Date.now());
   if (path === "/api/config") return json(config);
+  if (mode === "balance-connected" && path !== "/api/verification")
+    record("workerRequests");
   if (path === "/api/status") return json(p.health);
   if (path === "/api/verification")
     return json({

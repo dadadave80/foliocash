@@ -15,6 +15,7 @@ import { browserRpc } from "../lib/owner/chain";
 import { previousState, verifyFill } from "../lib/receipts";
 import type { Account } from "../lib/session";
 import { useResource } from "../lib/useResource";
+import { useWallet } from "./PrivyProvider";
 import { Disclosure, Loading, Notice, Stage } from "./Common";
 import { TxLink } from "./Shell";
 
@@ -296,8 +297,15 @@ export function Attempts({
   current: MandateView;
   registry: RegistryView;
 }) {
+  const { walletOnly } = useWallet();
   const attempts = useResource(
-    account.address + ":" + current.address + ":" + current.accounting.sequence,
+    walletOnly
+      ? null
+      : account.address +
+          ":" +
+          current.address +
+          ":" +
+          current.accounting.sequence,
     () => api.attempts(account, current.address),
     "The planner’s attempt history is unavailable.",
     15_000,
@@ -315,20 +323,26 @@ export function Attempts({
     <section className="panel inset stack">
       <div className="row wrap between">
         <h2 id="receipts" tabIndex={-1}>
-          Receipts and attempts
+          {walletOnly ? "Sale receipts" : "Receipts and attempts"}
         </h2>
-        <button
-          className="text-link"
-          type="button"
-          onClick={attempts.refresh}
-          disabled={attempts.pending}
-        >
-          Refresh attempts
-        </button>
+        {!walletOnly && (
+          <button
+            className="text-link"
+            type="button"
+            onClick={attempts.refresh}
+            disabled={attempts.pending}
+          >
+            Refresh attempts
+          </button>
+        )}
       </div>
       <p>
-        Most recent first. Only confirmed or finalized sales have receipts. The
-        explorer links open on Solana devnet.
+        {walletOnly
+          ? current.accounting.sequence === "0"
+            ? "No sales recorded."
+            : "Check finalized sales directly on devnet."
+          : "Most recent first. Only confirmed or finalized sales have receipts."}{" "}
+        The explorer links open on Solana devnet.
         <ExternalLink className="inline-icon" />
       </p>
       {attempts.loading && <Loading label="Checking attempts" />}

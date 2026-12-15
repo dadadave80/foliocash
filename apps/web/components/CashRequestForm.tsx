@@ -10,6 +10,8 @@ import {
   Timer,
 } from "lucide-react";
 import {
+  currentDraft,
+  savedDraft,
   defaults,
   durations,
   readCash,
@@ -49,9 +51,9 @@ export function CashRequestForm({
   onSubmit: () => Promise<void>;
   error: string | null;
 }) {
-  const signedIn = !!owner;
+  const { configured, walletOnly } = useWallet();
+  const canPlan = !!owner && !walletOnly;
   const disabled = !draftReady || busy;
-  const { configured } = useWallet();
   const [saved, setSaved] = useState<"saved" | "error" | "deleted" | null>(
     null,
   );
@@ -71,9 +73,9 @@ export function CashRequestForm({
       aria-label="Cash request"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (!signedIn && maximum) {
+        if (!canPlan && maximum) {
           try {
-            localStorage.setItem("foliocash.draft", JSON.stringify(draft));
+            localStorage.setItem(savedDraft(owner), JSON.stringify(draft));
             setSaved("saved");
           } catch {
             setSaved("error");
@@ -207,9 +209,9 @@ export function CashRequestForm({
         </div>
         <p className="help" id="surplus-help">
           Surplus is extra Test USD above your target.
-          {owner && " Set token limits under Max sale in Wallet holdings."}
+          {canPlan && " Set token limits under Max sale in Wallet holdings."}
         </p>
-        {owner && (
+        {canPlan && (
           <div className="field">
             <div className="row between wrap">
               <label htmlFor="recipient-choice">Cash recipient</label>
@@ -282,9 +284,9 @@ export function CashRequestForm({
           type="submit"
           className="btn primary wide"
           disabled={disabled || !enabled}
-          aria-describedby={signedIn ? "request-help" : undefined}
+          aria-describedby={canPlan ? "request-help" : undefined}
         >
-          {signedIn ? (
+          {canPlan ? (
             <>
               {busy ? "Comparing plans…" : "Compare plans"}
               <ArrowRight />
@@ -301,7 +303,7 @@ export function CashRequestForm({
             </>
           )}
         </button>
-        {!signedIn ? (
+        {!canPlan ? (
           <div className="help center" role="status">
             {saved === "saved" ? (
               <>
@@ -311,8 +313,8 @@ export function CashRequestForm({
                   className="link"
                   onClick={() => {
                     try {
-                      localStorage.removeItem("foliocash.draft");
-                      sessionStorage.removeItem("foliocash.current.visitor");
+                      localStorage.removeItem(savedDraft(owner));
+                      sessionStorage.removeItem(currentDraft(owner));
                       setSaved("deleted");
                     } catch {
                       setSaved("error");
@@ -324,6 +326,8 @@ export function CashRequestForm({
               </>
             ) : saved === "deleted" ? (
               "Saved draft removed."
+            ) : walletOnly ? (
+              "Drafts stay on this device. Saving moves no tokens."
             ) : configured ? (
               "Sign in to compare quotes and set sale limits."
             ) : (
