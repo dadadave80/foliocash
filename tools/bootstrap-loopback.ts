@@ -17,10 +17,15 @@ import {
   validateTokenAccount,
   decodeTransaction,
 } from "@foliocash/sdk";
-import { createBenchmarks, loadPools, parsePrices } from "@foliocash/planner";
+import {
+  createBenchmarks,
+  loadPools,
+  observePrices,
+  parsePrices,
+} from "@foliocash/planner";
 import { bindRuntime, manifestHash } from "@foliocash/service-auth";
 import { checkLaunch } from "../apps/worker/src/launch";
-import { series, rawResponse } from "../packages/planner/tests/references";
+import { rawResponse } from "../packages/planner/tests/references";
 import { attest, auditLaunch, prefund, splitSupply } from "./bootstrap/audit";
 import { preview } from "./bootstrap/index";
 import {
@@ -33,6 +38,12 @@ import {
 import { budgetFor, identities } from "./bootstrap/input";
 import { BootstrapJournal, Operator, signerCost } from "./bootstrap/journal";
 import { BootstrapOperator } from "./bootstrap/bootstrap-guards";
+import { auditBootstrapHistory } from "./bootstrap/history";
+import { recoverFirstExtension } from "./bootstrap/recover-extension";
+import {
+  extensionName,
+  readExtensionArchive,
+} from "./bootstrap/extension-archive";
 import {
   createMint,
   allocateSupply,
@@ -136,7 +147,19 @@ async function launch(lab: Lab) {
     totalLamports: string;
   }> = [];
   const file = join(lab.tmp, "bootstrap.sqlite");
+  const mints = registry.sources.map((s) => s.mint),
+    t0 = Date.now() - 60_000;
+  const benchmarks = createBenchmarks(
+    mints,
+    parsePrices(rawResponse(undefined, t0), t0),
+    t0,
+  );
   let journal = new BootstrapJournal(file, x, maximum);
+  journal.freeze("costs", costs);
+  journal.freeze("feeConfig", feeConfig);
+  journal.freeze("benchmarks", benchmarks);
+  const readHistory = () =>
+    auditBootstrapHistory(rpc, file, x, manifestHash(x), maximum);
   let op = new BootstrapOperator(rpc, journal, payer, x);
   const submit = rpc.send.bind(rpc);
   const readStatus = rpc.getSignatureStatus.bind(rpc);
@@ -189,6 +212,11 @@ async function launch(lab: Lab) {
       const original = await op.perform("mint-" + i, mint, [issuer]);
       if (i === 0) {
         journal.close();
+        const partial = await readHistory();
+        assert(partial.status === "partial");
+        assert.equal(partial.verified.length, 1);
+        assert.equal(partial.nextStep, "supply-0");
+        assert.equal(partial.verified[0].signature, original.signature);
         journal = new BootstrapJournal(file, x, maximum);
         op = new BootstrapOperator(rpc, journal, payer, x);
         assert.deepEqual(await op.perform("mint-0", mint, [issuer]), original);
@@ -274,19 +302,17 @@ async function launch(lab: Lab) {
     assert(feeAfter);
     const poolFees = BigInt(feeAfter.lamports) - BigInt(feeBefore.lamports);
     assert.equal(poolFees, 3n * BigInt(feeConfig.createPoolFee));
-    const mints = registry.sources.map((s) => s.mint),
-      t0 = Date.now() - 60_000;
-    const benchmarks = createBenchmarks(
-      mints,
-      parsePrices(rawResponse(undefined, t0), t0),
-      t0,
-    );
     const initialPools = await loadPools(rpc, registry);
     for (const [i, pool] of initialPools.pools.entries()) {
       assert.equal(pool.sourceReserve, RESERVES[i]);
       assert.equal(pool.settlementReserve, RESERVES[i]);
     }
-    const references = series(mints, undefined, t0 + 60_000);
+    const now = Date.now();
+    const references = observePrices(
+      benchmarks,
+      parsePrices(rawResponse(undefined, now), now),
+      now,
+    );
     const inputs = { registry, budget, benchmarks, initialPools };
     const capacity = studyCapacity({
       ...inputs,
@@ -295,6 +321,7 @@ async function launch(lab: Lab) {
     });
     assert.equal(capacity.status, "complete");
     verifyCapacity(capacity, inputs);
+    journal.freeze("launchCapacity", { initialPools, capacity });
     await op.perform("prefund", {
       instructions: prefund(x, budget, costs.walletRent),
     });
@@ -321,6 +348,91 @@ async function launch(lab: Lab) {
         [issuer],
       );
     console.log("LOCAL verified treasuries, capacity and mint revocations");
+    // Interrupt after durable preparation but before the signed simulation.
+    const normalStatus = rpc.getSignatureStatus;
+    rpc.getSignatureStatus = async (signature) => {
+      if (journal.get(extensionName)?.signature === signature)
+        throw Error("Injected pause after extension preparation");
+      return normalStatus(signature);
+    };
+    try {
+      await assert.rejects(
+        installRegistry(op, registry, x.planner),
+        /Injected pause/,
+      );
+    } finally {
+      rpc.getSignatureStatus = normalStatus;
+    }
+    const original = journal.get(extensionName)!;
+    assert.equal(original.state, "prepared");
+    assert.equal(broadcasts, 17);
+    const witness = await lab.anotherReader();
+    const replace = (signature = original.signature) =>
+      recoverFirstExtension(op, witness, x, manifestHash(x), signature);
+    await assert.rejects(
+      replace(journal.get("lookup-create")!.signature),
+      /exact prepared/,
+    );
+    await assert.rejects(replace(), /past finalized expiry/);
+    assert.deepEqual(journal.get(extensionName), original);
+    const deadline = Date.now() + 150_000;
+    while (
+      BigInt(
+        String(
+          await rpc.request("getBlockHeight", [{ commitment: "finalized" }]),
+        ),
+      ) <= BigInt(original.last_height)
+    ) {
+      assert(Date.now() < deadline, "Did not reach table extension expiry");
+      await Bun.sleep(500);
+    }
+    await assert.rejects(
+      installRegistry(op, registry, x.planner),
+      /Expired, unresolved/,
+    );
+    assert.equal(broadcasts, 17);
+    const witnessAccounts = witness.getMultipleAccounts.bind(witness);
+    for (const field of ["payer", "table", "registry"]) {
+      witness.getMultipleAccounts = async (addresses, options) => {
+        const result = await witnessAccounts(addresses, options);
+        const accounts = [...result.accounts];
+        if (field === "payer")
+          accounts[1] = {
+            ...accounts[1]!,
+            lamports: String(BigInt(accounts[1]!.lamports) - 1n),
+          };
+        else if (field === "table")
+          accounts[0] = {
+            ...accounts[0]!,
+            data: Buffer.concat([accounts[0]!.data, Buffer.alloc(32)]),
+          };
+        else accounts[2] = accounts[0];
+        return { ...result, accounts };
+      };
+      try {
+        await assert.rejects(replace(), /Unexpected payer, registry or table/);
+      } finally {
+        witness.getMultipleAccounts = witnessAccounts;
+      }
+      assert.deepEqual(journal.get(extensionName), original);
+      assert.equal(readExtensionArchive(journal), undefined);
+      assert.equal(broadcasts, 17);
+    }
+    const renewed = await replace();
+    assert.equal(broadcasts, 18);
+    assert.equal(renewed.expired, original.signature);
+    assert.notEqual(renewed.replacement, original.signature);
+    assert.equal(journal.get(extensionName)?.signature, renewed.replacement);
+    const archived = readExtensionArchive(journal)!;
+    assert.equal(
+      archived.bytes,
+      Buffer.from(original.bytes).toString("base64"),
+    );
+    await assert.rejects(replace(renewed.replacement), /Only one/);
+    assert.equal(broadcasts, 18);
+    console.log(
+      "LOCAL verified one prepared extension expiry, replacement and second replacement refusal",
+    );
     const config = await installRegistry(op, registry, x.planner);
     const verified = await verifyLaunch(rpc, x, config, "initial");
     const manifest = attest(
@@ -394,6 +506,20 @@ async function launch(lab: Lab) {
     const networkFees = rows.reduce(
       (sum, row) => sum + BigInt(row.feeLamports),
       0n,
+    );
+    const history = await readHistory();
+    assert.equal(history.status, "finalized");
+    assert.deepEqual(history.retiredExtension, {
+      name: extensionName,
+      signature: original.signature,
+      replacement: renewed.replacement,
+    });
+    assert.equal(history.verified.length, 21);
+    assert.equal(history.observedDebitLamports, String(debit));
+    assert.equal(history.observedFeesLamports, String(networkFees));
+    assert.equal(broadcasts, setupBroadcasts);
+    console.log(
+      "LOCAL audited first and all 21 setup receipts without a signer",
     );
     assert.equal(networkFees, BigInt(signatureCount) * BigInt(costs.baseFee));
     const lookup = await rpc.getAccount(verified.lookupTable, {

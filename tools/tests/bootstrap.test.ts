@@ -483,6 +483,7 @@ import {
   verifySteps,
 } from "../bootstrap/audit";
 import { lookupSlot } from "../bootstrap/registry";
+import { auditBootstrapHistory } from "../bootstrap/history";
 
 test("a signed launch binds the complete budget, frozen mapping and all original authority roles", async () => {
   const payer = Keypair.generate(),
@@ -571,13 +572,13 @@ test("all 21 bootstrap messages can be independently reconstructed, signed and b
   const payer = Keypair.generate(),
     issuer = Keypair.generate(),
     creator = Keypair.generate();
-  const x = {
+  const x = InputSchema.parse({
     ...input,
     bootstrapAuthority: payer.publicKey.toBase58(),
     liquidityAuthority: creator.publicKey.toBase58(),
     mintAuthority: issuer.publicKey.toBase58(),
-  };
-  const { registry } = await identities(x);
+  });
+  const { registry, assets, markets } = await identities(x);
   const [, key] = AddressLookupTableProgram.createLookupTable({
     authority: payer.publicKey,
     payer: payer.publicKey,
@@ -612,8 +613,33 @@ test("all 21 bootstrap messages can be independently reconstructed, signed and b
     table,
   );
   expect(steps.size).toBe(21);
-  const history = new Map<string, object>(),
-    rows = [];
+  const history = new Map<
+    string,
+    {
+      slot: string;
+      transaction: string[];
+      meta: {
+        err: unknown;
+        fee: string;
+        preBalances: string[];
+        postBalances: string[];
+      };
+    }
+  >();
+  const rows: {
+    name: string;
+    signature: string;
+    slot: string;
+    state: string;
+    last_height: string;
+    cost: string;
+  }[] = [];
+  const balances = new Map([
+    [x.bootstrapAuthority, 720000000n],
+    [x.liquidityAuthority, 500000000n],
+  ]);
+  const c = snapshot.costs;
+  const perByte = BigInt(c.walletRent) / 128n;
   for (const [name, step] of steps) {
     const tx = buildTransaction({
       ...step,
@@ -635,22 +661,91 @@ test("all 21 bootstrap messages can be independently reconstructed, signed and b
     if (name === "lookup-create") expect(lookupSlot(raw)).toBe("512");
     else expect(() => lookupSlot(raw)).toThrow();
     const signature = await verifySignedTransaction(raw),
-      slot: string = String(300 + rows.length);
+      slot = String(520 + rows.length);
+    const keys = tx.message
+      .getAccountKeys({ addressLookupTableAccounts: [table] })
+      .keySegments()
+      .flat()
+      .map((k) => k.toBase58());
+    const before = keys.map((k) => balances.get(k) ?? 0n);
+    const after = before.slice();
+    const fee = BigInt(c.baseFee) * BigInt(tx.signatures.length);
+    const payerIndex = name.startsWith("pool-") ? 1 : 0;
+    after[0] -= fee;
+    let cost = fee;
+    function fund(address: string, amount: bigint) {
+      const index = keys.indexOf(address);
+      if (index < tx.signatures.length || !tx.message.isAccountWritable(index))
+        throw Error("Missing setup credit destination");
+      after[index] += amount;
+      after[payerIndex] -= amount;
+      cost += amount;
+    }
+    const i = Number(name.split("-")[1]);
+    if (name.startsWith("mint-")) {
+      fund(assets[i].mint.toBase58(), BigInt(c.mint));
+      fund(assets[i].metadata.toBase58(), BigInt(c.metadataRent) + 10000000n);
+    } else if (name.startsWith("supply-")) {
+      const owners =
+        i === 3
+          ? [x.liquidityAuthority]
+          : [x.liquidityAuthority, x.grantTreasury, x.testReserveOwner];
+      for (const owner of owners)
+        fund(
+          getAssociatedTokenAddressSync(
+            assets[i].mint,
+            new PublicKey(owner),
+          ).toBase58(),
+          BigInt(c.ata),
+        );
+    } else if (name.startsWith("pool-")) {
+      const m = markets[i];
+      fund(m.poolId.toBase58(), BigInt(c.pool));
+      fund(m.observationId.toBase58(), BigInt(c.observation));
+      fund(m.lpMint.toBase58(), BigInt(c.mint));
+      for (const account of [
+        m.vaultA,
+        m.vaultB,
+        getAssociatedTokenAddressSync(m.lpMint, creator.publicKey),
+      ])
+        fund(account.toBase58(), BigInt(c.ata));
+      fund(
+        snapshot.feeConfig.feeAccount,
+        BigInt(snapshot.feeConfig.createPoolFee),
+      );
+    } else if (name === "prefund") {
+      fund(
+        x.grantTreasury,
+        BigInt(budget.grantBudgetLamports) + BigInt(c.walletRent),
+      );
+      fund(
+        x.relayer,
+        BigInt(budget.relayerBudgetLamports) + BigInt(c.walletRent),
+      );
+    } else if (name === "lookup-create")
+      fund(key.toBase58(), (128n + 56n) * perByte);
+    else if (name === "lookup-extend-0")
+      fund(key.toBase58(), 16n * 32n * perByte);
+    else if (name === "lookup-extend-16")
+      fund(key.toBase58(), 7n * 32n * perByte);
+    else if (name === "registry") fund(registry.address, BigInt(c.registry));
+    keys.forEach((address, i) => balances.set(address, after[i]));
     rows.push({
       name,
       signature,
       slot,
       state: "finalized",
       last_height: "999",
-      cost: "10000",
+      cost: String(cost),
     });
     history.set(signature, {
       slot,
       transaction: [Buffer.from(raw).toString("base64"), "base64"],
       meta: {
         err: null,
-        preBalances: ["60000", "0"],
-        postBalances: ["50000", "0"],
+        fee: String(fee),
+        preBalances: before.map(String),
+        postBalances: after.map(String),
       },
     });
   }
@@ -661,22 +756,128 @@ test("all 21 bootstrap messages can be independently reconstructed, signed and b
       return history.get(String(args?.[0]));
     },
   };
-  expect(
-    await verifySteps(rpc, x.bootstrapAuthority, steps, rows, "210000"),
-  ).toBe(21);
+  const max = rows.reduce((sum, row) => sum + BigInt(row.cost), 0n);
+  expect(max).toBe(1213492350n);
+  const check = () =>
+    verifySteps(rpc, x.bootstrapAuthority, steps, rows, String(max));
+  expect(await check()).toBe(21);
   await expect(
-    verifySteps(rpc, x.bootstrapAuthority, steps, rows, "209999"),
+    verifySteps(rpc, x.bootstrapAuthority, steps, rows, String(max - 1n)),
   ).rejects.toThrow();
   await expect(
-    verifySteps(rpc, x.bootstrapAuthority, steps, rows.slice(1), "210000"),
+    verifySteps(rpc, x.bootstrapAuthority, steps, rows.slice(1), String(max)),
   ).rejects.toThrow();
   await expect(
     expectedSteps(x, config, snapshot.costs, budget, "511", table),
   ).rejects.toThrow("Lookup-table");
+  // Simulate an interrupted lookup extension. The unobserved signature and
+  // reservation must survive without advancing beyond the first 17 receipts.
+  const file = path();
+  const journal = new BootstrapJournal(file, x, max);
+  try {
+    journal.freeze("costs", snapshot.costs);
+    journal.freeze("feeConfig", snapshot.feeConfig);
+    journal.freeze("benchmarks", { isolated: true });
+    journal.freeze("launchCapacity", { isolated: true });
+    for (const [index, row] of rows.slice(0, 18).entries()) {
+      const { name, signature, last_height, cost } = row;
+      const bytes = Buffer.from(
+        history.get(signature)!.transaction[0],
+        "base64",
+      );
+      journal.record({ name, signature, last_height, cost, bytes });
+      if (index < 17)
+        journal.db
+          .query("UPDATE steps SET state='finalized',slot=? WHERE name=?")
+          .run(row.slot, row.name);
+    }
+  } finally {
+    journal.close();
+  }
+  const previous = rows
+    .slice(0, 17)
+    .reverse()
+    .map(({ signature, slot }) => ({
+      signature,
+      slot,
+      err: null,
+      confirmationStatus: "finalized",
+    }));
+  const audit = () =>
+    auditBootstrapHistory(
+      {
+        async assertDevnet() {},
+        async getAccount() {
+          throw Error("Unexpected table read");
+        },
+        async request(method, params) {
+          if (method === "getSignaturesForAddress") {
+            expect(params).toEqual([
+              x.bootstrapAuthority,
+              {
+                commitment: "finalized",
+                minContextSlot: BigInt(rows[16].slot),
+                limit: 17,
+              },
+            ]);
+            return previous;
+          }
+          if (params?.[0] === rows[17].signature) return null;
+          return rpc.request(method, params);
+        },
+      },
+      file,
+      x,
+      launchInputSha256(x),
+      max,
+    );
+  const pending = await audit();
+  const observed = rows
+    .slice(0, 17)
+    .reduce((sum, row) => sum + BigInt(row.cost), 0n);
+  expect(pending).toMatchObject({
+    status: "unknown",
+    step: "lookup-extend-0",
+    unresolved: rows[17].signature,
+    checkedThroughSlot: rows[16].slot,
+    recordedLastValidBlockHeight: "999",
+    observedDebitLamports: String(observed),
+    reservedLamports: String(observed + BigInt(rows[17].cost)),
+  });
+  expect(pending.verified).toHaveLength(17);
+  previous[8].signature = rows[17].signature;
+  await expect(audit()).rejects.toThrow("payer history");
+  previous.pop();
+  await expect(audit()).rejects.toThrow();
+
+  const pool = history.get(rows[8].signature)!.meta;
+  const originalPool = pool.postBalances.slice();
+  pool.postBalances[0] = String(BigInt(pool.postBalances[0]) - 1n);
+  pool.postBalances[1] = String(BigInt(pool.postBalances[1]) + 1n);
+  await expect(check()).rejects.toThrow("native effects");
+  pool.postBalances = originalPool;
+  const funding = history.get(rows[11].signature)!.meta;
+  const originalFunding = funding.postBalances.slice();
+  [funding.postBalances[1], funding.postBalances[2]] = [
+    funding.postBalances[2],
+    funding.postBalances[1],
+  ];
+  await expect(check()).rejects.toThrow("fee-wallet");
+  funding.postBalances = originalFunding;
+  funding.preBalances[1] = "1";
+  funding.postBalances[1] = String(BigInt(funding.postBalances[1]) + 1n);
+  await expect(check()).rejects.toThrow("fee-wallet");
+  funding.preBalances[1] = "0";
+  funding.postBalances[1] = String(BigInt(funding.postBalances[1]) - 1n);
+  const first = history.get(rows[0].signature)!.meta;
+  first.fee = "9999";
+  await expect(check()).rejects.toThrow("receipt fee");
+  first.fee = "10000";
+  first.postBalances = first.preBalances.slice();
+  first.postBalances[0] = String(BigInt(first.preBalances[0]) - 10000n);
+  await expect(check()).rejects.toThrow("native effects");
   history.set(rows[0].signature, history.get(rows[1].signature)!);
-  await expect(
-    verifySteps(rpc, x.bootstrapAuthority, steps, rows, "210000"),
-  ).rejects.toThrow();
+  await expect(check()).rejects.toThrow("reviewed message");
 });
 
 test("prefunding preserves each payer's rent outside the spending limits, including one attempt", async () => {

@@ -32,6 +32,8 @@
     "devnet:deploy": "bun tools/deploy-program.ts",
     "devnet:fund": "bun tools/fund-devnet.ts",
     "devnet:bootstrap": "bun tools/bootstrap/index.ts",
+    "devnet:audit-bootstrap": "bun tools/bootstrap/history.ts",
+    "devnet:recover-extension": "bun tools/bootstrap/recover-extension.ts",
     "devnet:verify-registry": "bun tools/bootstrap/registry.ts",
     "test:devnet": "bun tools/devnet-execution-gates.ts",
     "data:check-live": "bun tools/check-live-data.ts",

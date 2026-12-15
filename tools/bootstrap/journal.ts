@@ -335,6 +335,7 @@ export class Operator {
       debit: bigint,
       message: Uint8Array,
     ) => Promise<void>,
+    recorded?: { signature: string; minContextSlot: string },
   ) {
     await this.rpc.assertDevnet();
     const signers = [this.payer, ...extra],
@@ -348,6 +349,8 @@ export class Operator {
         blockhash,
       });
     let row = this.journal.get(name);
+    if (recorded && row?.signature !== recorded.signature)
+      throw Error("Expected existing prepared identity");
     if (!row) {
       const { blockhash, lastValidBlockHeight, contextSlot } =
         await this.rpc.getLatestBlockhash();
@@ -402,7 +405,12 @@ export class Operator {
         BigInt(PositiveU64Schema.parse(row.cost)),
         expected,
       );
-      const signedDebit = await this.simulateDebit(bytes, signers, true);
+      const signedDebit = await this.simulateDebit(
+        bytes,
+        signers,
+        true,
+        recorded?.minContextSlot,
+      );
       if (
         signedDebit > BigInt(row.cost) ||
         (beforeSigningOrBroadcast && signedDebit !== BigInt(row.cost))

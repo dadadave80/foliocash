@@ -1,8 +1,17 @@
 import { PublicKey, type Keypair } from "@solana/web3.js";
-import { PositiveU64Schema } from "@foliocash/contracts";
+import { PositiveU64Schema, registryRoles } from "@foliocash/contracts";
 import { validateMint, type DevnetRpc } from "@foliocash/sdk";
+import { isDeepStrictEqual } from "node:util";
 import { nativeBalance } from "../../apps/worker/src/chain";
-import { InputSchema, type LaunchInput } from "./input";
+import { identities, InputSchema, type LaunchInput } from "./input";
+import { costsSchema } from "./audit";
+import {
+  checkTableState,
+  extensionName,
+  readExtensionArchive,
+  requireReplacementSlot,
+  verifyExtensionArchive,
+} from "./extension-archive";
 import { Operator, type BootstrapJournal, type BuildStep } from "./journal";
 import { deriveMint } from "./mints";
 
@@ -19,6 +28,7 @@ const steps = [
   "lookup-freeze",
   "registry",
 ];
+export const bootstrapStepNames = () => steps.slice();
 type Reader = Pick<DevnetRpc, "getMultipleAccounts" | "request">;
 type Row = ReturnType<BootstrapJournal["summary"]>[number];
 
@@ -155,22 +165,90 @@ export class BootstrapOperator extends Operator {
   ) {
     // Retry a dropped packet only with the original signed bytes. All
     // issuer, payer-history and destination checks also run on the retry.
-    super(rpc, journal, payer, undefined, true);
+    super(
+      rpc,
+      journal,
+      payer,
+      async (row, landed) => {
+        if (row.name !== extensionName) return;
+        const a = readExtensionArchive(journal);
+        if (a) {
+          if (a.replacement !== row.signature)
+            throw Error("Unexpected first extension identity");
+          requireReplacementSlot(a, (landed as { slot: unknown }).slot);
+        }
+      },
+      true,
+    );
     this.input = InputSchema.parse(input);
     if (payer.publicKey.toBase58() !== this.input.bootstrapAuthority)
       throw Error("Bootstrap fee payer mismatch");
     journal.checkSequence(steps);
   }
 
-  override perform(
+  override async perform(
     name: string,
     input: BuildStep,
     extra: Keypair[] = [],
     beforeSigningOrBroadcast?: Parameters<Operator["perform"]>[3],
   ) {
-    return super.perform(name, input, extra, async (debit, message) => {
-      await guardBootstrapStep(this.rpc, this.journal, this.input, name);
-      await beforeSigningOrBroadcast?.(debit, message);
-    });
+    const j = this.journal;
+    const a = readExtensionArchive(j);
+    const first = name === extensionName;
+    if (a && first)
+      await verifyExtensionArchive(
+        this.rpc,
+        a,
+        j.summary().map((r) => j.get(r.name)!),
+      );
+    return super.perform(
+      name,
+      input,
+      extra,
+      async (debit, message) => {
+        await guardBootstrapStep(this.rpc, this.journal, this.input, name);
+        if (a && (first || name === "lookup-extend-16")) {
+          const { registry } = await identities(this.input);
+          const active = j.get(extensionName);
+          if (
+            active?.signature !== a.replacement ||
+            (!first && (!active.slot || active.state !== "finalized"))
+          )
+            throw Error("Lost recorded first extension");
+          const cost = first ? 0n : BigInt(a.cost);
+          const fee = first
+            ? 0n
+            : BigInt(costsSchema.parse(j.value("costs")).baseFee);
+          await checkTableState(
+            this.rpc,
+            {
+              authority: this.input.bootstrapAuthority,
+              table: a.table,
+              registry: registry.address,
+              payerLamports: String(BigInt(a.configured.payerLamports) - cost),
+              tableLamports: String(
+                BigInt(a.configured.tableLamports) + cost - fee,
+              ),
+            },
+            first
+              ? a.replacementContextSlot
+              : String(BigInt(active.slot!) + 1n),
+            first ? "confirmed" : "finalized",
+            first
+              ? []
+              : [registry.address, ...registryRoles(registry)].slice(0, 16),
+          );
+        }
+        await beforeSigningOrBroadcast?.(debit, message);
+        if (
+          !isDeepStrictEqual(a, readExtensionArchive(j)) ||
+          (a && j.get(extensionName)?.signature !== a.replacement)
+        )
+          throw Error("Extension archive changed during setup");
+      },
+      a && first
+        ? { signature: a.replacement, minContextSlot: a.replacementContextSlot }
+        : undefined,
+    );
   }
 }

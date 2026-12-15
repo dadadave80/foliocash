@@ -36,11 +36,13 @@ import { identities, budgetFor, type LaunchInput } from "./input";
 import { createMint, allocateSupply, revokeMint } from "./mints";
 import { poolInstruction } from "./pools";
 import { RESERVES, readFeeConfig } from "./funding";
-import { signerCost, type BuildStep } from "./journal";
+import type { BuildStep } from "./journal";
+import { setupEffects, setupReceipt } from "./receipt";
+import { bootstrapStepNames } from "./bootstrap-guards";
 import { verifyCpmm } from "../program-tests/gate-evidence";
 import type { verifyExecutable, verifyLaunch } from "./registry";
 
-const costsSchema = z.strictObject({
+export const costsSchema = z.strictObject({
   contextSlot: U64Schema,
   baseFee: PositiveU64Schema,
   mint: PositiveU64Schema,
@@ -125,14 +127,13 @@ export function splitSupply(
       ]
     : [{ owner, amount: allocation.settlement.supply }];
 }
-/** Regenerate every instruction from public inputs, without requiring a private bootstrap journal. */
-export async function expectedSteps(
+/** Derive only the steps possible before the table address and final contents are known. */
+export async function expectedPrefix(
   x: LaunchInput,
   config: DevnetConfig,
   costs: Costs,
   b: LaunchBudget,
-  slot: string,
-  table: AddressLookupTableAccount,
+  slot?: string,
 ) {
   verifyTerms(x, config, costs, b);
   const { assets, markets, allocation, registry } = await identities(x);
@@ -161,23 +162,13 @@ export async function expectedSteps(
   steps.set("prefund", { instructions: prefund(x, b, costs.walletRent) });
   for (const [i, a] of assets.entries())
     steps.set("revoke-" + i, { instructions: [revokeMint(a.mint, issuer)] });
+  if (slot === undefined) return { steps };
   const [create, lookupTable] = AddressLookupTableProgram.createLookupTable({
     authority,
     payer: authority,
     recentSlot: BigInt(PositiveU64Schema.parse(slot)),
   });
   const keys = [registry.address, ...registryRoles(registry)];
-  if (
-    !lookupTable.equals(table.key) ||
-    table.key.toBase58() !==
-      config.registry.clientMetadata?.lookupTableAddress ||
-    table.state.authority ||
-    !equal(
-      keys,
-      table.state.addresses.map((a) => a.toBase58()),
-    )
-  )
-    throw Error("Lookup-table address or order mismatch");
   steps.set("lookup-create", { instructions: [create] });
   for (let i = 0; i < keys.length; i += 16)
     steps.set("lookup-extend-" + i, {
@@ -195,6 +186,35 @@ export async function expectedSteps(
       AddressLookupTableProgram.freezeLookupTable({ authority, lookupTable }),
     ],
   });
+  return { steps, lookupTable, keys };
+}
+/** Regenerate every instruction from public inputs, without requiring a private bootstrap journal. */
+export async function expectedSteps(
+  x: LaunchInput,
+  config: DevnetConfig,
+  costs: Costs,
+  b: LaunchBudget,
+  slot: string,
+  table: AddressLookupTableAccount,
+) {
+  const { steps, lookupTable, keys } = await expectedPrefix(
+    x,
+    config,
+    costs,
+    b,
+    slot,
+  );
+  if (
+    !lookupTable?.equals(table.key) ||
+    table.key.toBase58() !==
+      config.registry.clientMetadata?.lookupTableAddress ||
+    table.state.authority ||
+    !equal(
+      keys,
+      table.state.addresses.map((a) => a.toBase58()),
+    )
+  )
+    throw Error("Lookup-table address or order mismatch");
   steps.set("registry", {
     instructions: [
       buildInitializeRegistryInstruction(config.registry, x.bootstrapAuthority),
@@ -203,15 +223,6 @@ export async function expectedSteps(
   });
   return steps;
 }
-const landedSchema = z.object({
-  slot: PositiveU64Schema,
-  meta: z.object({
-    err: z.null(),
-    preBalances: z.array(U64Schema),
-    postBalances: z.array(U64Schema),
-  }),
-  transaction: z.tuple([z.base64(), z.literal("base64")]),
-});
 export async function verifySteps(
   rpc: Pick<DevnetRpc, "request">,
   authority: string,
@@ -221,6 +232,7 @@ export async function verifySteps(
 ) {
   const transactions = z.array(transactionSchema).parse(rows);
   if (
+    !equal([...steps.keys()], bootstrapStepNames()) ||
     !equal(
       [...steps.keys()],
       transactions.map((t) => t.name),
@@ -230,9 +242,14 @@ export async function verifySteps(
       BigInt(PositiveU64Schema.parse(max))
   )
     throw Error("Missing, duplicate, reordered or over-budget setup");
+  // The freeze has exactly one signer and no native effect besides its fee.
+  // auditLaunch also checks this against the original base fee observation.
+  const effects = setupEffects(
+    transactions.find((t) => t.name === "lookup-freeze")!.cost,
+  );
   let slot = 0n;
   for (const row of transactions) {
-    const observed = landedSchema.parse(
+    const observed = setupReceipt.parse(
       await rpc.request("getTransaction", [
         row.signature,
         {
@@ -244,8 +261,9 @@ export async function verifySteps(
     );
     const bytes = Buffer.from(observed.transaction[0], "base64"),
       blockhash = decodeTransaction(bytes).message.recentBlockhash;
+    const plan = steps.get(row.name)!;
     const expected = buildTransaction({
-      ...steps.get(row.name)!,
+      ...plan,
       feePayer: authority,
       blockhash,
       priorityFeeMicroLamports: 0n,
@@ -255,10 +273,11 @@ export async function verifySteps(
       (await verifySignedTransaction(bytes, expected.message.serialize())) !==
         row.signature ||
       observed.slot !== row.slot ||
-      BigInt(row.slot) < slot ||
-      signerCost(bytes, observed.meta) > BigInt(row.cost)
+      BigInt(row.slot) <= slot ||
+      observed.meta.err !== null
     )
       throw Error("Finalized setup transaction mismatch");
+    effects(row, expected.message, plan, observed.meta);
     slot = BigInt(row.slot);
   }
   return transactions.length;
@@ -287,6 +306,11 @@ export async function auditLaunch(
     initialPools: report.initialPools,
   });
   const costs = costsSchema.parse(report.costs);
+  const transactions = z.array(transactionSchema).parse(report.transactions);
+  if (
+    transactions.find((r) => r.name === "lookup-freeze")?.cost !== costs.baseFee
+  )
+    throw Error("Setup fee observation differs from signed launch");
   const { contextSlot: _, ...cpmm } = await verifyCpmm(rpc);
   const { contextSlot: __, ...rates } = await readFeeConfig(
     rpc,

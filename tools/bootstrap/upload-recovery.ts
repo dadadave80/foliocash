@@ -24,12 +24,8 @@ import {
   type UploadRent,
 } from "./loader";
 
-const publicHost = "api.devnet.solana.com";
-export function recoveryWitness(primaryUrl: string) {
-  if (new URL(primaryUrl).hostname.replace(/\.$/, "") === publicHost)
-    throw Error("Recovery needs a separate devnet reader");
-  return new DevnetRpc("https://" + publicHost);
-}
+import { absent, observeExpiry } from "./expiry";
+export { recoveryWitness } from "./expiry";
 const maxReplacements = 3;
 const keyPrefix = "expired-write:";
 const observation = z.strictObject({
@@ -162,35 +158,6 @@ export async function verifyWriteArchives(
   }
 }
 
-// Read expiry first. Never treat an RPC error, a lagging bank, or a missing
-// receipt alone as evidence that a previously signed message cannot land.
-async function absent(rpc: DevnetRpc, sig: string, min: string) {
-  const state = z
-    .object({
-      context: z.object({ slot: positive }),
-      value: z.tuple([z.null()]),
-    })
-    .parse(
-      await rpc.request("getSignatureStatuses", [
-        [sig],
-        { searchTransactionHistory: true },
-      ]),
-    );
-  requireRecovery(
-    BigInt(state.context.slot) >= BigInt(min) &&
-      (await rpc.request("getTransaction", [
-        sig,
-        {
-          commitment: "finalized",
-          encoding: "base64",
-          maxSupportedTransactionVersion: 0,
-        },
-      ])) === null,
-    "signature history is stale or nonempty",
-  );
-  return state.context.slot;
-}
-
 type RecoveryInput = {
   registryAddress: string;
   roles: UploadRoles;
@@ -212,47 +179,14 @@ async function observe(
 ) {
   const { roles, registryAddress, elf, steps, rent, previousBalance } = input;
   const pending = rows.at(-1)!;
-  await rpc.assertDevnet();
-  const { blockHeight: height, absoluteSlot: slot } = z
-    .object({
-      blockHeight: positive,
-      absoluteSlot: positive,
-    })
-    .parse(await rpc.request("getEpochInfo", [{ commitment: "finalized" }]));
-  requireRecovery(
-    BigInt(height) > BigInt(pending.last_height) &&
-      BigInt(slot) > BigInt(rows.at(-2)!.slot!),
-    "write is not past finalized expiry",
+  const expiry = await observeExpiry(
+    rpc,
+    pending,
+    blockhash,
+    rows.at(-2)!.slot!,
   );
+  const { slot } = expiry;
   const config = { commitment: "finalized", minContextSlot: BigInt(slot) };
-  const valid = z
-    .object({
-      context: z.object({ slot: positive }),
-      value: z.literal(false),
-    })
-    .parse(await rpc.request("isBlockhashValid", [blockhash, config]));
-  requireRecovery(
-    BigInt(valid.context.slot) >= BigInt(slot),
-    "stale blockhash check",
-  );
-  const {
-    context: { slot: confirmedSlot },
-  } = z
-    .object({
-      context: z.object({ slot: positive }),
-      value: z.literal(false),
-    })
-    .parse(
-      await rpc.request("isBlockhashValid", [
-        blockhash,
-        { ...config, commitment: "confirmed" },
-      ]),
-    );
-  requireRecovery(
-    BigInt(confirmedSlot) >= BigInt(slot),
-    "stale confirmed blockhash check",
-  );
-  const statusSlot = await absent(rpc, pending.signature, slot);
   const { accounts, contextSlot: accountsSlot } = await rpc.getMultipleAccounts(
     [
       roles.buffer,
@@ -312,11 +246,7 @@ async function observe(
     );
   }
   return observation.parse({
-    height,
-    slot,
-    blockhashSlot: valid.context.slot,
-    confirmedSlot,
-    statusSlot,
+    ...expiry,
     accountsSlot,
     payerLamports,
   });
