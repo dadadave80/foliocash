@@ -4,18 +4,18 @@
   "entries": [
     {
       "path": ".env.example",
-      "bytes": 2935,
-      "sha256": "d7584e65383cf23c02d27dee492297cf8b3c34b234141bb5d98e31013f6683c4"
+      "bytes": 3052,
+      "sha256": "f3e72eeee0e272f80ea541d94c6df2ba0fd0869d14764792e577d4deda94d576"
     },
     {
       "path": "README.md",
-      "bytes": 10463,
-      "sha256": "d12755dcee80b038c24b9d8f5fde046eef00944d8888617b0ae8ffc7fbff0abc"
+      "bytes": 10558,
+      "sha256": "6a04335b9100d25f6977bfdad7b15badfcd94d7c6b6b8c38545faaca3e865e1d"
     },
     {
       "path": "artifacts/acceptance.json",
-      "bytes": 6224,
-      "sha256": "f6ed32de254aa45af142ddaf9ea19bcf89ed66fab380cd06e0b3c58bd558500c"
+      "bytes": 6761,
+      "sha256": "4bcd7fea6735e01dfb53923d10cded8fe0865f17c24758ce19224d2d3218cab1"
     },
     {
       "path": "artifacts/bootstrap-local.json",
@@ -63,6 +63,16 @@
       "sha256": "bd173ad053670b4727c2c15c342820ab9824c576c882ba335d21873c9de65a05"
     },
     {
+      "path": "artifacts/devnet/cli.json",
+      "bytes": 2120,
+      "sha256": "3b73457b069ab827e2ce83bf136568faa39ba00b343174a3672cdaba28273b52"
+    },
+    {
+      "path": "artifacts/devnet/execution.json",
+      "bytes": 13500,
+      "sha256": "451c42fa3775b42fbae96e99eb68c353497227df5f05516f383848b6610d10e2"
+    },
+    {
       "path": "artifacts/devnet/planner.json",
       "bytes": 67370,
       "sha256": "e70cad5d1efc362f9c4e31d4d1e67e4b29a639ff1f2244dbdef0507950ca862e"
@@ -84,8 +94,8 @@
     },
     {
       "path": "artifacts/launch-rehearsal-local.json",
-      "bytes": 21760,
-      "sha256": "8d84d2cab288ef5a6eb406e7acc55133d7255f6d5b199104f7b511580f887070"
+      "bytes": 21757,
+      "sha256": "1bf7f085a0ab4cc85890dfaadcd342db8a88877fc3841e434259921b7a1cce0b"
     },
     {
       "path": "artifacts/preflight.json",
@@ -94,8 +104,8 @@
     },
     {
       "path": "artifacts/program-local.json",
-      "bytes": 41080,
-      "sha256": "cbe02c98684876c0d323f0559e097c66bf7b94e3f99b9159c29c961865ef027f"
+      "bytes": 41387,
+      "sha256": "1a7945c05a8db56a61e35ae1b09d4ad58c94c75401050635a91a3d631176ab1f"
     },
     {
       "path": "artifacts/proof-status.json",
@@ -110,7 +120,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "508af9172f6d0a0ab4f54099051a01e241fb322f683183a279595d53389d334c"
+      "sha256": "ed495180659ede6e4da20f045da0151202d384dc9678f11c93e73adef87023fc"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -154,8 +164,8 @@
     },
     {
       "path": "docs/acceptance.md",
-      "bytes": 14160,
-      "sha256": "1ae840f2023132a846a365500ab9fa1bfbe8503fad57c442add277cbd53a61fe"
+      "bytes": 14577,
+      "sha256": "3e3631c8309888b608a48301ac771be49f1ad51b32b8ea906d9507b4a6220e46"
     },
     {
       "path": "docs/data-semantics.md",
@@ -174,8 +184,8 @@
     },
     {
       "path": "docs/funding.md",
-      "bytes": 21203,
-      "sha256": "68f77fc474c7a72ece6fbffcf2559f3e1264e665fbb9235ca86b1886ea4e8e05"
+      "bytes": 21783,
+      "sha256": "411cedf68cb3fd719f27576ac009503c33d250dac10e76ade066e0d7f81c9cdb"
     },
     {
       "path": "docs/integrator-guide.md",
@@ -194,8 +204,8 @@
     },
     {
       "path": "docs/program-tests.md",
-      "bytes": 32840,
-      "sha256": "3a3ab0879fe8d2643feca36da4567544557c91ffe4240eaa631ce7bf2ad39a77"
+      "bytes": 40659,
+      "sha256": "22bc45708a336222d84d0211d17d706ca1d0ce1712f5517f1a9ff065f05fb3eb"
     },
     {
       "path": "docs/protocol-v1.md",
@@ -219,8 +229,8 @@
     },
     {
       "path": "examples/cli/README.md",
-      "bytes": 12245,
-      "sha256": "d9481342210b293706534056278e0221f1b12e8f20a1d8cc1d41c092281ac612"
+      "bytes": 12805,
+      "sha256": "f911400feefefd4502ed3b41d439ec5e245f3c3e6fb65b6299ca94fbb479a728"
     },
     {
       "path": "examples/sdk/README.md",
@@ -229,7 +239,7 @@
     }
   ],
   "source": {
-    "sha256": "af8b8ebd2848405043f1d65ea83ba4ffc54be8e9ad19169eb459043b5f3c6245",
-    "files": 371
+    "sha256": "85f511290017ac38445e5ffb83831fca4784668bc21aa73cc095cb510e28a1e1",
+    "files": 375
   }
 }

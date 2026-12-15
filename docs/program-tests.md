@@ -109,6 +109,50 @@ All three simulations designated the owner as payout recipient and credited no c
 
 ## Guarded devnet probes
 
+### Finalized devnet execution
+
+On 15 December 2026, all [eight approved probes](../artifacts/devnet/execution.json) finalized. Four paid the reserve wallet. Four reverted with the expected error, unchanged account digests and no receipt. Each attempt used two signatures and cost 10,000 lamports. The 634-byte Complete transaction used the frozen address table. The others used legacy messages.
+
+| Transaction | Slot | Bytes | Accounts | Compute units | Successful swaps | Test USD credited or error code |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Patient A](https://explorer.solana.com/tx/3yg8nSab9Xb6Ezn6pJjEyGVQadu6G4sq2WijkJVvdcakReGRUZx3WRa7h4f9d621KCJnAg8sMWFasKpQSE2jYDoD?cluster=devnet) | 533311655 | 817 | 18 | 38823 | 1 | 1.994999 |
+| [Replay](https://explorer.solana.com/tx/4NupUQLvhwXSpYcRwGgRwZujyV1ANzYNg3ZRNRb2eB79WWN3YHxGZdo1BsS1ZBYmQFSxPjJmsVQMUt7RJEZQXHgC?cluster=devnet) | 533311688 | 817 | 18 | 2946 | 0 | 6110 |
+| [Complete shortfall](https://explorer.solana.com/tx/kgc9HnULYnn21ZB6KgnoBpQVnjy8d9xkQTshJrKpBu8RnfBjrUnafS7u7fKGrGKmnwN3WuKw8XL2udfn8U5SmxR?cluster=devnet) | 533311717 | 1033 | 24 | 68078 | 2 | 6128 |
+| [Later swap failure](https://explorer.solana.com/tx/51z5gaBoY9o4FcP59W98cvAj5Yp3ovgCeYPEyyb9CYWGS7tFeutE77BQpiwG7SiFaJ5soiAZnvUgubbP7mrdn7ZD?cluster=devnet) | 533311748 | 1033 | 24 | 64719 | 1 | 6005 |
+| [Partial in Complete mode](https://explorer.solana.com/tx/SRA2rXPzNRzqFH7n4hfd5BnFLd81gqfzZjrrgbcQmyvRpotfTDUimx4kbUXLMgHorEamBpfydNFT3bRE5FLpVBH?cluster=devnet) | 533311780 | 817 | 18 | 4461 | 0 | 6113 |
+| [Complete A + B + C](https://explorer.solana.com/tx/2A1Xtqj51cfDz1GTWz2CJzMBRvXSRDppW7RVS43tdqFGLd9pwA9eXP4f15xVQCuparu54LVoSPc2JC6QTXgW42pL?cluster=devnet) | 533311811 | 634 | 30 | 101925 | 3 | 10.024016 |
+| [Patient B + C](https://explorer.solana.com/tx/qZD3XGohwG9KT77TqZu3ZV8rKRahViK4XtxCBwB1XCjNMm3hPkqU3GbwQRKKffPAHRo5pF6angEJoWFakt5pK8t?cluster=devnet) | 533311844 | 1033 | 24 | 75234 | 2 | 1.993976 |
+| [Stop after A](https://explorer.solana.com/tx/5DHYdhnDPna1vQFAd4jb9REUTz9URgW7TKnAuvVztFx9AZAhzEP9Nmbbp9XAk4hzqHXGqefkzWzwySP7pSaeRVas?cluster=devnet) | 533311878 | 1033 | 24 | 44908 | 1 | 2.019931 |
+
+The first failure used a fresh blockhash and a prior sequence. Two swaps succeeded before the program rejected the shortfall. In the other rollback test, the second swap failed in Raydium. The mode check rejected the partial before any swap. The last sale stopped when A brought the prior 1.993976 to 4.013907, within the 4.04 limit. B remained untouched during that transaction. Across all three mandates the owner sold 8.025 A, 5 B and 3.05 C and received 16.032922 new Test USD.
+
+The owner [cancelled the still-active Patient mandate](https://explorer.solana.com/tx/4AxgLm6TqgDPoL4hMRDM9oK3kpUMw14ap256iA11JGowipWojUXVLehB5raVVDe8FBxdYLHCJbhcufBMm2h7xsSQ?cluster=devnet) and closed all nine vaults without a planner signature or worker. The table links to the individual returns. The two completed mandates needed no cancellation.
+
+| Mandate | A returned | B returned | C returned |
+| --- | ---: | ---: | ---: |
+| Patient 10 | [1 A](https://explorer.solana.com/tx/veFzUL6tmFfzSyt3XECrpXz3zfZcaRWKm1gvYeGg8uLRjkA8bhMpds4K7e7eXrH99mxuaNpjyjVxQK3ie1RSV5F?cluster=devnet) | [2 B](https://explorer.solana.com/tx/28XR5qA7R8U53rySy1N5q1STZ7z4SyNKo4y8NfE7faQoTndqJRFZYpFkx9Hsn2JncjiP782AKWMYWzZuCHQHuTiW?cluster=devnet) | [2 C](https://explorer.solana.com/tx/3uvYx5ZDni87uZUq5ioPssE5yKCeBNH9akC7zN4bgRBtcnPmbibw4yERay3wZkMhSLrHn4oouBZZebgUe9bjvKye?cluster=devnet) |
+| Complete 10 | [0.1 A](https://explorer.solana.com/tx/ct5UYjyvRoxwr4j5ARkMwGHaeYgSjqAMUHNWqX1DhWEVM7wsuUgxqojGeTJdCrdBfgg6NHu1BNs6LhYiX59HEMh?cluster=devnet) | [0.1 B](https://explorer.solana.com/tx/4bC34Mx7dW7sqkZ6hUBnH8kYCG4LPUin68Qh45D1H7wjMcFgoeTpCKyzSpnRLqBUt1nnozNg3PKj9VKjK7gLxM3X?cluster=devnet) | [0.05 C](https://explorer.solana.com/tx/4r81YLG18ck4VbmfGNdUS68D2uR2bXG4ctBNthW8xFKvkvB4wvSQdijgi7yE6LN9Zu6SnPNFsjoWy3eeZQonQ8vd?cluster=devnet) |
+| Patient 4 | [0.075 A](https://explorer.solana.com/tx/1v4Py2oqWsQk2PngwnBuEzru7SCnf7itUm6XUydjqEruSTMAMokxjVkTozvRHLkVFmGJLiv2Ww5DNDHk7726mUa?cluster=devnet) | [0.6 B](https://explorer.solana.com/tx/41XxnYPiRFawNhiBo2WQygYpfAydmEBewko9pBEcJKy9AudZwpT3u6bhhXfHEW4oEC9tyG3rijfSoESNVizzy1uB?cluster=devnet) | [0.1 C](https://explorer.solana.com/tx/2wPPJi7kcYpns6Zut6K5sWp7TRdx1zz5PD7LHej7fK9u8siZb9RUTbrcYzjRunMGW4eLz22dtxbscCtuDdCtzVYR?cluster=devnet) |
+
+The owner spent 11,595,850 lamports gross including 65,000 in fees for three setups and ten owner exits. Vault closures returned 6,790,275 lamports. The net owner cost was 4,805,575. This excludes the independent payer's 80,000 in fees. Public devnet matched the exits at slot 533312721. A second audit at 533314197 replayed the original transactions after the [independent client run](#separate-beneficiary-on-devnet).
+
+### Separate beneficiary on devnet
+
+The [six-action record](../artifacts/devnet/cli.json) links one 931-byte, one-signature owner setup to a different beneficiary. The owner funded 3 A, 3 B and zero C. The fixed target was 4 Test USD, surplus 0.04 and active floors 0.95. Both web and worker were offline. The CLI used an independent planner and fee payer.
+
+| Transaction | Slot | Bytes | Compute units | Result |
+| --- | ---: | ---: | ---: | --- |
+| [Create and fund](https://explorer.solana.com/tx/43diuo2EyEwAEcUf22w94MpvGcR2ixpYLuhfbCXdgXjKyWFpaE4ptNNjm3FsjGjzaZZgLKVR5BycDZpQa9oXQoM?cluster=devnet) | 533313999 | 931 | 95838 | Zero proceeds |
+| [Patient sale](https://explorer.solana.com/tx/3qg7Vdf61tJH8izLyhrXinYEJcMuznVwfKQCuczQTuh8DFYnVxwc3JNnw6dtbayWL6bY3pmbYpXBgD3VyeQGMMen?cluster=devnet) | 533314019 | 817 | 40652 | 3 A sold for 2.992488 Test USD |
+| [Stale replay](https://explorer.solana.com/tx/25yLvFAPuxqukG3eCmV5xKhV951nMhXNoVkFC1eqYvD9t33SJr4qrU6vNu9F7geQyNq7XVDn1iB7b5b9Qia2ETbm?cluster=devnet) | 533314050 | 817 | 4454 | 6110, fee only |
+| [Cancel](https://explorer.solana.com/tx/4XbAuc97s4dcd1BGxPxSxwgPVwMf88S3K4PALTwhZkMxoijd96EmpG4PmkYyLZ8d9mE2vA5pPcgAa1uafaQitSni?cluster=devnet) | 533314072 | 257 | 4117 | Owner signature |
+| [Close A](https://explorer.solana.com/tx/2fsRpLmaKva9ZHZ8875Mmf3WdD3YGRzRiX8d3YEzEN9g36NJvCp5htPpoYhimUxSVFdyEY68bcuw9VFHPSqqEkju?cluster=devnet) | 533314096 | 490 | 17076 | No remaining A |
+| [Return B and close](https://explorer.solana.com/tx/2BAEte3pSADwq5xVVGKNpMkfm2zcoG86ZuTZtfUgfQ4sn3HH8QEc3Dk8w9W4mGbWeSQeb2WHG5EqvjCqsxVukGjt?cluster=devnet) | 533314116 | 490 | 16887 | 3 B returned |
+
+The beneficiary's Test USD balance rose from zero to 2.992488. Owner cash stayed at 16.032922 and C stayed at 4,996.95. No C vault existed. Two independent reads verified all six signed messages and the terminal state. Owner debits were 3,612,125 lamports before 1,508,950 in returned vault rent. Another 20,000 paid for the sale and replay. Gross spending of 3,632,125 was within the 5,900,550 authorization. The independent payer has only its 329,600-lamport rent reserve left.
+
+With `SOLANA_RPC_URL`, `FOLIOCASH_PROGRAM_ID` and `FOLIOCASH_BOOTSTRAP_AUTHORITY` set, run `bun run devnet:verify-cli` from the repository root. The command uses finalized devnet history and the signed launch files. It checks the approved intent, all six signatures, token effects, exact fees and deposits, cancellation and rent returns. It needs neither a private key nor the original journal. If the RPC cannot retrieve historical records, verification fails. The web prompt count requires a separate observation.
+
 ### Read-only sizing
 
 `bun run devnet:price-probes` verifies the launch pins and reads the reserve and the three CPMM pools without a signer. It projects the eight fixed cases in order, including Raydium fees. The calculation discards the effects of a rejected batch and stops a successful Complete at its first qualifying prefix. An unavailable pool, stale snapshot, changed outcome or insufficient inventory stops the estimate. The command never adjusts a leg to rescue the target.
@@ -168,6 +212,8 @@ The [live runner](../tools/devnet-execution-gates.ts) requires a reviewed deploy
 | `FOLIOCASH_BOOTSTRAP_INPUT_PATH`, `FOLIOCASH_REGISTRY_PATH` | Reviewed operator input and actual deployment manifest |
 | `FOLIOCASH_PROGRAM_ID`, `FOLIOCASH_BOOTSTRAP_AUTHORITY` | Program address and bootstrap signer, pinned independently of the launch files |
 | `FOLIOCASH_UPGRADE_AUTHORITY`, `FOLIOCASH_TEST_RESERVE_OWNER` | Independently reviewed upgrade authority and owner of the finite inventory used by the three mandates |
+| `FOLIOCASH_LIQUIDITY_AUTHORITY`, `FOLIOCASH_BUFFER_ADDRESS` | Independent public pins to keep the retired buffer and liquidity roles out of CLI signing |
+| `FOLIOCASH_CLI_FUNDING_SHA256` | Approved proposal digest from [fee payer funding](funding.md#independent-cli-fee-payer), pinned independently of the campaign input |
 | `FOLIOCASH_GATE_INPUT_PATH` | Public identities, one fee funding signature, three setup signatures, ordered leg amounts, minimums and cumulative and per-attempt devnet fee limits |
 | `FOLIOCASH_GATE_DB` | Dedicated private SQLite path, separate from the CLI, worker and bootstrap journals |
 | `CLI_PLANNER_KEYPAIR_PATH`, `CLI_RELAYER_KEYPAIR_PATH` | Separate dedicated devnet signers for an approved apply run. An ordinary audit reads neither key |
@@ -209,4 +255,4 @@ After an interruption, run the audit first. A separate approved invocation with 
 
 ## Open gates
 
-The [verified market setup](funding.md#verified-market-setup) established the deployed identities, authorities, funded pools and frozen lookup table. Dedicated signer funding, devnet probes, wallet prompts and finalized sales still require evidence. The measured local transaction sizes apply to those specific test messages.
+The recorded devnet runs establish the tested transaction layouts, genuine PDA sales, rejection paths and owner recovery. Actual Privy prompts, closed-browser execution by the live worker and release-time checks of the reviewed deployment remain open. Do not re-fund these mandates or repeat the signed probes.

@@ -94,6 +94,8 @@ Older creation and recovery rows may lack the original fee breakdown. The CLI re
 
 ## Independent demo and negative probe
 
+The [recorded devnet journey](../../docs/program-tests.md#separate-beneficiary-on-devnet) has already finalized. For a read-only check from the repository root, set the HTTPS `SOLANA_RPC_URL` and the independently checked public `FOLIOCASH_PROGRAM_ID` and `FOLIOCASH_BOOTSTRAP_AUTHORITY`, then run `bun run devnet:verify-cli`. It reads [six transaction references](../../artifacts/devnet/cli.json) and the signed launch. The remaining 329,600 lamports in that payer are reserved for rent. The following instructions describe a separate, newly authorized run.
+
 Use a fresh Patient intent with an independent planner and fee payer. Both must differ from the app planner. To demonstrate a separate beneficiary, include `--recipient "$BENEFICIARY"` in `prepare` and check the full recipient address in the unsigned intent. Use the same terms file for quoting and preparation. The normal `create` command remains available independently.
 
 The demo checks the owner’s inventory and market before funding, then refreshes from the funded vaults at or after the creation slot. The first sale must clear the one-unit minimum and leave the mandate active in simulation. The CLI rechecks freshness after simulation, before signing and after the final RPC queue wait. A qualifying preview cannot guarantee execution after funding.

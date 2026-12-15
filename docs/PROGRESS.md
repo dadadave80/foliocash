@@ -1,11 +1,11 @@
 # FolioCash implementation ledger
 
-**The program and all three markets are live on Solana devnet.** Two RPC endpoints matched the executable, 21 setup receipts, frozen lookup table and opening balances. All nine [release gates](acceptance.md) remain open. No worker, grants, trading, hosting, paid infrastructure, publication or submission. All times are UTC.
+**Four devnet mandates reached a terminal state and all eleven funded vaults closed.** Both modes produced receipts, four enforcement probes reverted as expected, and an independent client paid a separate beneficiary. The worker remains stopped and its budget unused. No grants, hosting, paid infrastructure, publication or submission. All nine [package gates](acceptance.md) remain open for release verification. All times are UTC.
 
 ## What unblocks the next check
 
 1. Preserve the completed [funding, deployment and market journals](funding.md). Do not repeat these operations.
-2. Review [the independent payer estimate](funding.md#independent-cli-fee-payer) and [eight probes](program-tests.md#read-only-sizing). The separate identities are ready. Funding, creating mandates, grants, live execution and running the worker require separate approvals.
+2. Preserve the [independent payer history](funding.md#independent-cli-fee-payer). The full 100,000-lamport fee allocation is spent. Recheck [the signed transactions](program-tests.md#finalized-devnet-execution) with read-only commands.
 3. Preserve the unused [worker journal and encrypted backup](worker-runbook.md). Check real wallet prompts, the final origin, service limits, off-volume recovery and [recurring free hosting](deployment.md). The additional spending limit is US$0.
 
 ## Task status
@@ -17,19 +17,25 @@
 | T02 core | Core + SDK review | verified | Debug and release tests, Clippy, 20,000 arithmetic cases and 1,500 traces | Assumes one authenticated policy throughout | Recheck T13 on core changes |
 | T03 extraction | Proof | verified | [Probe](../artifacts/extraction-probe.json) at 8ca7cc1 passed two theorems, axiom audit and kernel replay | None locally | Maintain translated route |
 | T04 markets | Lead + operations review | verified | [72 deployment receipts](funding.md), [21 devnet setup receipts](../artifacts/bootstrap-manifest.json), registry at 533268736, independent history and balance checks | No blocker for setup | Preserve the signed launch and journals |
-| T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy, formatting and exact executable readback | Devnet custody journey | Verify actual source funding, cancellation and recovery |
-| T06 execution | Program + SDK review | in review | [Eight local probes](../artifacts/program-local.json), 21 gate tests, [34 signed layouts](../artifacts/transaction-capacity.json), [devnet projection](program-tests.md#read-only-sizing), [eight isolated launch cases](program-tests.md#isolated-rehearsal-with-copied-markets) and 23 copy and replay tests | Dedicated mandates and probe authorization | Recheck the read-only projection before any signing |
-| T07 SDK | SDK + independent review | in review | 42 tests with 945 assertions, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
+| T05 custody | Program + SDK review | verified | 22 Mollusk cases, [25 validator transactions](../artifacts/program-local.json), [four finalized setups, two cancellations and eleven vault closures](program-tests.md#finalized-devnet-execution) | None for the observed custody paths | Retain account digests and terminal records |
+| T06 execution | Program + SDK review | verified | [Eight finalized probes](../artifacts/devnet/execution.json), [34 measured layouts](../artifacts/transaction-capacity.json), 634-byte atomic Complete, rollback after one and two swaps and a distinct payout owner | Capacity scoped to the tested compositions | Reread at release without resending |
+| T07 SDK | SDK + independent review | verified | 42 tests with 945 assertions, [example builds](../examples/sdk/README.md), five live receipts matched signed messages and token effects | No SDK blocker | Recheck both clients on interface changes |
 | T08 references | Data + independent review | verified | 14 tests, 214 assertions, [sponsor coverage](preflight.md), [fixed production mappings](../config/benchmarks.json) and a subsequent live read | Freshness required at each use | Retain the launch factors and recheck quota |
 | T09 planner | Data + SDK review | in review | 39 tests, 3,112 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
 | T10 worker | Lead + independent review | in review | 68 tests including [discovery and outage checks](worker-runbook.md#discovery-and-provider-usage) and 19 restore audit cases, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Remote retention and live restart | Preserve the verified unused journal and test off-volume recovery |
 | T11 app | Web + workflow review | in review | [Three unsigned devnet setups](../artifacts/devnet/setup.json), 31 client tests, 23 Chromium journeys, three production outage and chooser checks, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
-| T12 CLI | SDK + CLI review | in review | 78 tests with 765 assertions, [14 finalized local transactions](../artifacts/cli-local.json), four owner-only transactions in an interrupted run, separate identities and [unsigned funding estimate](funding.md#independent-cli-fee-payer) | Separate funding and demo approvals | Verify finalized payer history before spending |
+| T12 CLI | SDK + CLI review | verified | [Six finalized actions](program-tests.md#separate-beneficiary-on-devnet), independent planner and payout, fresh stale-sequence rejection, both vaults closed, [interruption tests](../artifacts/cli-local.json) | No remaining execution fee allowance | Use the read-only verifier |
 | T13 proofs | Proof + program review | verified | [64 Lean statements](../artifacts/proof-status.json) on translated Rust at 6f216a3, 52 input hashes checked | Scoped to core, hosted CI pending | Recheck on proof input changes |
 | T14 operations | Operations + independent review | in review | [Production images](../artifacts/hosting-gate.json), worker replacement, [loopback object storage](../tools/operations/storage-loopback.test.ts) and eight local validator suites | Recurring Free usage, remote restore and hosted CI | Measure approved deployment before opening |
-| T15 acceptance | Lead + evidence review | in review | [45 indexed files and 371 source inputs](../artifacts/evidence-index.json) at 9409f0b, 506 Bun tests with 14,330 assertions at ad75673 plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
+| T15 acceptance | Lead + evidence review | in review | [47 indexed files and 375 source inputs](../artifacts/evidence-index.json) at 0e6bbb9, 529 Bun tests with 14,785 assertions plus three isolated storage tests | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify real wallet journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 10:45 source 0e6bbb9 passed TypeScript, scoped formatting, 529 local tests in 61 files and the separate encrypted storage suite (3 tests, 94 assertions). The [standalone verifier](../tools/verify-cli-journey.ts) reread the six actual devnet transactions with the launch fee and rent schedule. Independent review prompted checks for token rows lacking lamports, missing donations, fee and rent shifts and ambiguous storage errors. The local index validated 47 records and 375 inputs. The release command returned blocked for all nine gates. The candidate scan found zero matches to restricted settings and zero broken links.
+
+At 10:22 source c88c9ac passed type checking, scoped formatting and 514 tests in 60 files with 14,462 assertions. The local evidence check passed with 45 records and 373 source files. The release check remained blocked at G0–G8. The [fresh validator runs](../artifacts/program-local.json) verified 22 Mollusk cases, 25 transactions, eight synthetic and eight copied-market probes. A stale journal failed before a signer read, including when the apparent balance hid the omitted fee. Independent review found that funding needed full receipt verification and three negative sends needed pacing. The runner now authenticates the entire funding message and effects, the planner approval and the matching slot. It protects rent and two separate CLI fees, checks remaining slots before signing and rechecks time before dispatch.
+
+At 10:12 a new clone of e765616 with full Git history passed the offline frozen install (476 packages), TypeScript, 506 tests with 14,330 assertions, production build and 23 Chromium tests in 28.1 seconds. The clone had no operator environment or connected accounts.
 
 At 10:09 the [evidence inventory](../artifacts/evidence-index.json) passed local checks for 45 files and 371 source inputs at 9409f0b. The full check exited 1 and reported all nine release gates blocked. A scan of 413 candidate files found none of the 22 restricted settings. All 306 local Markdown links resolved.
 
@@ -97,9 +103,9 @@ The scan of 370 candidate files flagged no matches for 17 restricted values. The
 
 At 04:11 the clean checkout completed a second `bun --no-env-file run test:browser:validator -- --soak` on separate disposable ledgers. Both the short run and this extended run waited for setup finality, reproduced the payouts below and recovered every vault with the worker stopped. At the ten-minute mark the extended test reported seven stale reads, 62 observed heartbeats and zero signing positions used. The replay left the earlier transcript intact. The temporary verification checkout and private validator build were removed after the runs.
 
-The [03:52 browser transcript](../artifacts/browser-local.json) used independent local ledgers, injected identities, test signers and synthetic reference prices. Each setup needed one test signing call. A different recipient required full-address confirmation. Patient credited that recipient 99.748010 Test USD while the owner’s existing cash stayed unchanged. Complete credited the owner 700.000000 in three atomic legs. Both finalized before Chromium reopened. The browser verified each receipt and the owner recovered all unsold holdings with the worker stopped.
+The 03:52 browser run used independent local ledgers, injected identities, test signers and synthetic reference prices. Each setup needed one test signing call. A different recipient required full-address confirmation. Patient credited that recipient 99.748010 Test USD while the owner’s existing cash stayed unchanged. Complete credited the owner 700.000000 in three atomic legs. Both finalized before Chromium reopened. The browser verified each receipt and the owner recovered all unsold holdings with the worker stopped.
 
-Chromium stayed closed for 816.493 seconds in Patient and 24.134 seconds in Complete. During [605.168 seconds of stale prices](program-tests.md#browser-closure-and-owner-recovery), the scheduler made seven stale reads. The test observed 64 distinct heartbeats, zero signing positions and unchanged mandate state. Polling created the Patient attempt 196.102 seconds after restoration without a client request or WebSocket.
+Chromium stayed closed for 816.493 seconds in Patient and 24.134 seconds in Complete. During 605.168 seconds of stale prices in that run, the scheduler made seven stale reads. The test observed 64 distinct heartbeats, zero signing positions and unchanged mandate state. Polling created the Patient attempt 196.102 seconds after restoration without a client request or WebSocket.
 
 The approved relayer limit is 500 distinct signed executions, up to 10,000 lamports each and 5,000,000 total. Failed and expired signatures count. Identical retransmissions keep the same position. The 50 starter claims have a separate budget. Expiry before signing at position 500 left 499 signed identities. A fresh signature used the last position, and restart blocked a 501st. An interruption that leaves signing uncertain conservatively occupies the position. Only the worker that observed a definite unsigned expiry can reuse its marker after verified readback.
 
@@ -114,6 +120,28 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
 ## Devnet and provider evidence
+
+### 15 December 2026 from 10:35 UTC
+
+The independent [CLI journey](program-tests.md#separate-beneficiary-on-devnet) under intent digest `b17b1a0d2c95e0365cfa04b88f05f13aad5176281b3ccc89ed40a2a1932b5d9b` finalized at slots 533313999–533314116. One 931-byte owner setup funded A and B. The [sale](https://explorer.solana.com/tx/3qg7Vdf61tJH8izLyhrXinYEJcMuznVwfKQCuczQTuh8DFYnVxwc3JNnw6dtbayWL6bY3pmbYpXBgD3VyeQGMMen?cluster=devnet) paid a different wallet 2.992488 Test USD for 3 A. Error 6110 stopped a fresh replay. Owner cancellation and two returns recovered the full remaining 3 B. Public devnet matched the six journal transactions byte for byte, both final wallet balances and zero surviving vaults at slots 533314443–444. Gross spending was 3,632,125 of 5,900,550 lamports. The worker and its budgets were unused. At 10:41 the standalone no-send verifier reproduced the receipt, rejection, exact costs and refunds.
+
+### 15 December 2026 from 10:26 UTC
+
+[Eight probes](program-tests.md#finalized-devnet-execution) finalized at slots 533311655–533311878. Four successes credited 16.032922 new Test USD. All four expected failures charged fees only. The independent payer spent exactly 80,000 lamports. Public devnet matched all signatures at slot 533312009. One cancellation and nine returns closed the original vaults through slot 533312526, returning 1.175 A, 2.7 B and 2.15 C plus 6,790,275 lamports of rent. The owner spent 11,595,850 of 19,905,075 gross. Read-only audits at slots 533312578 and 533314197 reproduced the eight outcomes after recovery, including after the separate CLI journey.
+
+### 15 December 2026 from 10:24 UTC
+
+The three owner setups under digest `29db53ac42bf006dc0951b83a26c92cc868a45af3a5efee131fc5cd23e5bd3a8` finalized on devnet. Each measured 899 bytes with one owner signature and a 5,000-lamport fee. Both endpoints verified the signed message, token movements and zero initial receipts. The owner spent 11,545,850 lamports in total. The approved gross limit of 19,905,075 includes up to three cancellations and nine recoveries. The independent eight-case approval `5fbe48c81469ba658bd4da2c8e47d326cdeec6a952a5cf20406da3fd686fbaa5` permits no more than 80,000 lamports in fees. Each signature requires a verified finalized result.
+
+| Setup | Finalized slot | Caps A / B / C | Cost including fee in lamports |
+| --- | ---: | --- | ---: |
+| [Patient 10](https://explorer.solana.com/tx/FEUe9xuk7Mr5EACMQ4VCWhLGsEsdoSPN8DHGRCHGRwa2XdDg7t9GDUw6MRtzsGMLTLeG9WRG8C4vDSSjkSoPQvV?cluster=devnet) | 533311049 | 3 / 2 / 2 | 4,351,600 |
+| [Complete 10](https://explorer.solana.com/tx/NhzzhLPXVfW9wJwuhgY72L7dytHte3XUUzkmKfhatm38XuwiwwbL6PBwydCGAmx2yi4NsDnvahszaWm5gs7Qmyk?cluster=devnet) | 533311108 | 4.1 / 4.1 / 2.1 | 3,597,125 |
+| [Patient 4](https://explorer.solana.com/tx/537Gt658pcrnCjg8cFCnRk1CY7PvpD8rFtq5oas4i66GkakQUzCdZFQArY6V6Qjv1TeAJHFy3RuUtyJUMKwLUnES?cluster=devnet) | 533311165 | 2.1 / 1.6 / 1.1 | 3,597,125 |
+
+### 15 December 2026 at 10:20 UTC
+
+The [one approved CLI transfer](https://explorer.solana.com/tx/611pzhrMFUDSQS2tirQDjhhkuvB3sZRmjM8kSFoL538YtbUPs83tapCadF1cQWKVv9YAjxrsAWxYuYx1NmU3txbc?cluster=devnet) finalized at slot 533309802. The original hash and amounts matched a fresh simulation at 533309609. Helius at 533309945 and public devnet at 533309953 independently verified the signature, decoded transfer, 5,000 fee, 434,600 gross debit, 3,429,560,400 reserve balance and 429,600 payer balance in lamports. Each reported just the funding entry. The grant treasury and worker payer were untouched. The funding approval is consumed.
 
 ### 15 December 2026 at 10:10 UTC
 
