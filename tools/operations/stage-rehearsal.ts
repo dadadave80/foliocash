@@ -1,8 +1,13 @@
 /** Workstation only. Build the two single-use images with no install step,
  * operator profile, account identity, application launcher or signer. */
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import {
+  contracts,
+  safePath,
+  pinnedBase,
+  maintenanceCode,
+} from "./maintenance-package";
 import { z } from "zod";
 import { stagePayload } from "./release";
 
@@ -19,28 +24,8 @@ const required = new Set([
   "tools/operations/volume-environment.ts",
   "tools/operations/backup.ts",
   "apps/worker/src/db.ts",
-  ...[
-    "budget",
-    "domain",
-    "errors",
-    "index",
-    "progress",
-    "sdk-contract",
-    "service",
-    "wire",
-  ].map((n) => "packages/contracts/src/" + n + ".ts"),
+  ...contracts,
 ]);
-
-function safePath(root: string, name: string) {
-  let current = root;
-  for (const part of name.split("/")) {
-    if (!part || part === ".." || part === ".") throw Error("UNEXPECTED_PATH");
-    current = join(current, part);
-    if (lstatSync(current).isSymbolicLink()) throw Error("REDIRECTED_PATH");
-  }
-  if (!lstatSync(current).isFile()) throw Error("NOT_FILE");
-  return current;
-}
 
 export async function rehearsalPayload(args: string[]) {
   const [operation, target, bucket, run, expectedReceipt] = z
@@ -51,47 +36,15 @@ export async function rehearsalPayload(args: string[]) {
     .parse(args);
   if (new Set([target, bucket, run]).size !== 3) throw Error("PINS_REQUIRED");
   const root = process.cwd();
-  const from = readFileSync(safePath(root, "Dockerfile.worker"), "utf8").split(
-    "\n",
-    1,
-  )[0];
-  if (!/^FROM oven\/bun:\d+\.\d+\.\d+-slim@sha256:[a-f0-9]{64}$/.test(from))
-    throw Error("PINNED_BASE_REQUIRED");
+  const from = pinnedBase(root);
   const migration = readFileSync(
     safePath(root, "apps/worker/migrations/001_initial.sql"),
   );
-  const b = await Bun.build({
-    entrypoints: [safePath(root, "tools/operations/rehearse-storage.ts")],
-    target: "bun",
-    format: "esm",
-    packages: "bundle",
-    env: "disable",
-    sourcemap: "none",
-    metafile: true,
-  });
-  if (!b.success || b.outputs.length !== 1 || !b.metafile)
-    throw Error("PACKAGE_FAILED");
-  const inputs = new Set(Object.keys(b.metafile.inputs));
-  for (const name of inputs) {
-    if (
-      !required.has(name) &&
-      !/^node_modules\/(?:@scure\/base|zod)\/[\w./-]+\.js$/.test(name)
-    )
-      throw Error("UNEXPECTED_INPUT");
-    safePath(root, name);
-  }
-  if ([...required].some((name) => !inputs.has(name)))
-    throw Error("INCOMPLETE_PACKAGE");
-  const code = await b.outputs[0].text();
-  if (
-    code.includes(root) ||
-    code.includes("/Users/") ||
-    /\b(?:sendTransaction|signTransaction|SOLANA_RPC_URL|PRIVY_APP_SECRET|RAILWAY_TOKEN|FOLIOCASH_BACKUP_KEY_B64|PLANNER_KEYPAIR_PATH|WORKER_SHARED_SECRET|journal\.sqlite)\b/.test(
-      code,
-    ) ||
-    code.length > 1048576
-  )
-    throw Error("UNEXPECTED_PACKAGE");
+  const code = await maintenanceCode(
+    root,
+    "tools/operations/rehearse-storage.ts",
+    required,
+  );
   const recipe = [
     from,
     "WORKDIR /app/tools/operations",

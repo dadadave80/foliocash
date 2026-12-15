@@ -18,6 +18,7 @@ cleanup() {
       worker) docker container rm -f "$worker" >/dev/null || failed=1 ;;
       network) docker network rm "$net" >/dev/null || failed=1 ;;
       volume) docker volume rm "$volume" >/dev/null || failed=1 ;;
+      providers-image) docker image rm "$id-providers:test" >/dev/null || failed=1 ;;
       save-image) docker image rm "$id-save:test" >/dev/null || failed=1 ;;
       verify-image) docker image rm "$id-verify:test" >/dev/null || failed=1 ;;
       test-bucket) docker container rm -f "$id-bucket" >/dev/null || failed=1 ;;
@@ -56,7 +57,8 @@ env -i PATH="$PATH" bun --no-env-file -e '
       assert.ok(files.has(p), "Missing " + role + " input " + p);
     for (const p of ["tools/operations/prepare-volume.ts", "tools/operations/probe-storage.ts",
                       "tools/operations/inspect-volume.ts", "tools/operations/volume-environment.ts",
-                      "tools/operations/metadata-volume.ts",
+                      "tools/operations/metadata-volume.ts", "tools/operations/probe-host.ts",
+                      "tools/operations/probe-host-rpc.ts", "tools/operations/stage-provider-check.ts",
                       "tools/stage-handoff.ts", "tools/handoff-journal.ts", "tools/operations/journal-handoff.ts"])
       assert.ok(!files.has(p), "Unexpected operator tool " + p);
     assert.ok(files.get("Dockerfile")?.equals(readFileSync("Dockerfile." + role)));
@@ -340,6 +342,67 @@ docker exec "$id-bucket" bun --no-env-file -e '
   assert.deepEqual(await (await fetch("http://127.0.0.1:4501/counts")).json(),{puts:1,gets:2});
 '
 echo "Two isolated deployments verified one encrypted WAL snapshot, two downloads, a held restore and empty mount."
+
+# Verify the provider image and both transport boundaries without egress.
+mkdir -m 700 "$stage/providers"
+env -i PATH="$PATH" bun --no-env-file -e '
+  import {writeFileSync} from "node:fs";
+  import {stagePayload} from "./tools/operations/release";
+  import {providerPayload} from "./tools/operations/stage-provider-check";
+  import {encodeRegistry} from "@foliocash/contracts";
+  import {rawResponse} from "./packages/planner/tests/references";
+  import config from "./config/devnet.json";
+  import budget from "./config/launch-budget.json";
+  const [base,target,bucket]=process.argv.slice(1);
+  const {payload,receipt}=await providerPayload([target,bucket],{FOLIOCASH_PROGRAM_ID:config.registry.programAddress,FOLIOCASH_BOOTSTRAP_AUTHORITY:budget.bootstrapAuthority});
+  stagePayload(base+"/providers",payload);
+  console.log(JSON.stringify(receipt));
+  const {transaction:tx,registry:r}=JSON.parse(payload.get("probe.json").toString());
+  const account={owner:r.programAddress,executable:false,lamports:1,data:[Buffer.from(encodeRegistry(r)).toString("base64"),"base64"]};
+  const slot=Number(tx.slot)+100,context={slot},at=Date.parse("2026-12-15T12:00:00Z");
+  const results=[config.genesisHash,{context,value:account},{context,value:[]},{slot:Number(tx.slot),transaction:{signatures:[tx.signature]},meta:{err:null}}];
+  const markets=[...new Set(r.sources.flatMap(s=>[s.pool,s.sourceVault,s.settlementVault,s.ammConfig]))];
+  const filters=[{dataSize:388},{memcmp:{offset:90,bytes:config.planner}}];
+  writeFileSync(base+"/fixture.json",JSON.stringify({results,markets,filters,at,slot,priceBody:rawResponse(undefined,at)}));
+' "$stage" "$target" "$bucket_pin"
+cp tools/tests/provider-preload.mjs "$stage/providers-preload.mjs"
+chmod 644 "$stage/providers-preload.mjs" "$stage/fixture.json"
+docker build --network none --tag "$id-providers:test" "$stage/providers"
+created+=(providers-image)
+provider_args=("${metadata_only[@]}" "${mount[@]}" --env RAILWAY_BETA_ENABLE_RUNTIME_V2=1
+  --env FOLIOCASH_BACKUP_S3_ENDPOINT=https://t3.storageapi.dev --env FOLIOCASH_BACKUP_S3_BUCKET=synthetic-private
+  --env FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID=synthetic --env FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY=testing-only
+  --env "SOLANA_RPC_URL=https://devnet.helius-rpc.com/?api-key=synthetic"
+  --env "SOLANA_WS_URL=wss://devnet.helius-rpc.com/?api-key=synthetic" --env COINGECKO_PRO_API_KEY=fake-price-key)
+rejected=0
+denied=$(docker run --rm "${provider_args[@]}" --env RELAYER_KEYPAIR_PATH=forbidden "$id-providers:test") || rejected=$?
+test "$rejected" = 1
+test "$denied" = '{"status":"providers_unconfirmed","stage":"worker"}'
+provider_entry=()
+while IFS= read -r arg; do
+  if [[ -n $arg ]]; then provider_entry+=("$arg"); fi
+done < <(docker image inspect --format '{{range .Config.Entrypoint}}{{println .}}{{end}}' "$id-providers:test")
+test "${provider_entry[0]}" = bun
+test "${provider_entry[1]}" = --no-env-file
+test "${provider_entry[2]}" = /app/probe.mjs
+attempt=$(docker run --rm "${provider_args[@]}" \
+  --mount "type=bind,source=$stage/providers-preload.mjs,target=/test.mjs,readonly" \
+  --mount "type=bind,source=$stage/fixture.json,target=/fixture.json,readonly" \
+  --entrypoint bun "$id-providers:test" --no-env-file --preload /test.mjs "${provider_entry[@]:2}")
+printf '%s' "$attempt" | bun --no-env-file -e '
+  import assert from "node:assert/strict";
+  const line=await Bun.stdin.text();
+  assert.doesNotMatch(line,/api-key|synthetic|testing-only|fake-price-key/);
+  const result=JSON.parse(line);
+  assert.equal(result.status,"providers_checked");
+  assert.equal(result.installationTargetSha256,process.argv[1]);
+  assert.equal(result.inputSha256,process.argv[2]);
+  assert.equal(result.subscriptions,12);
+  assert.equal(result.plannerScanEmpty,true);
+  assert.equal(result.prices.length,3);
+' "$target" "${provider_entry[5]}"
+inspect_disposable_volume empty --user bun
+echo "Isolated provider image passed with synthetic transports, 12 acknowledgments and no volume files."
 
 export WORKER_SHARED_SECRET
 WORKER_SHARED_SECRET=$(openssl rand -hex 32)

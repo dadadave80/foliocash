@@ -40,23 +40,23 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T12:59:12.000Z",
+    "observedAt": "2026-12-15T13:41:37.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "c5cded8cc6843bbf424b9019116f0c04d45c4f68d0ace4fb615ea2a71b249f29",
+    "smokeScriptSha256": "3e52abea6eed22ee50ae0f9e0f33e17be7977ce0018883d37d54af825ad256f8",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:e1334b67f76165a6e90f2c12a843336d18c4345c10de7716e41c4f2fdce962ba",
-      "imageBytes": "1584602164",
-      "peakRamBytes": "109260800",
-      "cpuTimeMicros": "475589",
-      "internalTxBytes": "9703",
+      "localImageId": "sha256:65a33fff0648506c88ffac7bb8353c6079241c6d2cf14125850e4afdfbf13f19",
+      "imageBytes": "1584585780",
+      "peakRamBytes": "102506496",
+      "cpuTimeMicros": "441693",
+      "internalTxBytes": "9704",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -65,10 +65,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:6f42b01285c635047d3ca2bc1c038c2f5ebc06e1a6fa573ef7394453f6976032",
-      "imageBytes": "728255463",
-      "peakRamBytes": "73342976",
-      "cpuTimeMicros": "452433",
+      "localImageId": "sha256:c74d5573498b616df7383bd4970ec382026b545ee3bb8a7b04f84defe214f865",
+      "imageBytes": "728281116",
+      "peakRamBytes": "73150464",
+      "cpuTimeMicros": "409714",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -151,8 +151,8 @@
     },
     "recoveryRehearsal": {
       "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
-      "saveContextSha256": "0e9e6d8ba75e08047bc3427d15031b464820c67d4c254522f8a7c303d4b437f0",
-      "verifyContextSha256": "ecd820ebc3086a1a3965e142d6a9f4962cbb638f29cd4d23e39b4c5e1d2ac4d5",
+      "saveContextSha256": "57e45e680f97f22dfefc74c1cd9a6e9e5e9ae618c003194a978eb1acf15014b2",
+      "verifyContextSha256": "623db246021bcd76af67504bdbf4fbf0308847af352ff376e4e40d108ae10a8e",
       "files": [
         "001_initial.sql",
         "Dockerfile",
@@ -161,10 +161,26 @@
       "saveBytes": 241690,
       "verifyBytes": 241759,
       "archiveBytes": 127020,
-      "saveReceiptSha256": "ddbbbe1b557c93638910f61073b18a72e43a23844190b1375b6af63c631d44c7",
-      "archiveSha256": "33559aa432cc038e69a37193fecbe7cd69220084e4e2d4ac2163c2b38060418e",
+      "saveReceiptSha256": "301854cbe99c4a8ec9f305857875d717b623506821c877589ea866be3bf61fcb",
+      "archiveSha256": "8f887b9ffb6dd0491689f7dddf31bf2823810a52cc6d5c857e2822b62450a7f3",
       "restoreHeld": true,
       "workerDirectoryEmpty": true
+    },
+    "providerCheck": {
+      "scope": "Non-root image with no network, synthetic HTTP and WebSocket replies and an isolated disposable mount",
+      "codeSha256": "8bb70d5e8c9fec0f492f67cee8d024f3bb3083918d2b8a188c9f6efdfc004f15",
+      "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
+      "syntheticContextSha256": "29633a5327ad114b317857ecefa7b9afeb503f6d01a0a71a23c3a5fd8b731f3f",
+      "files": [
+        "Dockerfile",
+        "probe.json",
+        "probe.mjs"
+      ],
+      "bytes": 295058,
+      "rejectedSignerSetting": true,
+      "workerDirectoryEmpty": true,
+      "acknowledgedSubscriptions": 12,
+      "liveAccessVerified": false
     }
   },
   "verification": {

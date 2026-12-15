@@ -148,6 +148,24 @@ bun --env-file=.env.railway.local tools/operations/railway-readiness.ts \
 
 Require an exited, stopped predecessor and a failed, stopped latest upload with zero instances. Independently verify `SNAPSHOT_CODE`, no snapshot, no build or deploy logs, the exact service history and the other privacy and billing checks. This read alone cannot establish the failure stage or grant permission for another upload.
 
+### Check private provider access
+
+Use [the private provider check](../tools/operations/probe-host.ts) before retiring the unused journal. The stopped worker should have its four existing bucket references and three additional sealed variables. Set `SOLANA_RPC_URL` and `SOLANA_WS_URL` to the same Helius devnet project, then set `COINGECKO_PRO_API_KEY` using the confirmed sponsor account. In Railway use **Commit without deploying**. Confirm the [sealed variable names](https://docs.railway.com/variables#sealed-variables) and [pending change state](https://docs.railway.com/deployments/staged-changes) before any upload. Do not put the values into a shell command, build context or evidence. Never rerun the prior rehearsal to apply settings.
+
+For local staging, pass only the two public launch identities, the verified installation target and the bucket digest. The stager authenticates the signed launch and includes only public registry data, the planner, the finalized registration signature and slot, and the sponsor label. It uses the pinned Bun base, a single bundle and an explicit dependency list.
+
+```sh
+stage=$(mktemp -d)
+env -i PATH="$PATH" FOLIOCASH_PROGRAM_ID="$FOLIOCASH_PROGRAM_ID" \
+  FOLIOCASH_BOOTSTRAP_AUTHORITY="$FOLIOCASH_BOOTSTRAP_AUTHORITY" \
+  bun --no-env-file tools/operations/stage-provider-check.ts \
+  --stage "$stage" "$INSTALLATION_TARGET_SHA256" "$BUCKET_TARGET_SHA256"
+```
+
+After separate authorization for that exact context, recheck the Free workspace, stopped prior jobs, single private replica, no staged changes, automatic restarts disabled, no public exposure and the four worker-only references plus exactly three sealed settings. Upload just the stage once to the reviewed worker. No retry follows an uncertain result. Require a matching deployment ID, one successful exit, the provider's stopped status and the redacted `providers_checked` receipt bound to the same target and input digests.
+
+The process checks mount metadata without reading volume files and discards the storage settings without using the bucket. It allows four HTTP reads for genesis, the exact finalized registry, confirmed mandate discovery for the signed planner and the original finalized transaction. Discovery must be empty. One socket requires a recent slot and 12 distinct acknowledgments covering the slot, planner filter and ten unique market accounts. Only then does it check the CoinGecko allowance and all three reference prices in two requests. It stops within 65 seconds. A single observation cannot verify a later empty scan, live mandate execution, continuous availability, reconnects or the monthly quota.
+
 ### Transfer the unused journal
 
 **The live launch already has a journal.** Its launch identity is blocked from `worker:init`. Keep the old worker stopped. Do not put a journal, a marker or any secrets in the upload directory. The receipts and fingerprints below belong in private operator records. A successful check never grants permission to make a change.

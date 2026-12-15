@@ -1,0 +1,241 @@
+/** Private one-off job. Read the signed launch subset, verify the mount identity
+ * from procfs, then issue bounded provider reads. No journal or bucket I/O. */
+import { readFileSync, writeSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  AddressSchema,
+  HashSchema,
+  PositiveU64Schema,
+  RegistryViewSchema,
+  SignatureSchema,
+  verifyRegistryHash,
+} from "@foliocash/contracts";
+import { z } from "zod";
+import {
+  CoinGeckoClient,
+  checkCoverage,
+} from "../../packages/planner/src/data/coingecko";
+import {
+  REFERENCES,
+  TOKEN_PRICE_ENDPOINT,
+} from "../../packages/planner/src/data/provenance";
+import { verifiedVolume } from "./volume-target";
+import { unexpectedSetupVariables } from "./volume-environment";
+import { probeHostRpc } from "./probe-host-rpc";
+
+const sha = (v: string) => createHash("sha256").update(v).digest("hex");
+export const pin = HashSchema.refine((s) => !/^0+$/.test(s));
+export const providerInput = z.strictObject({
+  registry: RegistryViewSchema.refine(verifyRegistryHash),
+  transaction: z.strictObject({
+    signature: SignatureSchema.refine((s) => s !== "1".repeat(64)),
+    slot: PositiveU64Schema,
+    planner: AddressSchema,
+  }),
+  accessSource: z.literal("long-tail-2026"),
+});
+const storage = [
+  "FOLIOCASH_BACKUP_S3_ENDPOINT",
+  "FOLIOCASH_BACKUP_S3_BUCKET",
+  "FOLIOCASH_BACKUP_S3_ACCESS_KEY_ID",
+  "FOLIOCASH_BACKUP_S3_SECRET_ACCESS_KEY",
+];
+const required = [
+  ...storage,
+  "SOLANA_RPC_URL",
+  "SOLANA_WS_URL",
+  "COINGECKO_PRO_API_KEY",
+];
+type Env = Record<string, string | undefined>;
+
+function providers(
+  env: Env,
+  mounts: string,
+  uid: number | undefined,
+  target: string,
+  bucket: string,
+) {
+  verifiedVolume(env, mounts, target);
+  z.uuid().parse(env.RAILWAY_DEPLOYMENT_ID);
+  const extras = unexpectedSetupVariables(env, true);
+  if (
+    uid === undefined ||
+    !Number.isSafeInteger(uid) ||
+    uid <= 0 ||
+    env.RAILWAY_ENVIRONMENT !== "production" ||
+    env.RAILWAY_ENVIRONMENT_NAME !== env.RAILWAY_ENVIRONMENT ||
+    extras.length !== required.length ||
+    !required.every(
+      (n) => extras.includes(n) && /^[!-~]{1,512}$/.test(env[n]!),
+    ) ||
+    sha(
+      JSON.stringify([
+        "FolioCash:storage-target:v1",
+        env.FOLIOCASH_BACKUP_S3_ENDPOINT,
+        env.FOLIOCASH_BACKUP_S3_BUCKET,
+      ]),
+    ) !== bucket
+  )
+    throw Error();
+  const http = env.SOLANA_RPC_URL!,
+    ws = env.SOLANA_WS_URL!,
+    key = env.COINGECKO_PRO_API_KEY!;
+  if (
+    !/^https:\/\/devnet\.helius-rpc\.com\/\?api-key=[A-Za-z0-9_-]{1,256}$/.test(
+      http,
+    ) ||
+    ws !== "wss:" + http.slice(6) ||
+    !/^[A-Za-z0-9_-]{1,256}$/.test(key)
+  )
+    throw Error();
+  for (const name of required) delete env[name];
+  return { http, ws, key };
+}
+
+const priceUrl =
+  TOKEN_PRICE_ENDPOINT +
+  "?" +
+  new URLSearchParams({
+    contract_addresses: REFERENCES.map((r) => r.mint).join(","),
+    vs_currencies: "usd",
+    include_last_updated_at: "true",
+    precision: "full",
+  });
+const reads = ["https://pro-api.coingecko.com/api/v3/key", priceUrl];
+// Bound the full response stream, including body reads and cancellation.
+async function within<T>(request: Promise<T>, ms: number) {
+  let alarm: ReturnType<typeof setTimeout>;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        alarm = setTimeout(() => reject(Error()), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(alarm!);
+  }
+}
+type Probe = {
+  priceTimeoutMs?: number;
+  args: string[];
+  input: string;
+  env: Env;
+  mounts: string;
+  uid: number | undefined;
+  rpc?: typeof probeHostRpc;
+  send?: (url: string, init: RequestInit) => Promise<Response>;
+  now?: () => number;
+};
+export async function probeHost({
+  args,
+  input,
+  env,
+  mounts,
+  uid,
+  rpc = probeHostRpc,
+  send = fetch,
+  now = Date.now,
+  priceTimeoutMs = 6500,
+}: Probe) {
+  let stage = "input";
+  try {
+    const [target, bucket, expected] = z.tuple([pin, pin, pin]).parse(args);
+    if (
+      !Number.isSafeInteger(priceTimeoutMs) ||
+      priceTimeoutMs < 1 ||
+      priceTimeoutMs > 6500 ||
+      new Set(args).size !== 3 ||
+      input.length > 16384 ||
+      sha(input) !== expected
+    )
+      throw Error();
+    const launch = providerInput.parse(JSON.parse(input));
+    if (JSON.stringify(launch) !== input) throw Error();
+    stage = "worker";
+    const { http, ws, key } = providers(env, mounts, uid, target, bucket);
+    stage = "devnet";
+    const slots = z
+      .strictObject({
+        registrySlot: PositiveU64Schema,
+        scanSlot: PositiveU64Schema,
+        wsSlot: PositiveU64Schema,
+        historySlot: z.literal(launch.transaction.slot),
+        subscriptions: z.literal(12),
+        plannerScanEmpty: z.literal(true),
+      })
+      .parse(await rpc(http, ws, launch.registry, launch.transaction));
+    stage = "allowance";
+    let count = 0;
+    const client = new CoinGeckoClient(key, {
+      accessSource: launch.accessSource,
+      now,
+      fetch: async (url, init) => {
+        if (
+          url !== reads[count++] ||
+          init.method !== undefined ||
+          init.body !== undefined ||
+          init.redirect !== "error" ||
+          !init.signal
+        )
+          throw Error();
+        const res = await send(url, { ...init, credentials: "omit" });
+        if (
+          res.redirected ||
+          res.status !== 200 ||
+          (res.url && res.url !== url)
+        )
+          throw Error();
+        return res;
+      },
+    });
+    const quota = await within(client.usage(), priceTimeoutMs);
+    if (!("accessSource" in quota)) throw Error();
+    client.requireCredit();
+    stage = "coverage";
+    const rows = await within(checkCoverage(client), priceTimeoutMs);
+    client.requireCredit();
+    if (count !== 2 || rows.length !== 3) throw Error();
+    return {
+      status: "providers_checked" as const,
+      installationTargetSha256: target,
+      inputSha256: expected,
+      ...slots,
+      sponsoredAllowance: true,
+      prices: rows.map(({ symbol, providerUpdatedAt, fetchedAt }) => ({
+        symbol,
+        providerUpdatedAt,
+        fetchedAt,
+      })),
+      rpcReads: 4,
+      priceServiceReads: count,
+    };
+  } catch {
+    // No provider payload, URL, credential, stack trace or customer data.
+    return { status: "providers_unconfirmed" as const, stage };
+  }
+}
+
+if (import.meta.main) {
+  // Emit one finite result even when a transport refuses to close.
+  function finish(result: { status: string; stage?: string }) {
+    writeSync(1, JSON.stringify(result) + "\n");
+    process.exit(result.status === "providers_checked" ? 0 : 1);
+  }
+  setTimeout(
+    () => finish({ status: "providers_unconfirmed", stage: "timeout" }),
+    65_000,
+  );
+  try {
+    const result = await probeHost({
+      args: process.argv.slice(2),
+      input: readFileSync("/app/probe.json", "utf8"),
+      env: process.env,
+      mounts: readFileSync("/proc/self/mountinfo", "utf8"),
+      uid: process.getuid?.(),
+    });
+    finish(result);
+  } catch {
+    finish({ status: "providers_unconfirmed", stage: "initialization" });
+  }
+}
