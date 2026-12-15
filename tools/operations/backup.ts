@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import {
+  accessSync,
   closeSync,
   constants,
   createReadStream,
@@ -36,6 +37,7 @@ import {
 const magic = Buffer.from("FOLIOCB1");
 const headerSize = magic.length + 8 + 12;
 const tagSize = 16;
+export const SNAPSHOT_OVERHEAD_BYTES = headerSize + tagSize;
 const maxBytes = 500_000_000;
 const root = realpathSync(resolve(import.meta.dir, "../.."));
 
@@ -65,6 +67,20 @@ export function privateDirectory(path: string) {
     stat.uid !== process.getuid?.()
   )
     throw Error("Use an owner-only backup directory");
+  return dir;
+}
+
+// Preflight without creating a probe file. Check mode bits even when the
+// process can bypass them, then ask the filesystem about effective access.
+export function writablePrivateDirectory(path: string) {
+  const dir = privateDirectory(path);
+  const required = constants.R_OK | constants.W_OK | constants.X_OK;
+  try {
+    if ((lstatSync(dir).mode & 0o700) !== 0o700) throw Error();
+    accessSync(dir, required);
+  } catch {
+    throw Error("DIRECTORY_NOT_WRITABLE");
+  }
   return dir;
 }
 
@@ -207,7 +223,7 @@ export async function encryptSnapshot(
       db.close();
     }
     verifyStandalone(snapshot, input.budget);
-    if (lstatSync(snapshot).size + headerSize + tagSize > maxBytes)
+    if (lstatSync(snapshot).size + SNAPSHOT_OVERHEAD_BYTES > maxBytes)
       throw Error("Snapshot exceeds volume budget");
     const header = Buffer.alloc(headerSize);
     magic.copy(header);

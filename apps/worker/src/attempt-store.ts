@@ -13,7 +13,11 @@ import {
 import { join } from "node:path";
 import { MAX_EXECUTION_ATTEMPTS } from "@foliocash/contracts";
 import { backupDestination } from "../../../tools/backup-db";
-import { privateDirectory, syncFile } from "../../../tools/operations/backup";
+import {
+  privateDirectory,
+  syncFile,
+  writablePrivateDirectory,
+} from "../../../tools/operations/backup";
 
 /** An occupied slot is never replaced or rotated. The caller verifies readback. */
 export interface AttemptStore {
@@ -27,6 +31,7 @@ export interface AttemptStore {
 export type InspectableAttemptStore = AttemptStore & {
   offVolume: boolean;
   isEmpty(): Promise<boolean>;
+  checkLocalWriteAccess?(): void;
 };
 
 // The sentinel at zero is in addition to all authorized signing attempts.
@@ -75,8 +80,10 @@ function local(
 ): InspectableAttemptStore {
   const original = lstatSync(dir);
   const prefix = "attempt-v1-" + deployment + "-";
-  function checkDirectory() {
-    const current = lstatSync(privateDirectory(dir));
+  function checkDirectory(forWrite = false) {
+    const current = lstatSync(
+      forWrite ? writablePrivateDirectory(dir) : privateDirectory(dir),
+    );
     if (current.dev !== original.dev || current.ino !== original.ino)
       throw Error("Attempt directory changed");
   }
@@ -122,6 +129,7 @@ function local(
   return {
     scope,
     offVolume: false,
+    checkLocalWriteAccess: () => checkDirectory(true),
     async isEmpty() {
       const empty = inspect() === null && read(path(0)) === null;
       checkDirectory();

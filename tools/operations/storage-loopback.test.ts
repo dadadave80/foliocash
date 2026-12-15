@@ -330,7 +330,7 @@ test("off-volume handoff requires a complete empty listing and absent sentinel",
   }
 }, 20000);
 
-test("handoff authenticates a lost marker reply and resumes with one conditional conflict through Bun S3", async () => {
+async function loopbackHandoff(loseFirstReply: boolean) {
   const { jobs, file } = db(),
     root = dirname(file),
     keyPath = join(root, "handoff-key");
@@ -339,6 +339,7 @@ test("handoff authenticates a lost marker reply and resumes with one conditional
   const source = attemptStore({ FOLIOCASH_BACKUP_DIR: root }, deployment);
   await jobs.connectAttempts(source, key, "initialize");
   const name = prefix + "0";
+  const calls: string[] = [];
   let expectedObject: string | undefined, ciphertext: Buffer | undefined;
   let mutateOnRead: (() => void) | undefined;
   let archivePuts = 0,
@@ -376,37 +377,47 @@ test("handoff authenticates a lost marker reply and resumes with one conditional
       if (
         path.pathname === "/" + bucket + "/" &&
         request.method === "GET" &&
+        path.searchParams.get("list-type") === "2" &&
         path.searchParams.get("prefix") === prefix &&
         path.searchParams.get("max-keys") === "501"
       ) {
+        calls.push("list");
         return new Response(listing(stored ? [name] : []), {
           headers: { "content-type": "application/xml" },
         });
       }
       if (path.pathname === "/" + bucket + "/" + name) {
-        if (request.method === "GET") mutateOnRead?.();
-        if (request.method === "GET")
+        if (request.method === "GET") {
+          calls.push(stored ? "read" : "missing");
+          mutateOnRead?.();
           return stored
             ? new Response(stored)
             : new Response(
                 "<Error><Code>NoSuchKey</Code><Key>" + name + "</Key></Error>",
                 { status: 404 },
               );
+        }
         if (
           request.method === "PUT" &&
           request.headers.get("if-none-match") === "*"
         ) {
+          const marker = await request.text();
+          if (!/^[0-9a-f]{64}$/.test(marker) || marker === stored) {
+            unexpected++;
+            return new Response(null, { status: 400 });
+          }
           if (stored) {
+            calls.push("conflict");
             conflicts++;
             return new Response(
               "<Error><Code>PreconditionFailed</Code></Error>",
               { status: 412 },
             );
           }
-          stored = await request.text();
+          calls.push("create");
+          stored = marker;
           puts++;
-          // The server committed the object. The first client sees only a gateway failure.
-          return new Response(null, { status: 502 });
+          return new Response(null, { status: loseFirstReply ? 502 : 200 });
         }
       }
       unexpected++;
@@ -431,13 +442,46 @@ test("handoff authenticates a lost marker reply and resumes with one conditional
       }),
     };
     const proposal = await reviewHandoff(input);
-    expect(puts).toBe(0);
-    await expect(
-      applyHandoff(input, proposal.approvalSha256),
-    ).rejects.toThrow();
-    expect(puts).toBe(1);
-    expect(() => jobs.assertWritable()).toThrow("retired");
+    const empty = ["list", "missing"];
+    expect(calls.splice(0)).toEqual(empty);
+    expect({ puts, conflicts, unexpected }).toEqual({
+      puts: 0,
+      conflicts: 0,
+      unexpected: 0,
+    });
+    expect(existsSync(input.output)).toBeFalse();
+    jobs.assertWritable();
+    if (loseFirstReply) {
+      // The server committed the marker. Only a new, explicit call may resume.
+      await expect(
+        applyHandoff(input, proposal.approvalSha256),
+      ).rejects.toThrow();
+      expect(calls.splice(0)).toEqual([...empty, ...empty, "create"]);
+      expect(puts).toBe(1);
+      expect(() => jobs.assertWritable()).toThrow("retired");
+      expect(existsSync(input.output)).toBeFalse();
+    }
     const result = await applyHandoff(input, proposal.approvalSha256);
+    const check = ["read", "list"];
+    expect(calls).toEqual([
+      ...(loseFirstReply ? ["list"] : [...empty, ...empty, "create"]),
+      ...check,
+      "conflict",
+      ...check,
+      ...check,
+      ...check,
+    ]);
+    expect({ puts, conflicts, unexpected, archivePuts }).toEqual({
+      puts: 1,
+      conflicts: 1,
+      unexpected: 0,
+      archivePuts: 0,
+    });
+    expect(() => jobs.assertWritable()).toThrow("retired");
+    expect(result.status).toBe("retired_and_exported");
+    expect(result.requiresRestoreAudit).toBeTrue();
+    expect(existsSync(input.output)).toBeTrue();
+    if (!loseFirstReply) return;
     expectedObject =
       "foliocash/handoffs/v1/" +
       deployment +
@@ -563,7 +607,19 @@ test("handoff authenticates a lost marker reply and resumes with one conditional
     restore?.();
     key.fill(0);
   }
-}, 20000);
+}
+
+test(
+  "read-only review and fresh handoff stay within separate marker request limits",
+  () => loopbackHandoff(false),
+  20000,
+);
+
+test(
+  "handoff authenticates a lost marker reply and resumes with one conditional conflict through Bun S3",
+  () => loopbackHandoff(true),
+  20000,
+);
 
 test("Bun transports conditional markers and restores a verified encrypted grant from loopback", async () => {
   const { jobs, file } = db(),

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   readFileSync,
   statSync,
   writeFileSync,
@@ -37,6 +38,7 @@ import { beginAudit, releaseAudit } from "../reconcile-restore";
 import { restoreDatabase } from "../restore-db";
 import { backupDatabase } from "../backup-db";
 import { handoffArgs } from "../handoff-journal";
+import { MAX_HANDOFF_BYTES } from "../operations/handoff-archive";
 import {
   applyHandoff,
   localHandoffFingerprint,
@@ -45,14 +47,19 @@ import {
 } from "../operations/journal-handoff";
 import budget from "../../config/launch-budget.json";
 
-async function fixture() {
+async function fixture(separateMarkers = false) {
   const w = db(),
     dir = dirname(w.file),
     key = randomBytes(32),
     keyPath = join(dir, "backup.key"),
     output = join(dir, "transfer.fcb");
   writeFileSync(keyPath, key, { flag: "wx", mode: 0o600 });
-  const source = attemptStore({ FOLIOCASH_BACKUP_DIR: dir }, deploymentId(b));
+  const markerDir = separateMarkers ? join(dir, "markers") : dir;
+  if (separateMarkers) mkdirSync(markerDir, { mode: 0o700 });
+  const source = attemptStore(
+    { FOLIOCASH_BACKUP_DIR: markerDir },
+    deploymentId(b),
+  );
   await w.jobs.connectAttempts(source, key, "initialize");
   w.jobs.checkpoint("predeploy_backup", { sha256: "c".repeat(64) });
   const entries = new Map<number, string>();
@@ -88,7 +95,18 @@ async function fixture() {
       attemptBudgetLamports: b.relayerBudgetLamports,
     }),
   };
-  return { ...w, input, dir, key, entries, source, target, keyPath, output };
+  return {
+    ...w,
+    input,
+    dir,
+    markerDir,
+    key,
+    entries,
+    source,
+    target,
+    keyPath,
+    output,
+  };
 }
 const signature = base58.encode(new Uint8Array(64).fill(7));
 const anchor = { name: "prefund", slot: "40", state: "finalized", signature };
@@ -267,6 +285,82 @@ test("review is repeatable and read-only, binding the unused source, target and 
   expect(await source.highest()).toBe(0);
   expect(entries.size).toBe(0);
   expect(existsSync(output)).toBeFalse();
+});
+
+for (const location of ["markers", "export"] as const) {
+  test(`permission loss in the ${location} directory cannot retire an unused writer`, async () => {
+    const f = await fixture(true);
+    const folder = join(f.dir, "export");
+    mkdirSync(folder, { mode: 0o700 });
+    const output = join(folder, "opening.fcb");
+    const input = { ...f.input, output };
+    const path = location === "markers" ? f.markerDir : folder;
+    const proposal = await reviewHandoff(input);
+    const check = input.target.isEmpty;
+    let listings = 0;
+    input.target.isEmpty = async () => {
+      listings++;
+      chmodSync(path, 0o500);
+      return check();
+    };
+    try {
+      await expect(
+        applyHandoff(input, proposal.approvalSha256),
+      ).rejects.toThrow("DIRECTORY_NOT_WRITABLE");
+      await expect(reviewHandoff(input)).rejects.toThrow(
+        "DIRECTORY_NOT_WRITABLE",
+      );
+      expect(listings).toBe(1);
+      expect(f.jobs.read(RETIRED)).toBeUndefined();
+      expect(f.jobs.read("restoreHold")).toBeUndefined();
+      expect(f.entries.size).toBe(0);
+      expect(await f.source.highest()).toBe(0);
+      expect(existsSync(output)).toBeFalse();
+    } finally {
+      chmodSync(path, 0o700);
+    }
+    input.target.isEmpty = check;
+    expect(await reviewHandoff(input)).toEqual(proposal);
+  });
+}
+
+test("a valid SQLite journal too large to transfer cannot retire the writer", async () => {
+  const f = await fixture();
+  const proposal = await reviewHandoff(f.input);
+  // Change only the physical layout. The journal, marker and file identity match.
+  f.jobs.db.exec(
+    "PRAGMA journal_mode=DELETE; PRAGMA page_size=65536; VACUUM; PRAGMA journal_mode=WAL; SELECT * FROM checkpoints;",
+  );
+  expect(statSync(f.file).size).toBeGreaterThan(MAX_HANDOFF_BYTES);
+  await expect(reviewHandoff(f.input)).rejects.toThrow("HANDOFF_TOO_LARGE");
+  await expect(applyHandoff(f.input, proposal.approvalSha256)).rejects.toThrow(
+    "HANDOFF_TOO_LARGE",
+  );
+  expect(f.jobs.read(RETIRED)).toBeUndefined();
+  expect(f.jobs.read("restoreHold")).toBeUndefined();
+  expect(f.entries.size).toBe(0);
+  expect(await f.source.highest()).toBe(0);
+  expect(existsSync(f.output)).toBeFalse();
+});
+
+test("a held archive close to the transfer limit must still fit on a resumed export", async () => {
+  const f = await fixture();
+  f.jobs.db.exec(
+    "PRAGMA journal_mode=DELETE; PRAGMA page_size=32768; VACUUM; PRAGMA journal_mode=WAL; SELECT * FROM checkpoints;",
+  );
+  const { approvalSha256 } = await reviewHandoff(f.input);
+  const result = await applyHandoff(f.input, approvalSha256);
+  expect(result.bytes).toBeGreaterThan(900_000);
+  expect(result.bytes).toBeLessThanOrEqual(MAX_HANDOFF_BYTES);
+  const retirement = f.jobs.read(RETIRED);
+  const marker = f.entries.get(0);
+  writeFileSync(f.output, Buffer.alloc(MAX_HANDOFF_BYTES + 1));
+  await expect(applyHandoff(f.input, approvalSha256)).rejects.toThrow(
+    "HANDOFF_TOO_LARGE",
+  );
+  expect(f.jobs.read(RETIRED)).toEqual(retirement);
+  expect(f.entries.get(0)).toBe(marker);
+  expect(statSync(f.output).size).toBe(MAX_HANDOFF_BYTES + 1);
 });
 
 test("one encrypted copy stays quarantined, retires active and archived writers, and resumes only after independent audit", async () => {

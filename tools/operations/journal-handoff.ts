@@ -16,7 +16,11 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { Database } from "bun:sqlite";
-import { idle, verifyTransferState } from "./handoff-archive";
+import {
+  idle,
+  MAX_HANDOFF_BYTES,
+  verifyTransferState,
+} from "./handoff-archive";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { HashSchema, type LaunchBudget } from "@foliocash/contracts";
@@ -37,9 +41,10 @@ import {
 import {
   decryptSnapshot,
   encryptSnapshot,
-  privateDirectory,
+  writablePrivateDirectory,
   publishNew,
   readKey,
+  SNAPSHOT_OVERHEAD_BYTES,
   syncFile,
 } from "./backup";
 
@@ -72,6 +77,27 @@ function requireState(ok: unknown, code: string): asserts ok {
 }
 const held = (id: string) => ({ permanentlyRetired: id });
 
+// Include committed WAL pages, exclude pages VACUUM will discard and reserve
+// two more pages for the held checkpoints and their index. Recheck the exact
+// ciphertext length before accepting any new or resumed export.
+function checkTransferSize(db: Database) {
+  const pages = db
+    .query<
+      { page_size: number; page_count: number; freelist_count: number },
+      []
+    >("SELECT page_size, page_count, freelist_count FROM pragma_page_size, pragma_page_count, pragma_freelist_count")
+    .get();
+  requireState(
+    pages &&
+      pages.page_size > 0 &&
+      pages.page_count > pages.freelist_count &&
+      (pages.page_count - pages.freelist_count + 2) * pages.page_size +
+        SNAPSHOT_OVERHEAD_BYTES <=
+        MAX_HANDOFF_BYTES,
+    "HANDOFF_TOO_LARGE",
+  );
+}
+
 type SourceInputs = Omit<Handoff, "verifyOpening" | "target"> & {
   target: Pick<InspectableAttemptStore, "scope" | "offVolume">;
 };
@@ -94,15 +120,17 @@ function frozenInputs(o: SourceInputs, key: Buffer) {
       resolve(o.output) === o.output,
     "INVALID_EXPORT_PATH",
   );
-  const parent = privateDirectory(dirname(o.output));
+  const parent = writablePrivateDirectory(dirname(o.output));
   const output = join(parent, basename(o.output));
   const dir = lstatSync(parent);
   const sentinel = openingMarker(key, source);
   const unchanged = () => {
     // Also runs synchronously inside the first retirement transaction.
+    requireState(o.source.checkLocalWriteAccess, "LOCAL_STORE_REQUIRED");
+    o.source.checkLocalWriteAccess();
     readKey(o.keyPath, key).fill(0);
     const now = checkDatabaseFile(file),
-      current = lstatSync(privateDirectory(dirname(o.output)));
+      current = lstatSync(writablePrivateDirectory(dirname(o.output)));
     requireState(
       realpathSync(file) === original &&
         now.dev === old.dev &&
@@ -154,6 +182,7 @@ function frozenInputs(o: SourceInputs, key: Buffer) {
       originalRows,
     ]);
     const status = retired.optional().parse(store.read(RETIRED));
+    if (!status) checkTransferSize(db);
     requireState(
       (!status || status.approval === approval) &&
         isDeepStrictEqual(
@@ -375,6 +404,7 @@ async function verifyArchive(
       !(info.mode & 0o077),
     "UNSAFE_EXPORT",
   );
+  requireState(info.size <= MAX_HANDOFF_BYTES, "HANDOFF_TOO_LARGE");
   const file = join(temp, "readback.sqlite");
   const restored = await decryptSnapshot(
     archive,
