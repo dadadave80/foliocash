@@ -16,6 +16,7 @@ import rehearsal from "../../artifacts/launch-rehearsal-local.json";
 import { launchPins } from "../program-tests/launch-copy";
 import {
   checkFrozenTable,
+  pacePublicReplay,
   publicReplayInputs,
   readTerminalBank,
   replayDevnet,
@@ -269,6 +270,82 @@ test("a second account with identical CLI terms but different credit cannot repl
 });
 
 const endpoint = "https://offline.invalid/?api-key=never-echo";
+const publicRpc = "https://api.devnet.solana.com/";
+
+test("only the public replay is paced, including overlapping reads and a late wake-up", async () => {
+  let now = 0;
+  const calls: number[] = [];
+  const waits: number[] = [];
+  const read: RpcFetch = async (url, init) => {
+    expect(url).toBe(publicRpc);
+    expect(init.body).toBe(String(calls.length));
+    calls.push(now);
+    return Response.json({ ok: true });
+  };
+  const paced = pacePublicReplay(
+    publicRpc,
+    read,
+    () => now,
+    async (ms) => {
+      waits.push(ms);
+      now += ms + (waits.length === 1 ? 2800 : 0);
+    },
+  );
+  await Promise.all(
+    [0, 1, 2].map((i) => paced(publicRpc, { body: String(i) })),
+  );
+  now += 2000;
+  await paced(publicRpc, { body: "3" });
+  expect(calls).toEqual([0, 3900, 5000, 7000]);
+  expect(waits).toEqual([1100, 1100]);
+  for (const url of [
+    endpoint,
+    "https://api.devnet.solana.com.invalid/",
+    "https://devnet.helius-rpc.com/",
+  ]) {
+    expect(pacePublicReplay(url, read)).toBe(read);
+  }
+});
+
+test("an expired queued public read cannot reach the transport", async () => {
+  const controller = new AbortController();
+  let calls = 0;
+  const paced = pacePublicReplay(
+    publicRpc,
+    async () => {
+      calls++;
+      return Response.json({});
+    },
+    () => 0,
+    async () => controller.abort(),
+  );
+  await paced(publicRpc, {});
+  await expect(
+    paced(publicRpc, { signal: controller.signal }),
+  ).rejects.toThrow();
+  expect(calls).toBe(1);
+});
+
+test("HTTP 429 blocks the replay without retry, redirection or provider disclosure", async () => {
+  for (const url of [publicRpc, endpoint]) {
+    const calls: string[] = [];
+    const result = await replayDevnet(
+      ["--read-only"],
+      url,
+      async (target, init) => {
+        calls.push(target);
+        expect(init.redirect).toBe("error");
+        return new Response("sensitive response", {
+          status: 429,
+          headers: { "retry-after": "1" },
+        });
+      },
+    );
+    expect(calls).toEqual([url]);
+    expect(result).toEqual({ status: "blocked", reason: "RPC_RATE_LIMITED" });
+  }
+});
+
 test("no request is made for a missing flag, unknown argument, implicit endpoint or unsafe URL", async () => {
   let calls = 0;
   const transport: RpcFetch = async () => {

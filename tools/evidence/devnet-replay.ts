@@ -131,6 +131,33 @@ export async function publicReplayInputs(pins: Pins, files: Files) {
   };
 }
 
+// The public history endpoint throttled an otherwise valid 27-transaction
+// replay. Space this reader's requests without retrying or selecting another
+// provider. Keep the SDK's original abort signal, including time in the queue.
+export function pacePublicReplay(
+  url: string,
+  read: RpcFetch,
+  now = () => performance.now(),
+  sleep = (ms: number) => Bun.sleep(ms),
+): RpcFetch {
+  if (new URL(url).origin !== "https://api.devnet.solana.com") return read;
+  let next = 0;
+  let tail: Promise<unknown> = Promise.resolve();
+  return (endpoint, init) => {
+    const result = tail.then(async () => {
+      init.signal?.throwIfAborted();
+      const wait = Math.ceil(next - now());
+      if (wait > 0) await sleep(wait);
+      init.signal?.throwIfAborted();
+      // A stalled request or timer must never release a burst of overdue reads.
+      next = now() + 1_100;
+      return read(endpoint, init);
+    });
+    tail = result;
+    return result;
+  };
+}
+
 // Cache only finalized records. The CLI rechecks costs and signatures on
 // the same bytes even if RPC option properties occur in a different order.
 class ReplayReader extends DevnetRpc {
@@ -347,6 +374,7 @@ export async function replayDevnet(
   transport?: RpcFetch,
 ) {
   let reason = "READ_ONLY_FLAG_REQUIRED";
+  let rateLimited = false;
   try {
     if (args[0] === "--") args = args.slice(1);
     ensure(args.length === 1 && args[0] === "--read-only", reason);
@@ -355,7 +383,17 @@ export async function replayDevnet(
       url && /^https:\/\/[^/?#@\\\s]+(?:[/?][^#\\\s]*)?$/.test(url),
       reason,
     );
-    const rpc = new ReplayReader(url, { fetch: transport });
+    const read = transport ?? globalThis.fetch.bind(globalThis);
+    const rpc = new ReplayReader(url, {
+      fetch: pacePublicReplay(url, async (endpoint, init) => {
+        const response = await read(endpoint, init);
+        if (response.status === 429) {
+          rateLimited = true;
+          throw Error("RPC_RATE_LIMITED");
+        }
+        return response;
+      }),
+    });
     reason = "PUBLIC_INPUT_MISMATCH";
     const files = {
       execution: json("artifacts/devnet/execution.json"),
@@ -424,7 +462,10 @@ export async function replayDevnet(
       ],
     };
   } catch {
-    return { status: "blocked" as const, reason };
+    return {
+      status: "blocked" as const,
+      reason: rateLimited ? "RPC_RATE_LIMITED" : reason,
+    };
   }
 }
 
