@@ -19,11 +19,84 @@ import {
   validateStatus,
 } from "../evidence/report";
 import { compareAudit, releaseEndpoints } from "../evidence/live";
+import { setupEvidence } from "../evidence/setup";
+import setup from "../../artifacts/devnet/setup.json";
 import { localOnly, verifyIndex } from "../check-evidence";
 import { DEVNET_GENESIS_HASH } from "@foliocash/contracts";
 import program from "../../artifacts/program-local.json";
 import proof from "../../artifacts/proof-status.json";
 import hosting from "../../artifacts/hosting-gate.json";
+
+test("unsigned setup stays bound to launch, packet sizes, exact deposits and protected balances", () => {
+  expect(setupEvidence(setup).measurements.map((row) => row.bytes)).toEqual([
+    901, 901, 901,
+  ]);
+  for (const alter of [
+    (x: typeof setup) => {
+      x.signed = true;
+    },
+    (x: typeof setup) => {
+      x.submitted = true;
+    },
+    (x: typeof setup) => {
+      x.registryHash = "0".repeat(64);
+    },
+    (x: typeof setup) => {
+      x.recipient = DEVNET_GENESIS_HASH;
+    },
+    (x: typeof setup) => {
+      x.measurements[0].requiredSignatures = 2;
+    },
+    (x: typeof setup) => {
+      x.measurements[1].terms.mode = "patient";
+    },
+    (x: typeof setup) => {
+      x.measurements[2].vaultCredits[0] = "1";
+    },
+    (x: typeof setup) => {
+      x.measurements[2].terms.floors[1].num = "18";
+    },
+    (x: typeof setup) => {
+      x.measurements[0].checkedUnchangedAt = "1";
+    },
+    (x: typeof setup) => {
+      x.measurements[0].units = "600001";
+    },
+    (x: typeof setup) => {
+      x.measurements[1].bytes--;
+    },
+    (x: typeof setup) => {
+      x.measurements[2].debitLamports = "3597124";
+    },
+    (x: typeof setup) => {
+      x.measurements[1].feeLamports = "4999";
+    },
+    (x: typeof setup) => {
+      x.measurements[2].depositLamports = "1";
+    },
+    (x: typeof setup) => {
+      // Preserve the aggregate while shifting rent to the protected source.
+      x.measurements[2].vaultDepositsLamports.reverse();
+    },
+    (x: typeof setup) => {
+      x.measurements[1].recordDepositLamports = "1328699";
+      x.measurements[1].payoutDepositLamports = "754476";
+    },
+    (x: typeof setup) => {
+      x.measurements[2].raised = "1";
+    },
+    (x: typeof setup) => {
+      x.measurements[2].payoutDelta = "1";
+    },
+    (x: typeof setup) => {
+      x.measurements[2].payoutCreated = false;
+    },
+  ]) {
+    const bad = structuredClone(setup);
+    alter(bad);
+    expect(() => setupEvidence(bad)).toThrow();
+  }
+});
 
 const release = manifestSchema.parse({
   version: 1,
@@ -212,6 +285,7 @@ test("verified probe comparisons only permit a new observation time and current 
   };
   const synthetic = {
     status: "verified",
+    approvalSha256: sha("reviewed input"),
     network: "devnet",
     genesisHash: DEVNET_GENESIS_HASH,
     observedAt: gate.observedAt,
@@ -237,6 +311,7 @@ test("verified probe comparisons only permit a new observation time and current 
   expect(compareAudit(synthetic, next, pin).rows).toHaveLength(8);
   for (const change of [
     { registryHash: sha("new") },
+    { approvalSha256: sha("substituted legs") },
     { status: "submitted" },
     { reservedLamports: "85000" },
     { genesisHash: program.genesis },

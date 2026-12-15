@@ -253,6 +253,7 @@ const evidenceFiles = [
   "cli-local",
   "hosting-gate",
   "transaction-capacity",
+  "devnet/setup",
   "proof-status",
   "release-manifest",
   "acceptance",

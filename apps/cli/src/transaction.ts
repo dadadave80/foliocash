@@ -1,11 +1,11 @@
 import {
+  PositiveU64Schema,
   SYSTEM_PROGRAM,
   U64Schema,
   SOURCE_INDICES,
 } from "@foliocash/contracts";
 import {
   buildTransaction,
-  decodeTransaction,
   isStaleRejection,
   readLookupTable,
   verifySignedTransaction,
@@ -16,7 +16,7 @@ import {
 import { addressOf, instruction, ownerOf, type Action } from "./actions";
 import { check, CliError, exactAddress, signer, type Context } from "./common";
 import { confirmEffects, finalizedObservation } from "./effects";
-import type { Entry } from "./journal";
+import { costQuote, type Entry } from "./journal";
 
 export type Result = {
   action: string;
@@ -80,10 +80,75 @@ async function inspectPreparation(ctx: Context, e: Entry) {
     await ctx.rpc.request("getBlockHeight", [{ commitment: "finalized" }]),
   );
   const observation = await observe(ctx, e);
-  if (observation) return inspect(ctx, e, observation);
+  if (observation) {
+    // Even one observation prevents unsent expiry. Landed effects still
+    // require the original fee quote, including after journal migration.
+    costQuote(e);
+    return inspect(ctx, e, observation);
+  }
   if (BigInt(height) > BigInt(e.validity.lastValidBlockHeight))
     ctx.journal!.expirePrepared(e.signature, height);
   return describe(ctx.journal!.get(e.signature));
+}
+
+async function verifyEntry(ctx: Context, e: Entry) {
+  PositiveU64Schema.parse(e.reservedLamports);
+  U64Schema.parse(e.validity.contextSlot);
+  U64Schema.parse(e.validity.lastValidBlockHeight);
+  const a = e.action;
+  const execution = a.kind === "execute" || a.kind === "stale-probe";
+  check(
+    execution ? e.feePayer !== a.mandate.planner : e.feePayer === ownerOf(a),
+    "Journal fee payer does not match the signed role.",
+  );
+  const address =
+    a.kind === "execute" && a.params.legs.length === 3
+      ? a.registry.clientMetadata?.lookupTableAddress
+      : undefined;
+  if (address) await ctx.rpc.assertDevnet();
+  const expected = buildTransaction({
+    instructions: [instruction(a)],
+    feePayer: e.feePayer,
+    blockhash: e.validity.blockhash,
+    lookupTable: address ? await readLookupTable(ctx.rpc, address) : undefined,
+    computeUnitLimit: 400_000,
+    priorityFeeMicroLamports: 0n,
+  });
+  const message = expected.message.serialize();
+  check(
+    (await verifySignedTransaction(e.bytes, message)) === e.signature,
+    "Journal signature or blockhash mismatch.",
+  );
+  return message;
+}
+
+/** A replay probe carries a real trade instruction. Authenticate the previous
+ * fill at finality before asking either probe signer for a new signature. */
+export async function finalizedExecution(ctx: Context, signature: string) {
+  check(ctx.journal, "Open the independent CLI journal.");
+  const e = ctx.journal.get(signature);
+  check(
+    e.action.kind === "execute" &&
+      (e.stage === "confirmed" || e.stage === "finalized") &&
+      e.slot,
+    "Supply the signature of a confirmed CLI execution.",
+  );
+  await verifyEntry(ctx, e);
+  costQuote(e);
+  if (e.stage === "confirmed") {
+    const result = await inspect(ctx, e, undefined, true);
+    check(
+      result.stage === "finalized" && result.slot,
+      "Reconcile the prior execution to finality first.",
+    );
+    return { action: e.action, slot: result.slot };
+  }
+  await confirmEffects(ctx.rpc, e, {
+    confirmationStatus: "finalized",
+    slot: e.slot,
+    err: null,
+  });
+  return { action: e.action, slot: e.slot };
 }
 
 /** Poll and recheck the original signed identity. A missing status never triggers a replacement. */
@@ -95,23 +160,24 @@ export async function reconcile(
   const journal = ctx.journal;
   check(journal, "Open the independent CLI journal.");
   const e = journal.get(signature);
-  check(
-    (await verifySignedTransaction(e.bytes)) === signature &&
-      decodeTransaction(e.bytes).message.recentBlockhash ===
-        e.validity.blockhash,
-    "Journal signature or blockhash mismatch.",
-  );
-  if (e.stage === "finalized" || e.stage === "failed") return describe(e);
-  const probe = e.action.kind === "stale-probe";
-  await ctx.rpc.assertDevnet();
-  if (e.stage === "confirmed") return inspect(ctx, e);
+  const message = await verifyEntry(ctx, e);
+  // A pre-migration reservation can expire without a fee/rent breakdown
+  // only when it was never sent and both history and status show no landing.
   if (
     !initial &&
     !ctx.args.rebroadcast &&
     e.stage === "prepared" &&
     e.firstBroadcastAt === null
-  )
+  ) {
+    if (e.quote !== undefined) costQuote(e);
+    await ctx.rpc.assertDevnet();
     return inspectPreparation(ctx, e);
+  }
+  const quote = costQuote(e);
+  if (e.stage === "finalized" || e.stage === "failed") return describe(e);
+  const probe = e.action.kind === "stale-probe";
+  await ctx.rpc.assertDevnet();
+  if (e.stage === "confirmed") return inspect(ctx, e);
   if (initial || ctx.args.rebroadcast) {
     check(
       ctx.args.apply && (!probe || ctx.args["submit-stale-probe"]),
@@ -139,6 +205,21 @@ export async function reconcile(
         "Blockhash expired. Keep this identity for reconciliation.",
       );
     }
+    if (!initial) {
+      const fresh = await reserveCost(
+        ctx,
+        e.action,
+        e.feePayer,
+        message,
+        e.validity.contextSlot,
+      );
+      check(
+        fresh.networkFee === quote.fee &&
+          fresh.recordRent === quote.mandateRent &&
+          fresh.ataRent === quote.ataRent,
+        "Fee or rent differs from the original reservation. Keep this signature for reconciliation.",
+      );
+    }
     journal.broadcast(signature);
     try {
       const result =
@@ -160,9 +241,12 @@ async function inspect(
   ctx: Context,
   e: Entry,
   first?: Observation,
+  finalizedOnly = false,
 ): Promise<Result> {
   const journal = ctx.journal!;
-  const limit = ctx.pollLimit ?? (e.action.kind === "stale-probe" ? 45 : 20);
+  const limit =
+    ctx.pollLimit ??
+    (finalizedOnly || e.action.kind === "stale-probe" ? 45 : 20);
   for (let attempt = 0; attempt < limit; attempt++) {
     if (attempt > 0) await Bun.sleep(900);
     try {
@@ -173,6 +257,7 @@ async function inspect(
           ? finalizedObservation(ctx.rpc, e, observed.history)
           : { rpc: ctx.rpc, status: observed.status };
       if (status.confirmationStatus === "processed") continue;
+      if (finalizedOnly && status.confirmationStatus !== "finalized") continue;
       if (status.err !== null && status.confirmationStatus !== "finalized")
         continue;
       const evidence = await confirmEffects(rpc, e, status);
@@ -187,6 +272,10 @@ async function inspect(
       // A lagging transaction history node can see a signature before returning its metadata.
     }
   }
+  if (finalizedOnly)
+    throw new CliError(
+      "Previous execution has no verified finalized receipt. Reconcile its signature before probing.",
+    );
   journal.unknown(e.signature);
   return {
     ...describe(journal.get(e.signature)),
@@ -292,7 +381,7 @@ async function reserveCost(
       ? "Insufficient SOL for the recovery network fee."
       : "Insufficient SOL for the worst-case account deposits and network fee.",
   );
-  return { reserved, available, networkFee, liquid };
+  return { reserved, available, networkFee, liquid, recordRent, ataRent };
 }
 
 export async function transact(
@@ -409,6 +498,11 @@ export async function transact(
       action,
       feePayer,
       reservedLamports: String(cost.reserved),
+      quote: {
+        fee: String(cost.networkFee),
+        mandateRent: String(cost.recordRent),
+        ataRent: String(cost.ataRent),
+      },
     },
     cost.available,
     cost.liquid,

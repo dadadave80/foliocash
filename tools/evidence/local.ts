@@ -412,6 +412,8 @@ export function programEvidence(input: unknown) {
         reconciledLostAcknowledgement: yes,
         restartedWithUnknownOutcome: yes,
         rejectedAlteredSignedIntent: yes,
+        rejectedStaleJournal: yes,
+        auditedAfterRecoveryAndCli: yes,
         rows: z.unknown(),
         setup: z.unknown(),
       }),

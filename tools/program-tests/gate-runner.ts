@@ -21,6 +21,7 @@ import {
 import type { Keypair } from "@solana/web3.js";
 import {
   cases,
+  campaignHash,
   paramsFor,
   requireGate,
   Blocked,
@@ -30,6 +31,7 @@ import {
 } from "./gate-input";
 import {
   checkTrace,
+  checkExecutionEffects,
   checkSimulation,
   checkRollback,
   digest,
@@ -39,7 +41,14 @@ import {
   tradingAccounts,
   type Confirmed,
 } from "./gate-evidence";
-import { type GateJournal, type Attempt, type Row } from "./gate-journal";
+import {
+  checkContinuity,
+  claimSigningPosition,
+  type GateJournal,
+  type Attempt,
+  type Row,
+} from "./gate-journal";
+import { checkPayerHistory } from "./gate-history";
 
 type Table = Awaited<ReturnType<typeof readLookupTable>>;
 export type Campaign = {
@@ -47,6 +56,7 @@ export type Campaign = {
   registry: RegistryView;
   table: Table;
   journal: GateJournal;
+  markerDirectory: string;
   rpc: Pick<
     DevnetRpc,
     | "assertDevnet"
@@ -114,6 +124,7 @@ async function prepare(s: Campaign, c: GateCase) {
   const m = s.policies[c.mandate];
   const previous = c.name === "stale" ? s.journal.get(cases[0]) : null;
   const pre = await capture(s.rpc, m, s.registry, previous?.post?.slot);
+  checkContinuity(pre, c, s.journal.prefix());
   const validity = await s.rpc.getLatestBlockhash({
     commitment: "confirmed",
     minContextSlot: pre.slot,
@@ -134,7 +145,20 @@ async function prepare(s: Campaign, c: GateCase) {
   const simulation = await s.rpc.simulate(tx.serialize(), {
     minContextSlot: validity.contextSlot,
   });
-  checkSimulation(c, s.registry.programAddress, simulation);
+  checkSimulation(
+    c,
+    s.registry.programAddress,
+    simulation,
+    pre.mandate,
+    params,
+  );
+  await checkPayerHistory(
+    s.rpc,
+    s.input,
+    s.journal.prefix(),
+    c,
+    validity.contextSlot,
+  );
   await s.rpc.assertDevnet();
   const planner = await s.readKey("planner"),
     relayer = await s.readKey("payer");
@@ -143,6 +167,8 @@ async function prepare(s: Campaign, c: GateCase) {
       relayer.publicKey.toBase58() === s.input.relayer,
     "CLI keypair public addresses disagree with the dedicated gate roles.",
   );
+  s.journal.assertInput(s.input);
+  claimSigningPosition(s.markerDirectory, s.input, c, message, fee);
   tx.sign([planner, relayer]);
   const bytes = tx.serialize(),
     signature = await verifySignedTransaction(bytes, message);
@@ -162,6 +188,7 @@ async function prepare(s: Campaign, c: GateCase) {
 }
 
 async function validateStored(s: Campaign, c: GateCase, a: Attempt) {
+  checkContinuity(a.pre, c, s.journal.prefix());
   const expected = paramsFor(s.input, c, a.pre.mandate, a.validity.contextSlot);
   requireGate(
     equal(expected, a.params),
@@ -221,7 +248,19 @@ async function broadcast(s: Campaign, c: GateCase, a: Attempt) {
     sigVerify: true,
     minContextSlot: a.validity.contextSlot,
   });
-  checkSimulation(c, s.registry.programAddress, simulation);
+  checkSimulation(
+    c,
+    s.registry.programAddress,
+    simulation,
+    a.pre.mandate,
+    a.params,
+  );
+  const prefix = s.journal.prefix();
+  requireGate(
+    prefix.at(-1)?.attempt.signature === a.signature,
+    "Unexpected pending gate identity.",
+  );
+  await checkPayerHistory(s.rpc, s.input, prefix.slice(0, -1), c, current.slot);
   await s.rpc.assertDevnet();
   s.journal.transition(a.signature, "submitted");
   try {
@@ -294,14 +333,36 @@ async function verify(s: Campaign, c: GateCase, a: Row, result: Confirmed) {
     "The landed bytes, fee or slot differ from the persisted attempt.",
   );
   checkTrace(c, s.registry.programAddress, meta.err, meta.logMessages);
+  checkExecutionEffects(
+    meta,
+    a.bytes,
+    a.pre.mandate,
+    s.registry,
+    a.params,
+    s.input.relayer,
+  );
   const pre = a.pre;
   const post =
-    a.post ?? (await capture(s.rpc, pre.mandate, s.registry, result.slot));
+    a.post ??
+    (await capture(s.rpc, pre.mandate, s.registry, result.slot, "finalized"));
   requireGate(
-    BigInt(post.slot) >= BigInt(result.slot),
-    "The post-state predates execution.",
+    BigInt(pre.slot) <= BigInt(a.validity.contextSlot) &&
+      BigInt(post.slot) >= BigInt(result.slot) &&
+      [pre.mandate, post.mandate].every((m) =>
+        equal(
+          { ...m, accounting: s.policies[c.mandate].accounting },
+          s.policies[c.mandate],
+        ),
+      ),
+    "Snapshot time or mandate terms differ from the finalized policy.",
   );
   const accounts = tradingAccounts(pre.mandate, s.registry);
+  requireGate(
+    [pre, post].every(
+      (v) => Object.keys(v.accounts).length === accounts.addresses.length,
+    ),
+    "Unexpected trading account set.",
+  );
   for (const k of accounts.addresses)
     requireGate(
       pre.accounts[k] && post.accounts[k],
@@ -309,13 +370,29 @@ async function verify(s: Campaign, c: GateCase, a: Row, result: Confirmed) {
     );
   const receipt = c.error
     ? null
-    : await readExecutionReceipt(s.rpc, {
-        mandate: pre.mandate,
-        registry: s.registry,
-        signature: a.signature,
-        transactionBytes: a.bytes,
-        params: a.params,
-      });
+    : await readExecutionReceipt(
+        {
+          assertDevnet: () => s.rpc.assertDevnet(),
+          getAccount: (address, opts) => s.rpc.getAccount(address, opts),
+          // Use the same finalized receipt for SDK verification and fee accounting.
+          async request(method, params) {
+            requireGate(
+              method === "getTransaction" && params?.[0] === a.signature,
+              "Unexpected gate receipt request.",
+            );
+            return result;
+          },
+        },
+        {
+          commitment: "finalized",
+          mandate: pre.mandate,
+          registry: s.registry,
+          signature: a.signature,
+          feeLimit: { payer: s.input.relayer, maxLamports: a.fee },
+          transactionBytes: a.bytes,
+          params: a.params,
+        },
+      );
   if (c.error) checkRollback(meta, pre, post);
   else {
     requireGate(
@@ -329,6 +406,12 @@ async function verify(s: Campaign, c: GateCase, a: Row, result: Confirmed) {
       "Committed accounting does not match this exact receipt or expected lifecycle.",
     );
     const used = new Set(receipt.legs.map((l) => l.sourceIndex));
+    const spent = pre.mandate.accounting.spent.map((n) => BigInt(n));
+    for (const leg of receipt.legs) spent[leg.sourceIndex] += BigInt(leg.debit);
+    requireGate(
+      equal(spent.map(String), post.mandate.accounting.spent),
+      "Committed source debits differ from mandate accounting.",
+    );
     for (const l of a.params.legs)
       if (!used.has(l.sourceIndex)) {
         for (const key of accounts.groups[l.sourceIndex]) {
@@ -358,13 +441,21 @@ async function verify(s: Campaign, c: GateCase, a: Row, result: Confirmed) {
 }
 
 export async function runCase(s: Campaign, c: GateCase) {
+  s.journal.assertInput(s.input);
+  requireGate(
+    !s.settings.apply ||
+      (s.settings.approval === campaignHash(s.input) &&
+        s.settings.budget <= BigInt(s.input.budgetLamports) &&
+        s.journal.reserved() <= s.settings.budget),
+    "Reviewed campaign or command fee ceiling changed.",
+  );
   const saved = s.journal.get(c);
   if (!saved) await prepare(s, c);
   const a = s.journal.get(c);
   requireGate(a, "No signed probe.");
   await validateStored(s, c, a);
   const pending = a.stage !== "landed" && a.stage !== "verified";
-  const fetchConfirmed = async () => {
+  const fetchFinalized = async () => {
     try {
       return await resultFor(s.rpc, a.signature);
     } catch {
@@ -375,16 +466,16 @@ export async function runCase(s: Campaign, c: GateCase) {
       );
     }
   };
-  let result = await fetchConfirmed();
+  let result = await fetchFinalized();
   if (!result && pending) {
     if (
       !saved ||
       (s.settings.rebroadcast && !(await s.rpc.getSignatureStatus(a.signature)))
     ) {
       await broadcast(s, c, a);
-      for (let i = 0; i < 30 && !result; i++) {
+      for (let i = 0; i < 55 && !result; i++) {
         await Bun.sleep(850);
-        result = await fetchConfirmed();
+        result = await fetchFinalized();
       }
     }
   }

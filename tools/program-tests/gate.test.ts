@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { Database } from "bun:sqlite";
+import {
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PublicKey } from "@solana/web3.js";
@@ -10,8 +17,20 @@ import {
 } from "@foliocash/contracts";
 import example from "./devnet-gates.example.json";
 import local from "../../artifacts/program-local.json";
-import { GateInput, cases, options, paramsFor } from "./gate-input";
-import { GateJournal, type Attempt } from "./gate-journal";
+import {
+  GateInput,
+  campaignHash,
+  cases,
+  options,
+  paramsFor,
+} from "./gate-input";
+import { checkPayerHistory } from "./gate-history";
+import {
+  GateJournal,
+  claimSigningPosition,
+  checkContinuity,
+  type Attempt,
+} from "./gate-journal";
 import { checkTrace, checkRollback, type Confirmed } from "./gate-evidence";
 import { connectLocalValidator } from "./loopback";
 
@@ -27,6 +46,7 @@ const input = GateInput.parse({
   owner: id(2),
   planner: id(3),
   relayer: id(4),
+  fundingSignature: local.rows[6].signature,
   mandates: {
     patient: binding(0),
     completeOnly: binding(1),
@@ -99,6 +119,17 @@ test("gate flags require a fee ceiling and explicit authorization of expected fa
     ["--network", "mainnet"],
     ["--apply", "--budget-lamports", "10"],
     ["--apply", "--submit-negative-probes", "--budget-lamports", "0"],
+    ["--apply", "--submit-negative-probes", "--budget-lamports", "80000"],
+    [
+      "--review",
+      "--apply",
+      "--approval-sha256",
+      campaignHash(input),
+      "--submit-negative-probes",
+      "--budget-lamports",
+      "80000",
+    ],
+    ["--approval-sha256", campaignHash(input)],
   ]) {
     expect(() => options([...flags, ...args])).toThrow();
   }
@@ -107,6 +138,8 @@ test("gate flags require a fee ceiling and explicit authorization of expected fa
       "--",
       ...flags,
       "--apply",
+      "--approval-sha256",
+      campaignHash(input),
       "--submit-negative-probes",
       "--budget-lamports",
       "80000",
@@ -123,6 +156,186 @@ test("gate flags require a fee ceiling and explicit authorization of expected fa
   );
   expect(child.exitCode).toBe(1);
   expect(child.stderr.toString()).toContain('"status":"blocked"');
+});
+test("review is offline and binds all future orders, identities and fee ceilings", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fc-review-"));
+  try {
+    const path = join(dir, "test.json");
+    writeFileSync(path, JSON.stringify(input));
+    const child = Bun.spawnSync(
+      [
+        process.execPath,
+        "--no-env-file",
+        "tools/devnet-execution-gates.ts",
+        ...flags,
+        "--review",
+      ],
+      {
+        env: { PATH: process.env.PATH, FOLIOCASH_GATE_INPUT_PATH: path },
+      },
+    );
+    expect(child.exitCode).toBe(0);
+    expect(JSON.parse(child.stdout.toString())).toEqual({
+      mode: "review",
+      submitted: false,
+      signed: false,
+      chainChecks: "not_checked",
+      approvalSha256: campaignHash(input),
+      input,
+    });
+    const db = join(dir, "review.sqlite");
+    new GateJournal(db, input, true).close();
+    const later = structuredClone(input);
+    later.legs.completePrefix[1].minOut = "1";
+    for (const changed of [
+      later,
+      { ...input, fundingSignature: local.rows[8].signature },
+      { ...input, maxFeeLamports: "9999" },
+      { ...input, planner: id(22) },
+    ]) {
+      expect(campaignHash(changed)).not.toBe(campaignHash(input));
+      expect(() => new GateJournal(db, changed, true)).toThrow();
+    }
+    expect(campaignHash({ ...input, legs: { ...input.legs } })).toEqual(
+      campaignHash(input),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("reopening refuses incoherent signature, fee, state or case order", () => {
+  const dir = mkdtempSync(join(tmpdir(), "fc-integrity-"));
+  try {
+    for (const [i, edit] of [
+      "fee='1'",
+      "signature='changed'",
+      "name='laterFailure'",
+      "stage='verified'",
+      "post='{}'",
+      "fee='80001',attempt=json_set(attempt,'$.fee','80001')",
+    ].entries()) {
+      const path = join(dir, "gate-" + i + ".sqlite");
+      const j = new GateJournal(path, input, true);
+      expect(() => j.prepare(cases[2], attempt, 80000n)).toThrow();
+      j.prepare(cases[0], attempt, 80000n);
+      j.close();
+      const db = new Database(path);
+      db.exec("UPDATE gate_attempts SET " + edit);
+      db.close();
+      expect(() => new GateJournal(path, input, false)).toThrow();
+    }
+    const empty = join(dir, "orphan.sqlite");
+    writeFileSync(empty, "", { mode: 0o600 });
+    expect(() => new GateJournal(empty, input, true)).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("an interrupted signing position cannot be acquired twice by changing the journal or approved hash", () => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "fc-marker-")));
+  try {
+    const marks = join(dir, "markers");
+    claimSigningPosition(marks, input, cases[0], attempt.bytes, attempt.fee);
+    const marker = join(marks, input.relayer + "-patientOne.json");
+    const before = readFileSync(marker, "utf8");
+    expect(JSON.parse(before).campaign).toBe(campaignHash(input));
+    expect(() =>
+      claimSigningPosition(marks, input, cases[0], attempt.bytes, attempt.fee),
+    ).toThrow();
+    expect(() =>
+      claimSigningPosition(
+        marks,
+        { ...input, planner: id(28) },
+        cases[0],
+        Uint8Array.of(14),
+        attempt.fee,
+      ),
+    ).toThrow();
+    expect(readFileSync(marker, "utf8")).toEqual(before);
+    claimSigningPosition(marks, input, cases[1], attempt.bytes, attempt.fee);
+    expect(() =>
+      claimSigningPosition(marks, input, cases[2], attempt.bytes, "10001"),
+    ).toThrow();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+test("rejected probes cannot invent earlier proceeds or move before a finalized observation", () => {
+  checkContinuity(pre, cases[0], []);
+  const advanced = {
+    ...pre,
+    slot: "14",
+    mandate: {
+      ...mandate,
+      accounting: { ...mandate.accounting, raised: "10", sequence: "1" },
+    },
+  };
+  const prior = [
+    {
+      name: cases[0].name,
+      attempt: { ...attempt, stage: "verified" as const, post: advanced },
+    },
+  ];
+  checkContinuity(advanced, cases[1], prior);
+  expect(() => checkContinuity(advanced, cases[0], [])).toThrow();
+  expect(() =>
+    checkContinuity({ ...advanced, slot: "13" }, cases[1], prior),
+  ).toThrow();
+  const changed = structuredClone(advanced);
+  changed.mandate.accounting.spent[1] = "1";
+  expect(() => checkContinuity(changed, cases[1], prior)).toThrow();
+  expect(() => checkContinuity(advanced, cases[2], prior)).toThrow();
+});
+test("payer history must include exactly the funding and every prior fee, including rejections", async () => {
+  const funding = {
+    signature: input.fundingSignature,
+    slot: "4",
+    confirmationStatus: "finalized",
+    err: null,
+  };
+  const sale = { ...funding, signature: attempt.signature, slot: "15" };
+  const failed = {
+    ...funding,
+    signature: local.rows[8].signature,
+    slot: "20",
+    err: { InstructionError: ["2", { Custom: "6110" }] },
+  };
+  const prior = [cases[0], cases[1]].map((c, i) => ({
+    name: c.name,
+    attempt: {
+      ...attempt,
+      signature: i === 0 ? sale.signature : failed.signature,
+      stage: "verified" as const,
+      post: { ...pre, slot: i === 0 ? "16" : "21" },
+    },
+  }));
+  const state = [failed, sale, funding];
+  const rpc = { request: async () => state };
+  await checkPayerHistory(rpc, input, prior, cases[2], "21");
+  await expect(
+    checkPayerHistory(rpc, input, prior.slice(0, 1), cases[1], "21"),
+  ).rejects.toThrow(/payer history/);
+  for (const rows of [
+    [sale, funding],
+    [sale, failed, funding],
+    [{ ...failed, err: null }, sale, funding],
+    [{ ...failed, confirmationStatus: "confirmed" }, sale, funding],
+    [{ ...failed, slot: "33" }, sale, funding],
+    [failed, { ...sale, slot: "14" }, funding],
+    [failed, sale, { ...funding, slot: "17" }],
+  ]) {
+    let calls = 0;
+    await expect(
+      checkPayerHistory(
+        { request: async () => (++calls === 1 ? state : rows) },
+        input,
+        prior,
+        cases[2],
+        "21",
+      ),
+    ).rejects.toThrow(/payer history/);
+    expect(calls).toBe(2);
+  }
 });
 test("sanitized template cannot run and shared identities, unsafe minima and malformed amounts fail", () => {
   expect(GateInput.safeParse(example).success).toBe(false);

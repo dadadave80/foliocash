@@ -426,12 +426,14 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
     const requested = decodeInstruction(ix.data);
     const address =
       message.staticAccountKeys[ix.accountKeyIndexes[2]]?.toBase58();
+    // A confirmed advance can roll back and make the old sequence executable.
+    // Require irreversible progress before allowing this negative probe.
     const account =
-      address && (await this.getAccount(address, { commitment: "confirmed" }));
+      address && (await this.getAccount(address, { commitment: "finalized" }));
     invariant(
       account && requested.tag === "execute",
       "INVALID_ARGUMENT",
-      "Replay requires a confirmed mandate",
+      "Replay requires a finalized mandate",
     );
     const mandate = verifyMandateAccount(account, address);
     invariant(
@@ -444,7 +446,10 @@ export class DevnetRpc implements RpcReader, MultiAccountReader {
       "INVALID_ARGUMENT",
       "Replay requires an active mandate with an advanced sequence",
     );
-    const simulation = await this.simulate(raw, { sigVerify: true });
+    const simulation = await this.simulate(raw, {
+      sigVerify: true,
+      minContextSlot: account.contextSlot,
+    });
     invariant(
       isStaleRejection(program, index, simulation.err, simulation.logs),
       "INVALID_ARGUMENT",

@@ -1,4 +1,5 @@
 import { checkPreflight } from "./opening";
+import { setupEvidence } from "./setup";
 export { checkPreflight } from "./opening";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
@@ -95,7 +96,12 @@ export const localReferences = {
   ],
   G1: ["program-local", "cli-local"],
   G2: ["program-local", "transaction-capacity"],
-  G3: ["service-local", "browser-local", "transaction-capacity"],
+  G3: [
+    "service-local",
+    "browser-local",
+    "transaction-capacity",
+    "devnet/setup",
+  ],
   G4: ["program-local", "service-local", "cli-local"],
   G5: ["preflight", "bootstrap-local", "program-local"],
   G6: [
@@ -282,6 +288,7 @@ export async function validatePackage() {
     json("artifacts/acceptance.json"),
   );
   checkPreflight(json("artifacts/preflight.json"), live);
+  setupEvidence(json("artifacts/devnet/setup.json"));
   checkHost(json("artifacts/hosting-gate.json"), live);
   checkProof(json("artifacts/proof-status.json"), release.proof);
   const probe = z.object({

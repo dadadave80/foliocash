@@ -1,5 +1,6 @@
 /** Devnet-only execution probes. Every positive trade is selected explicitly. */
 import { parseArgs } from "node:util";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   AddressSchema,
@@ -35,6 +36,7 @@ export const GateInput = z
     owner: AddressSchema,
     planner: AddressSchema,
     relayer: AddressSchema,
+    fundingSignature: SignatureSchema,
     budgetLamports: PositiveU64Schema,
     maxFeeLamports: PositiveU64Schema,
     mandates: z.strictObject({
@@ -61,12 +63,22 @@ export const GateInput = z
         x.programAddress,
         ...Object.values(x.mandates).map((m) => m.address),
       ]) &&
-      distinct(Object.values(x.mandates).map((m) => m.creation)) &&
+      distinct([
+        x.fundingSignature,
+        ...Object.values(x.mandates).map((m) => m.creation),
+      ]) &&
       PositiveU64Schema.safeParse(x.maxFeeLamports).success &&
       PositiveU64Schema.safeParse(x.budgetLamports).success &&
       BigInt(x.maxFeeLamports) <= BigInt(x.budgetLamports),
   );
 export type GateInput = z.infer<typeof GateInput>;
+
+/** Bind all signed and still unsigned legs, setup receipts and fee limits. */
+export function campaignHash(input: GateInput) {
+  return createHash("sha256")
+    .update(JSON.stringify(GateInput.parse(input)))
+    .digest("hex");
+}
 
 // successCount is the number of successful Raydium invocations, including the
 // work later reverted by the two rollback probes.
@@ -186,6 +198,8 @@ export function options(args: string[]) {
         apply: { type: "boolean" },
         "submit-negative-probes": { type: "boolean" },
         "budget-lamports": { type: "string" },
+        "approval-sha256": { type: "string" },
+        review: { type: "boolean" },
         rebroadcast: { type: "boolean" },
       },
     }).values;
@@ -197,18 +211,23 @@ export function options(args: string[]) {
   requireGate(values.case === "batch-gates", "Expected --case batch-gates.");
   if (values.apply) {
     requireGate(
-      values["submit-negative-probes"] &&
+      !values.review &&
+        HashSchema.safeParse(values["approval-sha256"]).success &&
+        values["submit-negative-probes"] &&
         PositiveU64Schema.safeParse(values["budget-lamports"]).success,
-      "Applying the devnet probes requires --submit-negative-probes and a positive --budget-lamports ceiling.",
+      "Applying the devnet probes requires the reviewed --approval-sha256, --submit-negative-probes and a positive --budget-lamports ceiling.",
     );
   } else
     requireGate(
       !values["submit-negative-probes"] &&
         !values.rebroadcast &&
+        values["approval-sha256"] === undefined &&
         values["budget-lamports"] === undefined,
       "Submission options require --apply.",
     );
   return {
+    review: !!values.review,
+    approval: values["approval-sha256"],
     apply: !!values.apply,
     rebroadcast: !!values.rebroadcast,
     budget: BigInt(values["budget-lamports"] ?? "0"),

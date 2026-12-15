@@ -48,9 +48,10 @@
       "evidence": [
         "artifacts/service-local.json",
         "artifacts/browser-local.json",
-        "artifacts/transaction-capacity.json"
+        "artifacts/transaction-capacity.json",
+        "artifacts/devnet/setup.json"
       ],
-      "observed": "Each local Chromium profile authorized setup once with a test signer. The Patient setup with a separate confirmed recipient measured 933 bytes v0. Complete paying the owner used 901 bytes v0. The service-only test also measured both modes with owner payout.",
+      "observed": "Local Chromium setup used 933 bytes with a separate recipient and 901 bytes paying the owner. Three unsigned simulations on the deployed devnet program used 901 bytes with one signature slot, no address table and zero new proceeds. The protected source stayed untouched. No live wallet was prompted.",
       "remaining": [
         "Count real Privy and connected-wallet prompts through setup and unattended execution"
       ]

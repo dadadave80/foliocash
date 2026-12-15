@@ -5,6 +5,8 @@ import { auditFiles } from "./bootstrap/audit";
  * inventory and incur devnet fees. It never creates or funds a mandate.
  */
 import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { homedir } from "node:os";
 import { readKey } from "../apps/cli/src/common";
 import {
   DevnetConfigSchema,
@@ -22,6 +24,7 @@ import { InputSchema, checkOperatorPins } from "./bootstrap/input";
 import { verifyExecutable, verifyLaunch } from "./bootstrap/registry";
 import {
   Blocked,
+  campaignHash,
   cases,
   checkMandate,
   GateInput,
@@ -30,6 +33,7 @@ import {
   type GateCase,
 } from "./program-tests/gate-input";
 import { GateJournal } from "./program-tests/gate-journal";
+import { checkPayerHistory } from "./program-tests/gate-history";
 import { checkCreation, verifyCpmm } from "./program-tests/gate-evidence";
 import { runCase } from "./program-tests/gate-runner";
 
@@ -54,9 +58,11 @@ async function configFile(key: string) {
 
 async function main(args: string[]) {
   const settings = options(args);
-  const names = settings.apply
-    ? [...required, "CLI_PLANNER_KEYPAIR_PATH", "CLI_RELAYER_KEYPAIR_PATH"]
-    : required;
+  const names = settings.review
+    ? ["FOLIOCASH_GATE_INPUT_PATH"]
+    : settings.apply
+      ? [...required, "CLI_PLANNER_KEYPAIR_PATH", "CLI_RELAYER_KEYPAIR_PATH"]
+      : required;
   const missing = names.filter((k) => !process.env[k]?.trim());
   requireGate(!missing.length, "Configure " + missing.join(", ") + " locally.");
   const gate = GateInput.safeParse(
@@ -67,10 +73,21 @@ async function main(args: string[]) {
     "Gate input is invalid. Review the documented non-secret schema and exact amounts.",
   );
   const input = gate.data;
+  const approvalSha256 = campaignHash(input);
+  if (settings.review)
+    return {
+      mode: "review",
+      signed: false,
+      submitted: false,
+      chainChecks: "not_checked",
+      approvalSha256,
+      input,
+    };
   if (settings.apply)
     requireGate(
-      settings.budget <= BigInt(input.budgetLamports),
-      "Command fee limit exceeds the authorized campaign budget.",
+      settings.approval === approvalSha256 &&
+        settings.budget <= BigInt(input.budgetLamports),
+      "Check the approved campaign hash and cumulative fee limit.",
     );
   const deployment = InputSchema.parse(
     await configFile("FOLIOCASH_BOOTSTRAP_INPUT_PATH"),
@@ -130,7 +147,7 @@ async function main(args: string[]) {
   for (const key of ["patient", "completeOnly", "prefix"] as const) {
     const binding = input.mandates[key];
     const m = await readMandate(rpc, binding.address, {
-      commitment: "confirmed",
+      commitment: "finalized",
     });
     requireGate(m, "Missing dedicated mandate for " + key + ".");
     checkMandate(input, key, verifyMandate(m, registry));
@@ -140,11 +157,12 @@ async function main(args: string[]) {
   const journal = new GateJournal(
     process.env.FOLIOCASH_GATE_DB!,
     input,
-    settings.apply,
+    settings.apply && !settings.rebroadcast,
   );
   const rows = [];
   try {
     const s = {
+      markerDirectory: resolve(homedir(), ".config/foliocash/gate-signing"),
       readKey,
       input,
       settings,
@@ -159,10 +177,19 @@ async function main(args: string[]) {
       console.error("Checking", c.name);
       rows.push(await runCase(s, c));
     }
+    await checkPayerHistory(
+      rpc,
+      input,
+      journal.prefix(),
+      null,
+      rows.at(-1)!.postSlot,
+      { registry, reader: rpc },
+    );
     return {
       status: "verified",
       network: "devnet",
       genesisHash: input.genesisHash,
+      approvalSha256,
       observedAt: new Date().toISOString(),
       executable,
       cpmm,

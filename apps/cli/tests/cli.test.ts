@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -40,7 +41,12 @@ import {
 import { run } from "../src/index";
 import { Journal } from "../src/journal";
 import { confirmEffects } from "../src/effects";
-import { reconcile, transact, type Result } from "../src/transaction";
+import {
+  finalizedExecution,
+  reconcile,
+  transact,
+  type Result,
+} from "../src/transaction";
 import type { Action } from "../src/actions";
 
 const files: string[] = [];
@@ -108,6 +114,7 @@ function context(path?: string) {
     blockHeight: "301",
     finalizedHeight: undefined as string | undefined,
     heightCommitments: [] as string[],
+    networkFee: "5000",
     ataRent: "200000",
     tokenReadSlot: undefined as string | undefined,
   };
@@ -132,7 +139,7 @@ function context(path?: string) {
       return state.status;
     },
     async request(method, params) {
-      if (method === "getFeeForMessage") return { value: "5000" };
+      if (method === "getFeeForMessage") return { value: state.networkFee };
       if (method === "getBlockHeight") {
         const { commitment } = params?.[0] as { commitment: string };
         state.heightCommitments.push(commitment);
@@ -242,16 +249,42 @@ function context(path?: string) {
         set(tokenAccount(m.owner, mint, amount + prior));
       } else if (ix.tag === "create") {
         writeMandate();
+        const preBalances = msg.staticAccountKeys.map(() => "0");
+        const record = Number(index(m.address));
+        preBalances[0] = "1000000";
+        preBalances[record] = "7500";
+        preBalances[Number(index(m.recipientAta))] = state.ataRent;
+        for (const source of r.sources)
+          for (const address of [m.owner, m.address])
+            preBalances[Number(index(deriveAta(address, source.mint)))] =
+              state.ataRent;
+        const postBalances = preBalances.slice();
+        postBalances[record] = "100000";
+        postBalances[0] = "902500";
+        const cash = () =>
+          row(r.settlementMint, m.recipient, "9007199254740993");
         meta = {
           err: null,
-          preTokenBalances: r.sources.flatMap((s) => [
-            row(s.mint, m.owner, "500000000"),
-            row(s.mint, m.address, "10"),
-          ]),
-          postTokenBalances: r.sources.flatMap((s) => [
-            row(s.mint, m.owner, "0"),
-            row(s.mint, m.address, "500000010"),
-          ]),
+          preBalances,
+          postBalances,
+          preTokenBalances: [
+            cash(),
+            ...r.sources.flatMap((s) => [
+              row(s.mint, m.owner, "500000000"),
+              row(s.mint, m.address, "10"),
+            ]),
+          ],
+          postTokenBalances: [
+            cash(),
+            ...r.sources.flatMap((s, i) => [
+              row(
+                s.mint,
+                m.owner,
+                String(500000000n - BigInt(m.terms.caps[i])),
+              ),
+              row(s.mint, m.address, String(10n + BigInt(m.terms.caps[i]))),
+            ]),
+          ],
         };
       }
       if (state.timeout) throw Error("RPC timed out after accepting bytes");
@@ -336,6 +369,270 @@ test("owner-funded creation verifies pre-existing vault donations separately", a
   expect(keys).toEqual(["owner"]);
   expect(sends).toHaveLength(1);
   ctx.journal!.close();
+});
+test("restarted owner setup checks the quoted fee, exact rent, protected inventory and existing payout cash", async () => {
+  const path = temp();
+  const { ctx, m, state, sends, keys, accounts, writeMandate } = context(path);
+  accounts.delete(m.address);
+  m.terms.caps[2] = "0";
+  m.terms.floors[2] = { num: "0", den: "1" };
+  state.timeout = true;
+  state.historyMissing = true;
+  const result = await transact(
+    ctx,
+    {
+      kind: "create",
+      registry: r,
+      intent: { ...create, terms: m.terms },
+    },
+    "100",
+  );
+  expect(result.stage).toBe("unknown");
+  const signature = result.signature!;
+  ctx.journal!.close();
+  ctx.journal = new Journal(path);
+  expect(ctx.journal.get(signature).quote).toEqual({
+    fee: "5000",
+    ataRent: "200000",
+    mandateRent: "100000",
+  });
+  state.historyMissing = false;
+  state.status = { slot: "100", confirmationStatus: "finalized", err: null };
+  const { meta } = (await ctx.rpc.request("getTransaction", [
+    signature,
+    { commitment: "finalized" },
+  ])) as {
+    meta: {
+      preBalances: string[];
+      postBalances: string[];
+      postTokenBalances: { uiTokenAmount: { amount: string } }[];
+    };
+  };
+  const wrongFee = meta.postBalances.slice();
+  wrongFee[0] = String(BigInt(wrongFee[0]) - 1n);
+  const redistributed = meta.postBalances.slice();
+  const addresses = decodeTransaction(sends[0]).message.staticAccountKeys.map(
+    (k) => k.toBase58(),
+  );
+  const record = addresses.indexOf(m.address);
+  const protectedWallet = addresses.indexOf(
+    deriveAta(m.owner, r.sources[2].mint),
+  );
+  redistributed[record] = "99999";
+  redistributed[protectedWallet] = String(
+    BigInt(redistributed[protectedWallet]) + 1n,
+  );
+  const wrongCash = structuredClone(meta.postTokenBalances);
+  wrongCash[0].uiTokenAmount.amount = "9007199254740992";
+  const wrongProtected = structuredClone(meta.postTokenBalances);
+  wrongProtected[5].uiTokenAmount.amount = "499999999";
+  wrongProtected[6].uiTokenAmount.amount = "11";
+  for (const patch of [
+    { status: { Err: "AccountInUse" } },
+    { fee: "5001", postBalances: wrongFee },
+    {
+      preBalances: meta.preBalances.slice(0, 1),
+      postBalances: meta.postBalances.slice(0, 1),
+    },
+    { postBalances: redistributed },
+    { postTokenBalances: wrongCash },
+    { postTokenBalances: wrongProtected },
+    { postTokenBalances: meta.postTokenBalances.slice(1) },
+  ]) {
+    state.metaPatch = patch;
+    expect((await reconcile(ctx, signature)).stage, JSON.stringify(patch)).toBe(
+      "unknown",
+    );
+    expect(ctx.journal.pending()).toHaveLength(1);
+  }
+  state.metaPatch = {};
+  m.accounting.raised = "1";
+  writeMandate();
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  m.accounting.sequence = "1";
+  writeMandate();
+  expect((await reconcile(ctx, signature)).stage).toBe("unknown");
+  m.accounting.spent[0] = "1";
+  writeMandate();
+  expect((await reconcile(ctx, signature)).stage).toBe("finalized");
+  expect(keys).toEqual(["owner"]);
+  expect(sends).toHaveLength(1);
+  ctx.journal.close();
+});
+
+// Recreate the pre-quote schema around an existing signed fixture. The old
+// row, its stage and its reservation must survive the forward migration.
+function earlierSchema(file: string) {
+  const db = new Database(file, { create: false, readwrite: true });
+  try {
+    db.exec("ALTER TABLE cli_actions DROP COLUMN quote");
+  } finally {
+    db.close();
+  }
+}
+
+async function legacyPreparedRecovery() {
+  const file = temp();
+  const fixture = () => {
+    const f = context(file);
+    f.m.accounting.lifecycle = "cancelled";
+    f.writeMandate();
+    f.set(tokenAccount(f.m.address, r.sources[1].mint, 42n));
+    return f;
+  };
+  const original = fixture();
+  const recovery = [...local, "--source", "1", "--close-empty"];
+  original.ctx.args = option("recover", ...recovery, ...apply);
+  let signature = "";
+  original.ctx.report = (value) => {
+    signature = (value as Result).signature!;
+    throw Error("fixture interruption before broadcast");
+  };
+  await expect(run(original.ctx)).rejects.toThrow("fixture interruption");
+  const row = original.ctx.journal!.get(signature);
+  expect(row.stage).toBe("prepared");
+  expect(row.firstBroadcastAt).toBeNull();
+  expect(original.sends).toHaveLength(0);
+  original.ctx.journal!.close();
+  earlierSchema(file);
+  const restarted = fixture();
+  const journal = restarted.ctx.journal!;
+  expect(journal.get(signature).quote).toBeUndefined();
+  expect(journal.get(signature).bytes).toEqual(row.bytes);
+  return { ...restarted, journal, signature, recovery, file };
+}
+
+test("a migrated never-sent recovery releases the same source only after verified expiry without a signer", async () => {
+  const { ctx, journal, signature, recovery, state, keys, sends } =
+    await legacyPreparedRecovery();
+  ctx.args = option(
+    "reconcile",
+    "--signature",
+    signature,
+    "--rebroadcast",
+    ...apply,
+  );
+  await expect(run(ctx)).rejects.toThrow("separate fee and rent quote");
+  expect(journal.get(signature).firstBroadcastAt).toBeNull();
+  ctx.args = option("reconcile", "--signature", signature);
+  state.finalizedHeight = "306";
+  expect(await run(ctx)).toMatchObject({ stage: "prepared", signature });
+  ctx.args = option("recover", ...recovery);
+  await expect(run(ctx)).rejects.toThrow("unresolved");
+  ctx.args = option("reconcile", "--signature", signature);
+  state.finalizedHeight = "307";
+  expect(await run(ctx)).toMatchObject({
+    stage: "failed",
+    signature,
+    slot: null,
+    evidence: { error: "UNSENT_EXPIRED", finalizedHeight: "307" },
+  });
+  expect(state.heightCommitments).toEqual(["finalized", "finalized"]);
+  expect(state.historyCommitments).toEqual(["finalized", "finalized"]);
+  expect(journal.pending()).toHaveLength(0);
+  ctx.args = option("recover", ...recovery);
+  expect(await run(ctx)).toMatchObject([
+    { action: "recover", stage: "simulated" },
+  ]);
+  expect(keys).toHaveLength(0);
+  expect(sends).toHaveLength(0);
+  journal.close();
+});
+
+test("a migrated recovery with a changed message or an observed signature cannot expire as unsent", async () => {
+  for (const fault of ["message", "status", "history"]) {
+    const { ctx, journal, signature, file, state, keys, sends } =
+      await legacyPreparedRecovery();
+    ctx.args = option("reconcile", "--signature", signature);
+    state.finalizedHeight = "307";
+    if (fault === "message") {
+      const { action } = journal.get(signature);
+      const db = new Database(file, { create: false, readwrite: true });
+      try {
+        db.query("UPDATE cli_actions SET action=? WHERE signature=?").run(
+          JSON.stringify({ ...action, closeEmpty: false }),
+          signature,
+        );
+      } finally {
+        db.close();
+      }
+      await expect(run(ctx)).rejects.toThrow("reviewed message");
+      expect(state.heightCommitments).toHaveLength(0);
+      expect(journal.get(signature).stage).toBe("prepared");
+    } else {
+      if (fault === "status")
+        state.status = {
+          slot: "100",
+          confirmationStatus: "processed",
+          err: null,
+        };
+      else {
+        const request = ctx.rpc.request;
+        ctx.rpc.request = async (method, params) =>
+          method === "getTransaction"
+            ? { slot: "100" }
+            : request(method, params);
+      }
+      await expect(run(ctx)).rejects.toThrow("separate fee and rent quote");
+      expect(journal.get(signature).stage).toBe("unknown");
+      state.status = null;
+      state.historyMissing = true;
+      await expect(run(ctx)).rejects.toThrow("separate fee and rent quote");
+    }
+    expect(journal.pending()).toHaveLength(1);
+    expect(keys).toHaveLength(0);
+    expect(sends).toHaveLength(0);
+    journal.close();
+  }
+});
+
+test("old combined fee entries remain reserved without signer access while independent owner recovery still works", async () => {
+  const file = temp();
+  const first = context(file);
+  first.accounts.delete(first.m.address);
+  first.state.timeout = true;
+  first.state.historyMissing = true;
+  const created = await transact(
+    first.ctx,
+    { kind: "create", registry: r, intent: create },
+    "100",
+  );
+  const signature = created.signature!;
+  const pending = first.ctx.journal!.pending();
+  first.ctx.journal!.close();
+  earlierSchema(file);
+  const { ctx, m, state, keys, sends, set, writeMandate } = context(file);
+  const journal = ctx.journal!;
+  expect(journal.pending()).toEqual(pending);
+  expect(journal.get(signature).quote).toBeUndefined();
+  expect(journal.get(signature).bytes).toEqual(first.sends[0]);
+  ctx.args = option("status", ...local);
+  expect(await run(ctx)).toMatchObject({ mandate: { address: m.address } });
+  for (const flags of [[], ["--rebroadcast", ...apply]]) {
+    ctx.args = option("reconcile", "--signature", signature, ...flags);
+    await expect(run(ctx)).rejects.toThrow("separate fee and rent quote");
+  }
+  expect(keys).toHaveLength(0);
+  expect(sends).toHaveLength(0);
+  expect(state.heightCommitments).toHaveLength(0);
+  m.accounting.lifecycle = "cancelled";
+  writeMandate();
+  set(tokenAccount(m.address, r.sources[1].mint, 42n));
+  ctx.args = option(
+    "recover",
+    ...local,
+    "--source",
+    "1",
+    "--close-empty",
+    ...apply,
+  );
+  expect(await run(ctx)).toMatchObject([
+    { stage: "confirmed", evidence: { returned: "42" } },
+  ]);
+  expect(keys).toEqual(["owner"]);
+  expect(sends).toHaveLength(1);
+  expect(journal.pending()).toEqual(pending);
+  journal.close();
 });
 test("cancel and recovery pay only the owner, need no provider or planner, and include excess tokens", async () => {
   const { ctx, m, set, keys, reads, sends } = context(temp());
@@ -509,6 +806,8 @@ async function prepareCancellation(
   const tx = buildTransaction({
     feePayer: m.owner,
     blockhash,
+    computeUnitLimit: 400000,
+    priorityFeeMicroLamports: 0n,
     instructions: [sdk.buildCancelInstruction(m)],
   });
   tx.sign([owner]);
@@ -526,6 +825,39 @@ async function prepareCancellation(
   ctx.journal!.prepare(prepared, 5000n);
   return prepared;
 }
+test("changed network fee or substituted journal action cannot authorize rebroadcast of an existing signature", async () => {
+  const path = temp();
+  const { ctx, m, keys, sends, state } = context(path);
+  const { signature } = await prepareCancellation(ctx, m);
+  ctx.args = option(
+    "reconcile",
+    "--signature",
+    signature,
+    "--rebroadcast",
+    ...apply,
+  );
+  state.networkFee = "5001";
+  await expect(run(ctx)).rejects.toThrow("original reservation");
+  expect(ctx.journal!.get(signature).firstBroadcastAt).toBeNull();
+  state.networkFee = "5000";
+  ctx.journal!.close();
+  const db = new Database(path, { create: false, readwrite: true });
+  try {
+    const changed = mandate(r, { ...create, nonceHex: "0".repeat(32) });
+    db.query("UPDATE cli_actions SET action=? WHERE signature=?").run(
+      JSON.stringify({ kind: "cancel", mandate: changed }),
+      signature,
+    );
+  } finally {
+    db.close();
+  }
+  ctx.journal = new Journal(path);
+  await expect(run(ctx)).rejects.toThrow("reviewed message");
+  expect(ctx.journal.get(signature).stage).toBe("prepared");
+  expect(sends).toHaveLength(0);
+  expect(keys).toHaveLength(0);
+  ctx.journal.close();
+});
 test("prepared-only crash requires deliberate identical-byte rebroadcast while still valid", async () => {
   const path = temp(),
     { ctx, m, sends, keys, state } = context(path);
@@ -533,6 +865,7 @@ test("prepared-only crash requires deliberate identical-byte rebroadcast while s
   const { signature, bytes } = prepared;
   expect(() => ctx.journal!.prepare(prepared, 50000n)).toThrow("Reconcile");
   ctx.journal!.close();
+  earlierSchema(path);
   ctx.journal = new Journal(path);
   ctx.args = option("reconcile", "--signature", signature);
   expect(((await run(ctx)) as Result).stage).toBe("prepared");
@@ -942,6 +1275,42 @@ test("a stale planner snapshot blocks signing even with valid planner and relaye
   expect(ctx.journal!.pending()).toHaveLength(0);
   ctx.journal!.close();
 });
+test("a confirmed fork or unverified finalized status cannot trigger signing of an executable stale probe", async () => {
+  const { ctx, m, state, sends, keys } = context(temp());
+  const relayer = payer.publicKey.toBase58();
+  ctx.args = option(
+    "execute",
+    "--mandate",
+    m.address,
+    "--fee-payer",
+    relayer,
+    ...apply,
+  );
+  state.timeout = true;
+  state.historyMissing = true;
+  const trade = await transact(ctx, executionAction(m), "100");
+  const signature = trade.signature!;
+  const journal = ctx.journal!;
+  journal.resolve(signature, "confirmed", "100", { provisional: true });
+  ctx.args = option(
+    "stale-probe",
+    "--signature",
+    signature,
+    "--fee-payer",
+    relayer,
+    "--submit-stale-probe",
+    ...apply,
+  );
+  keys.length = 0;
+  for (const confirmationStatus of ["confirmed", "finalized"] as const) {
+    state.status = { slot: "100", confirmationStatus, err: null };
+    await expect(run(ctx)).rejects.toThrow("finalized receipt");
+    expect(journal.get(signature).stage).toBe("confirmed");
+  }
+  expect(sends).toHaveLength(1);
+  expect(keys).toHaveLength(0);
+  journal.close();
+});
 test("execution reconciliation passes the journaled payer and fee ceiling to the SDK", async () => {
   const { ctx, m, state, sends } = context(temp());
   const feePayer = payer.publicKey.toBase58();
@@ -1037,6 +1406,11 @@ test("finalized history alone can settle an SDK-verified receipt only with match
   ]);
   expect(ctx.journal!.pending()).toHaveLength(0);
   expect(sends).toHaveLength(1);
+  expect((await finalizedExecution(ctx, signature)).slot).toBe("100");
+  postTokenBalances[0].uiTokenAmount.amount = String(BigInt(credit) + 1n);
+  await expect(finalizedExecution(ctx, signature)).rejects.toThrow(
+    "recipient change",
+  );
   ctx.journal!.close();
 });
 test("the deliberate stale-sequence probe requires finalized program rejection and unchanged balances", async () => {
@@ -1050,6 +1424,8 @@ test("the deliberate stale-sequence probe requires finalized program rejection a
   const tx = buildTransaction({
     feePayer,
     blockhash,
+    computeUnitLimit: 400000,
+    priorityFeeMicroLamports: 0n,
     instructions: [sdk.buildExecuteBatchInstruction(r, m, params)],
   });
   tx.sign([payer, planner]);

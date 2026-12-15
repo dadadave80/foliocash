@@ -1,0 +1,177 @@
+{
+  "scope": "Unsigned devnet setup simulation. Wallet prompts and finalization unmeasured.",
+  "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+  "registryHash": "437222f3271a9d308655d8a2e591711c2ca84bbeaf1b91e4f66f96962ed8b025",
+  "owner": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+  "recipient": "F5cYLVdnHzbgGABX14uo5nCQBL7Xf7aHSKX9bjQbMGro",
+  "signed": false,
+  "submitted": false,
+  "measurements": [
+    {
+      "scenario": "patient",
+      "terms": {
+        "target": "750000000",
+        "surplus": "7500000",
+        "expiresAtUnixSeconds": "1797325918",
+        "mode": "patient",
+        "caps": [
+          "500000000",
+          "500000000",
+          "500000000"
+        ],
+        "floors": [
+          {
+            "num": "19",
+            "den": "20"
+          },
+          {
+            "num": "19",
+            "den": "20"
+          },
+          {
+            "num": "19",
+            "den": "20"
+          }
+        ]
+      },
+      "slot": "533277901",
+      "checkedUnchangedAt": "533277903",
+      "version": 0,
+      "bytes": 901,
+      "requiredSignatures": 1,
+      "staticAccounts": 20,
+      "lookupTables": 0,
+      "computeLimit": 600000,
+      "units": "127098",
+      "feeLamports": "5000",
+      "recordDepositLamports": "1328700",
+      "payoutDepositLamports": "754475",
+      "vaultDepositsLamports": [
+        "754475",
+        "754475",
+        "754475"
+      ],
+      "depositLamports": "4346600",
+      "debitLamports": "4351600",
+      "payoutCreated": true,
+      "payoutDelta": "0",
+      "vaultCredits": [
+        "500000000",
+        "500000000",
+        "500000000"
+      ],
+      "raised": "0"
+    },
+    {
+      "scenario": "complete_only",
+      "terms": {
+        "target": "750000000",
+        "surplus": "7500000",
+        "expiresAtUnixSeconds": "1797325918",
+        "mode": "complete_only",
+        "caps": [
+          "500000000",
+          "500000000",
+          "500000000"
+        ],
+        "floors": [
+          {
+            "num": "19",
+            "den": "20"
+          },
+          {
+            "num": "19",
+            "den": "20"
+          },
+          {
+            "num": "19",
+            "den": "20"
+          }
+        ]
+      },
+      "slot": "533277907",
+      "checkedUnchangedAt": "533277907",
+      "version": 0,
+      "bytes": 901,
+      "requiredSignatures": 1,
+      "staticAccounts": 20,
+      "lookupTables": 0,
+      "computeLimit": 600000,
+      "units": "122601",
+      "feeLamports": "5000",
+      "recordDepositLamports": "1328700",
+      "payoutDepositLamports": "754475",
+      "vaultDepositsLamports": [
+        "754475",
+        "754475",
+        "754475"
+      ],
+      "depositLamports": "4346600",
+      "debitLamports": "4351600",
+      "payoutCreated": true,
+      "payoutDelta": "0",
+      "vaultCredits": [
+        "500000000",
+        "500000000",
+        "500000000"
+      ],
+      "raised": "0"
+    },
+    {
+      "scenario": "protected",
+      "terms": {
+        "target": "650000000",
+        "surplus": "6500000",
+        "expiresAtUnixSeconds": "1797325918",
+        "mode": "patient",
+        "caps": [
+          "0",
+          "450000000",
+          "500000000"
+        ],
+        "floors": [
+          {
+            "num": "0",
+            "den": "1"
+          },
+          {
+            "num": "19",
+            "den": "20"
+          },
+          {
+            "num": "19",
+            "den": "20"
+          }
+        ]
+      },
+      "slot": "533277912",
+      "checkedUnchangedAt": "533277913",
+      "version": 0,
+      "bytes": 901,
+      "requiredSignatures": 1,
+      "staticAccounts": 20,
+      "lookupTables": 0,
+      "computeLimit": 600000,
+      "units": "101741",
+      "feeLamports": "5000",
+      "recordDepositLamports": "1328700",
+      "payoutDepositLamports": "754475",
+      "vaultDepositsLamports": [
+        "0",
+        "754475",
+        "754475"
+      ],
+      "depositLamports": "3592125",
+      "debitLamports": "3597125",
+      "payoutCreated": true,
+      "payoutDelta": "0",
+      "vaultCredits": [
+        "0",
+        "450000000",
+        "500000000"
+      ],
+      "raised": "0"
+    }
+  ],
+  "checkedAt": "2026-12-15T08:12:03.455Z"
+}

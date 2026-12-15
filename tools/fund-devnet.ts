@@ -30,10 +30,14 @@ import {
   InputSchema,
   type LaunchInput,
 } from "./bootstrap/input";
-import { BootstrapJournal, Operator, operatorKey } from "./bootstrap/journal";
+import {
+  BootstrapJournal,
+  Operator,
+  operatorKey,
+  type OperatorRow,
+} from "./bootstrap/journal";
 import { LOADER_V3, programDataAddress } from "./bootstrap/loader";
 
-const step = "fund-devnet";
 const limits = [
   ["upgradeAuthority", "350000000"],
   ["bootstrapAuthority", "720000000"],
@@ -46,6 +50,10 @@ const sha = (value: unknown) =>
 
 export function fundingArgs(args: string[]) {
   const argv = args[0] === "--" ? args.slice(1) : args;
+  return fundingMode(argv, cap);
+}
+
+export function fundingMode(argv: string[], cap: bigint) {
   if (argv.length === 1 && argv[0] === "--dry-run")
     return { mode: "dry-run" } as const;
   if (
@@ -62,9 +70,10 @@ export function fundingArgs(args: string[]) {
   } as const;
 }
 
-async function plan(
+export async function fundingRoles(
   input: LaunchInput,
   env: Record<string, string | undefined>,
+  additional: string[] = [],
 ) {
   checkOperatorPins(input, env);
   if (env.FOLIOCASH_LIQUIDITY_AUTHORITY !== input.liquidityAuthority)
@@ -100,9 +109,21 @@ async function plan(
       ...registryRoles(registry),
       ComputeBudgetProgram.programId.toBase58(),
       LOADER_V3.toBase58(),
+      ...additional,
     ])
   )
     throw Error("Invalid funding roles");
+  return { buffer, registry, addresses, wallets, payer, transfers };
+}
+
+async function plan(
+  input: LaunchInput,
+  env: Record<string, string | undefined>,
+) {
+  const { buffer, addresses, wallets, payer, transfers } = await fundingRoles(
+    input,
+    env,
+  );
   const intent = {
     purpose: "foliocash-devnet-funding-v1",
     genesisHash: input.genesisHash,
@@ -115,20 +136,31 @@ async function plan(
     computeUnitLimit: 1_400_000,
     priorityFeeMicroLamports: "0",
   };
-  const build = {
+  return { intent, addresses, wallets };
+}
+type TransferIntent = {
+  programAddress: string;
+  payer: string;
+  transfers: { address: string; lamports: string }[];
+  maxLamports: string;
+  retainedLamports?: string;
+  computeUnitLimit: number;
+  priorityFeeMicroLamports: string;
+};
+
+function transferBuild(intent: TransferIntent) {
+  return {
     computeUnitLimit: intent.computeUnitLimit,
     priorityFeeMicroLamports: BigInt(intent.priorityFeeMicroLamports),
-    instructions: transfers.map(({ address, lamports }) =>
+    instructions: intent.transfers.map(({ address, lamports }) =>
       SystemProgram.transfer({
-        fromPubkey: new PublicKey(payer),
+        fromPubkey: new PublicKey(intent.payer),
         toPubkey: new PublicKey(address),
         lamports: BigInt(lamports),
       }),
     ),
   };
-  return { intent, addresses, wallets, build, approvalSha256: sha(intent) };
 }
-type Plan = Awaited<ReturnType<typeof plan>>;
 
 const opening = z.strictObject({
   contextSlot: PositiveU64Schema,
@@ -136,7 +168,24 @@ const opening = z.strictObject({
   retainedLamports: PositiveU64Schema,
   feeLamports: PositiveU64Schema,
 });
-type Opening = z.infer<typeof opening>;
+export type FundingOpening = z.infer<typeof opening>;
+type Plan<T extends TransferIntent = TransferIntent> = {
+  intent: T;
+  addresses: string[];
+  wallets: string[];
+  inspect?: (
+    rpc: DevnetRpc,
+    first: FundingOpening,
+    confirmedSlot: string,
+  ) => Promise<void>;
+  simulate?: (
+    rpc: DevnetRpc,
+    first: FundingOpening,
+    bytes: Uint8Array,
+    signed: boolean,
+    slot?: string,
+  ) => Promise<bigint>;
+};
 
 async function observe(
   rpc: DevnetRpc,
@@ -174,19 +223,30 @@ async function observe(
     ]),
   ]);
   const current = await read("confirmed", final.contextSlot);
-  if (current.payerLamports !== final.payerLamports || fee + principal > cap)
+  if (current.payerLamports !== final.payerLamports)
     throw Error("Funding balance or fee changed");
-  return opening.parse({
+  const first = opening.parse({
     ...final,
     feeLamports: String(fee),
     retainedLamports: rent,
   });
+  await p.inspect?.(rpc, first, current.contextSlot);
+  return first;
 }
 
-function costs(o: Opening) {
+function costs(o: FundingOpening, intent: TransferIntent) {
+  if (
+    intent.retainedLamports !== undefined &&
+    intent.retainedLamports !== o.retainedLamports
+  )
+    throw Error("Funding rent changed");
+  const principal = intent.transfers.reduce(
+    (total, t) => total + BigInt(PositiveU64Schema.parse(t.lamports)),
+    0n,
+  );
   const debit = principal + BigInt(o.feeLamports);
   const missing = debit + BigInt(o.retainedLamports) - BigInt(o.payerLamports);
-  if (debit > cap) throw Error("Excess funding fee");
+  if (debit > BigInt(intent.maxLamports)) throw Error("Excess funding fee");
   return {
     debitLamports: String(debit),
     shortfallLamports: String(missing > 0n ? missing : 0n),
@@ -199,26 +259,44 @@ function costs(o: Opening) {
 async function readEffects(
   rpc: DevnetRpc,
   journal: BootstrapJournal,
-  intent: Plan["intent"],
-  o: Opening,
+  step: string,
+  intent: TransferIntent,
+  o: FundingOpening,
   landed: { signature: string; slot: string },
 ) {
   const row = journal.get(step);
   if (
     !row ||
     row.state !== "finalized" ||
-    row.cost !== costs(o).debitLamports ||
+    row.cost !== costs(o, intent).debitLamports ||
     row.signature !== landed.signature ||
     row.slot !== landed.slot ||
     BigInt(row.slot) < BigInt(o.contextSlot) ||
     (await verifySignedTransaction(row.bytes)) !== landed.signature
   )
     throw Error("Funding transaction unresolved");
+  const receipt = await rpc.request("getTransaction", [
+    row.signature,
+    {
+      commitment: "finalized",
+      encoding: "base64",
+      maxSupportedTransactionVersion: 0,
+    },
+  ]);
+  return verifyEffects(row, intent, o, receipt);
+}
+
+function verifyEffects(
+  row: Readonly<OperatorRow>,
+  intent: TransferIntent,
+  o: FundingOpening,
+  receipt: unknown,
+) {
   const tx = decodeTransaction(row.bytes);
   const keys = tx.message.staticAccountKeys.map((k) => k.toBase58());
-  const { meta, transaction } = z
+  const { meta, transaction, slot } = z
     .object({
-      slot: z.literal(row.slot),
+      slot: PositiveU64Schema,
       transaction: z.tuple([z.string(), z.literal("base64")]),
       meta: z.object({
         err: z.null(),
@@ -227,17 +305,13 @@ async function readEffects(
         postBalances: z.array(U64Schema).length(keys.length),
       }),
     })
-    .parse(
-      await rpc.request("getTransaction", [
-        row.signature,
-        {
-          commitment: "finalized",
-          encoding: "base64",
-          maxSupportedTransactionVersion: 0,
-        },
-      ]),
-    );
-  if (transaction[0] !== Buffer.from(row.bytes).toString("base64"))
+    .parse(receipt);
+  if (
+    (row.slot !== null && row.slot !== slot) ||
+    BigInt(slot) < BigInt(o.contextSlot) ||
+    row.cost !== costs(o, intent).debitLamports ||
+    transaction[0] !== Buffer.from(row.bytes).toString("base64")
+  )
     throw Error("Finalized transaction changed");
   const { preBalances: before, postBalances: after } = meta;
   if (
@@ -261,7 +335,7 @@ async function readEffects(
   if (credits.size) throw Error("Missing finalized credit");
   return {
     signature: row.signature,
-    slot: row.slot,
+    slot,
     debitLamports: row.cost,
     payerAfterLamports: after[0],
   };
@@ -294,31 +368,58 @@ export async function runFunding(
       env.FOLIOCASH_BOOTSTRAP_INPUT_PATH ?? "config/launch-input.json",
     ).json(),
   );
-  const p = await plan(input, env);
-  const { intent, approvalSha256 } = p;
-  const path = join(
+  return runFundingPlan(
+    "fund-devnet",
+    args,
+    await plan(input, env),
+    env,
     directory,
-    "fund-devnet-" + input.programAddress + ".sqlite",
+    connect,
   );
+}
+
+/** Shared one-time native transfers. The two commands use distinct journals
+ * and derive instructions and debits directly from the approved intent. */
+export async function runFundingPlan<T extends TransferIntent>(
+  step: "fund-devnet" | "fund-cli",
+  args: ReturnType<typeof fundingMode>,
+  p: Plan<T>,
+  env: Record<string, string | undefined>,
+  directory: string,
+  connect: () => DevnetRpc,
+) {
+  const { intent } = p;
+  const approvalSha256 = sha(intent);
+  const cap = BigInt(PositiveU64Schema.parse(intent.maxLamports));
+  const build = transferBuild(intent);
+  const path = join(directory, step + "-" + intent.programAddress + ".sqlite");
   if (args.mode !== "dry-run" && args.approvalSha256 !== approvalSha256)
     throw Error("The funding approval does not match the launch");
   if (args.mode !== "dry-run" && existsSync(path) !== (args.mode === "resume"))
     throw Error("Funding journal state mismatch");
   const rpc = connect();
   await rpc.assertDevnet();
-  let initial: Opening | undefined;
+  let initial: FundingOpening | undefined;
   if (args.mode !== "resume") {
     const { blockhash, contextSlot } = await rpc.getLatestBlockhash({
       commitment: "finalized",
     });
     const tx = buildTransaction({
-      ...p.build,
+      ...build,
       feePayer: intent.payer,
       blockhash,
     });
     initial = await observe(rpc, p, tx.message.serialize(), contextSlot);
-    const cost = costs(initial);
-    if (args.mode === "dry-run")
+    const cost = costs(initial, intent);
+    if (args.mode === "dry-run") {
+      if (cost.funded && p.simulate)
+        await p.simulate(
+          rpc,
+          initial,
+          tx.serialize(),
+          false,
+          initial.contextSlot,
+        );
       return {
         mode: "dry-run",
         signed: false,
@@ -330,6 +431,7 @@ export async function runFunding(
         ...cost,
         observedAt: new Date().toISOString(),
       } as const;
+    }
     if (!cost.funded) throw Error("Insufficient owner balance including rent");
   }
 
@@ -337,21 +439,43 @@ export async function runFunding(
   const journal = new BootstrapJournal(path, intent, cap, args.mode);
   try {
     journal.checkSequence([step]);
-    if (args.mode === "resume" && !journal.get(step))
+    const prior = journal.get(step);
+    if (args.mode === "resume" && !prior)
       throw Error(
         "Missing prior funding signature. Review the original journal.",
       );
     const first = opening.parse(
       initial ? journal.freeze("opening", initial) : journal.value("opening"),
     );
-    const cost = costs(first);
+    const cost = costs(first, intent);
     if (!cost.funded) throw Error("Insufficient opening funds");
-    const operator = new Operator(rpc, journal, owner);
+    class FundingOperator extends Operator {
+      override async simulateDebit(
+        ...params: Parameters<Operator["simulateDebit"]>
+      ) {
+        const [bytes, , signed, slot] = params;
+        return p.simulate
+          ? p.simulate(rpc, first, bytes, signed, slot)
+          : super.simulateDebit(...params);
+      }
+    }
+    const operator = new FundingOperator(
+      rpc,
+      journal,
+      owner,
+      step === "fund-cli"
+        ? async (row, receipt) => {
+            // A failed transaction must still be recorded as failed by Operator.
+            if ((receipt as { meta: { err: unknown } }).meta.err === null)
+              verifyEffects(row, intent, first, receipt);
+          }
+        : undefined,
+    );
     // Only inspect unfunded accounts when signing or sending. An already
     // landed signature must be reconciled from its original finalized effects.
     const landed = await operator.perform(
       step,
-      p.build,
+      build,
       [],
       async (debit, message) => {
         const latest = await observe(rpc, p, message, first.contextSlot);
@@ -365,9 +489,19 @@ export async function runFunding(
             "Funding observation changed before signing or submission",
           );
       },
+      step === "fund-cli" && prior
+        ? { signature: prior.signature, minContextSlot: first.contextSlot }
+        : undefined,
     );
     journal.checkSequence([step]);
-    const effects = await readEffects(rpc, journal, intent, first, landed);
+    const effects = await readEffects(
+      rpc,
+      journal,
+      step,
+      intent,
+      first,
+      landed,
+    );
     return {
       mode: args.mode,
       status: "finalized",

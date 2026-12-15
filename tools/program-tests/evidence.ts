@@ -51,6 +51,8 @@ const gates = z
     reconciledLostAcknowledgement: z.literal(true),
     restartedWithUnknownOutcome: z.literal(true),
     rejectedAlteredSignedIntent: z.literal(true),
+    rejectedStaleJournal: z.literal(true),
+    auditedAfterRecoveryAndCli: z.literal(true),
   })
   .parse(await Bun.file(".tools/program-data/gate.json").json());
 assert.notEqual(gates.genesis, DEVNET_GENESIS_HASH);

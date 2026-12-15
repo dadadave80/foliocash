@@ -18,7 +18,7 @@ import {
 } from "@foliocash/sdk";
 import { addressOf, instruction, type Action } from "./actions";
 import { check, type CliRpc } from "./common";
-import type { Entry } from "./journal";
+import { costQuote, type Entry } from "./journal";
 
 type EvidenceRpc = Pick<CliRpc, "assertDevnet" | "getAccount" | "request">;
 
@@ -30,6 +30,28 @@ function object(x: unknown) {
   return x as Record<string, unknown>;
 }
 
+function transactionSnapshot(
+  rpc: EvidenceRpc,
+  entry: Entry,
+  history: unknown,
+  commitment: "confirmed" | "finalized",
+): EvidenceRpc {
+  return {
+    assertDevnet: () => rpc.assertDevnet(),
+    getAccount: (...args) => rpc.getAccount(...args),
+    async request(method, params) {
+      check(
+        method === "getTransaction" &&
+          params?.[0] === entry.signature &&
+          object(params[1]).commitment === commitment &&
+          object(params[1]).encoding === "base64",
+        "Unexpected transaction evidence request.",
+      );
+      return history;
+    },
+  };
+}
+
 // A node can retain finalized transaction history after losing a signature
 // status. Feed that exact response through the normal owner or SDK verifier.
 export function finalizedObservation(
@@ -38,36 +60,12 @@ export function finalizedObservation(
   history: unknown,
 ) {
   const raw = object(history);
-  const meta = object(raw.meta);
-  const err = meta.err;
-  if ("status" in meta)
-    check(
-      isDeepStrictEqual(
-        meta.status,
-        err === null ? { Ok: null } : { Err: err },
-      ),
-      "Conflicting transaction outcome in finalized history.",
-    );
   const status: SignatureStatus = {
     slot: U64Schema.parse(raw.slot),
     confirmationStatus: "finalized",
-    err,
+    err: object(raw.meta).err,
   };
-  const snapshot: EvidenceRpc = {
-    assertDevnet: () => rpc.assertDevnet(),
-    getAccount: (...args) => rpc.getAccount(...args),
-    async request(method, params) {
-      check(
-        method === "getTransaction" &&
-          params?.[0] === entry.signature &&
-          object(params[1]).commitment === "finalized" &&
-          object(params[1]).encoding === "base64",
-        "Unexpected transaction evidence request.",
-      );
-      return history;
-    },
-  };
-  return { rpc: snapshot, status };
+  return { rpc: transactionSnapshot(rpc, entry, history, "finalized"), status };
 }
 
 async function transactionMeta(
@@ -96,10 +94,14 @@ async function transactionMeta(
     "Signed transaction identity differs from chain.",
   );
   const message = decodeTransaction(entry.bytes).message;
+  const feeError =
+    entry.action.kind === "execute"
+      ? "Unverified relayer fee or balance change."
+      : "Unexpected fee or payer debit.";
   check(
     message.staticAccountKeys[0].toBase58() === entry.feePayer &&
       (message.version === "legacy" || entry.action.kind === "execute"),
-    "Unexpected payer or transaction version.",
+    feeError,
   );
   const ix = instruction(entry.action),
     signed = message.compiledInstructions.at(-1);
@@ -118,12 +120,26 @@ async function transactionMeta(
   );
   const meta = object(raw.meta);
   check(
-    isDeepStrictEqual(meta.err, status.err),
+    isDeepStrictEqual(meta.err, status.err) &&
+      (!("status" in meta) ||
+        isDeepStrictEqual(
+          meta.status,
+          status.err === null ? { Ok: null } : { Err: status.err },
+        )),
     "Transaction status differs from landed evidence.",
   );
+  const count =
+    message.staticAccountKeys.length +
+    message.addressTableLookups.reduce(
+      (n, t) => n + t.writableIndexes.length + t.readonlyIndexes.length,
+      0,
+    );
   check(
-    Array.isArray(meta.preBalances) && Array.isArray(meta.postBalances),
-    "Missing native balance evidence.",
+    Array.isArray(meta.preBalances) &&
+      Array.isArray(meta.postBalances) &&
+      meta.preBalances.length === count &&
+      meta.postBalances.length === count,
+    feeError,
   );
   const fee = BigInt(U64Schema.parse(meta.fee));
   const preBalances = meta.preBalances;
@@ -132,15 +148,56 @@ async function transactionMeta(
   const after = (i: number) => BigInt(U64Schema.parse(postBalances[i]));
   const debit = before(0) - after(0);
   const maximum = BigInt(U64Schema.parse(entry.reservedLamports));
-  check(
-    fee > 0n && fee <= maximum && debit <= maximum,
-    "Unexpected fee or payer debit.",
-  );
-  if (status.err !== null || entry.action.kind === "cancel")
-    check(debit === fee, "Unexpected payer debit beyond the transaction fee.");
-  if (status.err === null && entry.action.kind === "create")
-    check(debit >= fee, "Unexpected payer credit on creation.");
-  return { meta, message, fee, debit, maximum, before, after };
+  const quote = costQuote(entry);
+  check(fee === quote.fee && debit <= maximum, feeError);
+
+  // Existing ATAs can disappear before landing and program addresses can
+  // already hold donated lamports. Only a rent shortfall may be funded.
+  const allowed = new Map<number, bigint>();
+  const destination = (address: string, rent: bigint) => {
+    const index = message.staticAccountKeys.findIndex(
+      (key) => key.toBase58() === address,
+    );
+    check(
+      index > 0 && !allowed.has(index),
+      "Missing or duplicate deposit account.",
+    );
+    allowed.set(index, rent > before(index) ? rent : before(index));
+  };
+  const a = entry.action;
+  if (status.err === null && a.kind === "create") {
+    const mandate = addressOf(a);
+    destination(mandate, quote.mandateRent);
+    destination(
+      deriveAta(a.intent.recipient, a.registry.settlementMint),
+      quote.ataRent,
+    );
+    for (const i of SOURCE_INDICES)
+      if (a.intent.terms.caps[i] !== "0")
+        destination(
+          deriveAta(mandate, a.registry.sources[i].mint),
+          quote.ataRent,
+        );
+  }
+  if (status.err === null && a.kind === "recover") {
+    const mint = a.registry.sources[a.sourceIndex].mint;
+    destination(deriveAta(a.mandate.owner, mint), quote.ataRent);
+    if (a.closeEmpty) {
+      const vault = deriveAta(a.mandate.address, mint);
+      const index = message.staticAccountKeys.findIndex(
+        (key) => key.toBase58() === vault,
+      );
+      check(index > 0 && !allowed.has(index), "Missing vault refund account.");
+      allowed.set(index, 0n);
+    }
+  }
+  let expected = fee;
+  for (let i = 1; i < count; i++) {
+    check(after(i) === (allowed.get(i) ?? before(i)), feeError);
+    expected += after(i) - before(i);
+  }
+  check(debit === expected, feeError);
+  return { raw, meta, message, fee, debit, maximum, before, after };
 }
 
 function balances(
@@ -193,6 +250,28 @@ async function landedMandate(
   return latest;
 }
 
+// The account read can include fills that raced the creation or cancellation.
+// Each additional batch must have both a source debit and a cash credit.
+function consistentAccounting(
+  latest: MandateView,
+  previous?: MandateView["accounting"],
+) {
+  const { accounting: a, terms } = latest;
+  const later = BigInt(a.sequence) - BigInt(previous?.sequence ?? "0");
+  const credits = BigInt(a.raised) - BigInt(previous?.raised ?? "0");
+  const debits = a.spent.map(
+    (v, i) => BigInt(v) - BigInt(previous?.spent[i] ?? "0"),
+  );
+  return later === 0n
+    ? credits === 0n && debits.every((v) => v === 0n)
+    : later > 0n &&
+        (terms.mode === "patient" ||
+          (a.lifecycle === "completed" && a.sequence === "1")) &&
+        credits >= later &&
+        debits.every((v) => v >= 0n) &&
+        debits.reduce((sum, v) => sum + v, 0n) >= later;
+}
+
 export async function confirmEffects(
   rpc: EvidenceRpc,
   entry: Entry,
@@ -227,21 +306,27 @@ export async function confirmEffects(
       status.confirmationStatus === "finalized",
       "Rejection is provisional.",
     );
+  const { raw, meta, message, fee, debit, maximum, before, after } =
+    await transactionMeta(rpc, entry, status);
   if (action.kind === "execute" && status.err === null) {
-    const receipt = await readExecutionReceipt(rpc, {
-      signature: entry.signature,
-      registry: action.registry,
-      mandate: action.mandate,
-      params: action.params,
-      transactionBytes: entry.bytes,
-      feeLimit: { payer: entry.feePayer, maxLamports: entry.reservedLamports },
-      commitment: status.confirmationStatus,
-    });
+    const receipt = await readExecutionReceipt(
+      transactionSnapshot(rpc, entry, raw, status.confirmationStatus),
+      {
+        signature: entry.signature,
+        registry: action.registry,
+        mandate: action.mandate,
+        params: action.params,
+        transactionBytes: entry.bytes,
+        feeLimit: {
+          payer: entry.feePayer,
+          maxLamports: entry.reservedLamports,
+        },
+        commitment: status.confirmationStatus,
+      },
+    );
     check(receipt?.slot === status.slot, "Receipt is pending or ambiguous.");
     return { receipt };
   }
-  const { meta, message, fee, debit, maximum, before, after } =
-    await transactionMeta(rpc, entry, status);
   const feesLamports = String(fee);
   if (status.err !== null && action.kind !== "stale-probe") {
     return {
@@ -300,7 +385,8 @@ export async function confirmEffects(
   );
   if (action.kind === "cancel") {
     check(
-      latest.accounting.lifecycle === "cancelled",
+      latest.accounting.lifecycle === "cancelled" &&
+        consistentAccounting(latest, action.mandate.accounting),
       "Cancellation did not commit.",
     );
     return {
@@ -314,15 +400,39 @@ export async function confirmEffects(
     const intent = action.intent;
     const expected: MandateView = { ...latest, ...intent };
     check(
-      sameBytes(encodeMandate(expected), encodeMandate(latest)),
+      sameBytes(encodeMandate(expected), encodeMandate(latest)) &&
+        consistentAccounting(latest),
       "Confirmed mandate differs from the approval.",
+    );
+    const unchanged = (
+      address: string,
+      mint: string,
+      owner: string,
+      optional = false,
+    ) =>
+      balances(meta.preTokenBalances, keys, address, mint, owner, true) ===
+      balances(meta.postTokenBalances, keys, address, mint, owner, optional);
+    check(
+      unchanged(
+        latest.recipientAta,
+        action.registry.settlementMint,
+        intent.recipient,
+      ),
+      "Creation changed the recipient's existing settlement cash.",
     );
     for (const i of SOURCE_INDICES) {
       const cap = BigInt(intent.terms.caps[i]);
-      if (cap === 0n) continue;
       const mint = action.registry.sources[i].mint;
       const source = deriveAta(intent.owner, mint),
         vault = deriveAta(latest.address, mint);
+      if (cap === 0n) {
+        check(
+          unchanged(source, mint, intent.owner, true) &&
+            unchanged(vault, mint, latest.address, true),
+          "Creation changed a protected holding.",
+        );
+        continue;
+      }
       const debit =
         balances(meta.preTokenBalances, keys, source, mint, intent.owner) -
         balances(meta.postTokenBalances, keys, source, mint, intent.owner);

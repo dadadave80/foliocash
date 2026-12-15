@@ -1,6 +1,16 @@
 import { Database } from "bun:sqlite";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  writeFileSync,
+  realpathSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
   AddressSchema,
@@ -9,8 +19,14 @@ import {
   SignatureSchema,
   U64Schema,
 } from "@foliocash/contracts";
-import { SnapshotSchema, digest, type Snapshot } from "./gate-evidence";
-import { requireGate, type GateCase, type GateInput } from "./gate-input";
+import { SnapshotSchema, type Snapshot } from "./gate-evidence";
+import {
+  cases,
+  campaignHash,
+  requireGate,
+  type GateCase,
+  type GateInput,
+} from "./gate-input";
 
 const stored = z.strictObject({
   signature: SignatureSchema,
@@ -29,18 +45,98 @@ export type Row = Attempt & {
   post: Snapshot | null;
 };
 type DbRow = {
+  name: string;
+  signature: string;
+  fee: string;
   stage: Row["stage"];
   attempt: string;
   bytes: Uint8Array;
   post: string | null;
 };
 
-/** One immutable campaign per file. Only unsigned future legs can change. */
+// Independent of the SQLite path. Only one process can acquire this permanent
+// position. An interruption after acquisition and before SQLite persistence
+// must stop for reconciliation, even when the signature never landed.
+export function claimSigningPosition(
+  root: string,
+  input: GateInput,
+  c: GateCase,
+  message: Uint8Array,
+  fee: string,
+) {
+  const hash = campaignHash(input);
+  requireGate(
+    cases.includes(c) &&
+      BigInt(PositiveU64Schema.parse(fee)) <= BigInt(input.maxFeeLamports),
+    "Invalid case signing position.",
+  );
+  mkdirSync(root, { mode: 0o700, recursive: true });
+  const info = lstatSync(root);
+  requireGate(
+    info.isDirectory() &&
+      info.uid === process.getuid?.() &&
+      (info.mode & 0o077) === 0 &&
+      realpathSync(root) === resolve(root),
+    "Use a private gate marker directory.",
+  );
+  const path = resolve(root, input.relayer + "-" + c.name + ".json");
+  const fd = openSync(path, "wx", 0o600);
+  try {
+    writeFileSync(
+      fd,
+      JSON.stringify({
+        campaign: hash,
+        name: c.name,
+        fee,
+        message: Buffer.from(message).toString("base64"),
+      }) + "\n",
+    );
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  const dir = openSync(root, "r");
+  try {
+    fsyncSync(dir);
+  } finally {
+    closeSync(dir);
+  }
+}
+
+export function checkContinuity(
+  pre: Snapshot,
+  c: GateCase,
+  prefix: ReturnType<GateJournal["prefix"]>,
+) {
+  const prior = prefix.slice(0, cases.indexOf(c));
+  const previous = prior.findLast((row, i) => cases[i].mandate === c.mandate);
+  const expected = previous?.attempt.post?.mandate.accounting ?? {
+    lifecycle: "active",
+    sequence: "0",
+    raised: "0",
+    spent: ["0", "0", "0"],
+  };
+  requireGate(
+    prior.length === cases.indexOf(c) &&
+      prior.every(
+        (row) =>
+          row.attempt.stage === "verified" &&
+          row.attempt.post &&
+          BigInt(row.attempt.post.slot) <= BigInt(pre.slot),
+      ) &&
+      isDeepStrictEqual(pre.mandate.accounting, expected),
+    "Probe pre-state does not follow the prior verified accounting and slots.",
+  );
+}
+
+/** One immutable campaign per private file, including all future probes. */
 export class GateJournal {
   readonly #db: Database;
   readonly #budget: bigint;
   readonly #maxFee: bigint;
+  readonly #hash: string;
   constructor(path: string, input: GateInput, create: boolean) {
+    this.#hash = campaignHash(input);
     this.#budget = BigInt(input.budgetLamports);
     this.#maxFee = BigInt(input.maxFeeLamports);
     requireGate(
@@ -51,7 +147,8 @@ export class GateJournal {
         ].some((p) => resolve(path) === resolve(p)),
       "Use a dedicated gate SQLite journal.",
     );
-    if (!existsSync(path)) {
+    const fresh = !existsSync(path);
+    if (fresh) {
       requireGate(
         create,
         "No gate journal yet. Read-only checks cannot submit trades.",
@@ -61,67 +158,108 @@ export class GateJournal {
     }
     const stat = lstatSync(path);
     requireGate(
-      stat.isFile() && stat.nlink === 1 && (stat.mode & 0o077) === 0,
+      stat.isFile() &&
+        stat.uid === process.getuid?.() &&
+        stat.nlink === 1 &&
+        (stat.mode & 0o077) === 0,
       "Gate journal must be a private file.",
     );
-    this.#db = new Database(path, { strict: true });
-    const unrelated = this.#db
-      .query(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('gate_campaign','gate_attempts') LIMIT 1",
-      )
-      .get();
-    if (unrelated) this.#db.close();
-    requireGate(
-      !unrelated,
-      "Gate journal shares another application's database.",
-    );
-    this.#db.exec(`
-   PRAGMA journal_mode=WAL;
-   PRAGMA synchronous=FULL;
-   PRAGMA busy_timeout=5000;
-   CREATE TABLE IF NOT EXISTS gate_campaign(id INTEGER PRIMARY KEY CHECK(id=1), hash TEXT NOT NULL) STRICT;
-   CREATE TABLE IF NOT EXISTS gate_attempts(name TEXT PRIMARY KEY, signature TEXT UNIQUE NOT NULL,
+    this.#db = new Database(path, {
+      strict: true,
+      create: false,
+      readwrite: true,
+    });
+    try {
+      this.#db.exec("PRAGMA busy_timeout=5000; PRAGMA synchronous=FULL;");
+      if (fresh) {
+        this.#db.exec("PRAGMA journal_mode=WAL;");
+        this.#db
+          .transaction(() => {
+            this.#db.exec(`
+   CREATE TABLE gate_campaign(id INTEGER PRIMARY KEY CHECK(id=1), hash TEXT NOT NULL) STRICT;
+   CREATE TABLE gate_attempts(name TEXT PRIMARY KEY, signature TEXT UNIQUE NOT NULL,
     stage TEXT NOT NULL CHECK(stage IN ('prepared','submitted','unknown','landed','verified')),
     bytes BLOB NOT NULL, attempt TEXT NOT NULL, fee TEXT NOT NULL, post TEXT, evidence TEXT) STRICT;
   `);
-    const hash = digest({ ...input, legs: undefined });
-    if (create)
-      this.#db
-        .query("INSERT OR IGNORE INTO gate_campaign(id,hash) VALUES(1,?)")
-        .run(hash);
-    const row = this.#db
-      .query<{ hash: string }, []>("SELECT hash FROM gate_campaign WHERE id=1")
-      .get();
-    if (row?.hash !== hash) this.#db.close();
+            this.#db
+              .query("INSERT INTO gate_campaign(id,hash) VALUES(1,?)")
+              .run(this.#hash);
+          })
+          .immediate();
+      }
+      const tables = this.#db
+        .query<
+          { name: string },
+          []
+        >("SELECT name FROM sqlite_master WHERE type IN ('table','trigger','view') ORDER BY name")
+        .all();
+      requireGate(
+        tables.map((r) => r.name).join(",") === "gate_attempts,gate_campaign",
+        "Restore the original, separate gate database.",
+      );
+      this.reserved();
+    } catch (error) {
+      this.#db.close();
+      throw error;
+    }
+  }
+  assertInput(input: GateInput) {
     requireGate(
-      row?.hash === hash,
-      "The journal belongs to a different campaign. Restore its original approved identities and budget.",
+      campaignHash(input) === this.#hash,
+      "A signed gate input changed. Restore the full approved campaign.",
     );
   }
   close() {
     this.#db.close();
   }
   get(c: GateCase): Row | null {
-    const row = this.#db
+    return this.prefix().find((row) => row.name === c.name)?.attempt ?? null;
+  }
+  prefix(): { name: string; attempt: Row }[] {
+    const campaign = this.#db
+      .query<{ hash: string }, []>("SELECT hash FROM gate_campaign WHERE id=1")
+      .get();
+    requireGate(
+      campaign?.hash === this.#hash,
+      "Journal differs from the full reviewed campaign.",
+    );
+    const rows = this.#db
       .query<
         DbRow,
-        [string]
-      >("SELECT stage,bytes,attempt,post FROM gate_attempts WHERE name=?")
-      .get(c.name);
-    if (!row) return null;
-    return {
-      ...stored.parse(JSON.parse(row.attempt)),
-      stage: row.stage,
-      bytes: new Uint8Array(row.bytes),
-      post:
-        row.post === null ? null : SnapshotSchema.parse(JSON.parse(row.post)),
-    };
+        []
+      >("SELECT name,signature,fee,stage,bytes,attempt,post FROM gate_attempts ORDER BY rowid")
+      .all();
+    let reserved = 0n;
+    return rows.map((row, i) => {
+      const attempt = stored.parse(JSON.parse(row.attempt));
+      const fee = BigInt(attempt.fee);
+      reserved += fee;
+      requireGate(
+        row.name === cases[i]?.name &&
+          row.signature === attempt.signature &&
+          row.fee === attempt.fee &&
+          (i === rows.length - 1 || row.stage === "verified") &&
+          (row.stage === "verified") === (row.post !== null) &&
+          fee <= this.#maxFee &&
+          reserved <= this.#budget,
+        "Invalid gate journal sequence, signature or fee reservation.",
+      );
+      return {
+        name: row.name,
+        attempt: {
+          ...attempt,
+          stage: row.stage,
+          bytes: new Uint8Array(row.bytes),
+          post:
+            row.post === null
+              ? null
+              : SnapshotSchema.parse(JSON.parse(row.post)),
+        },
+      };
+    });
   }
   reserved() {
-    return this.#db
-      .query<{ fee: string }, []>("SELECT fee FROM gate_attempts")
-      .all()
-      .reduce((n, row) => n + BigInt(PositiveU64Schema.parse(row.fee)), 0n);
+    return this.prefix().reduce((n, row) => n + BigInt(row.attempt.fee), 0n);
   }
   prepare(c: GateCase, a: Attempt, limit: bigint) {
     const { bytes, ...data } = a;
@@ -129,8 +267,8 @@ export class GateJournal {
     this.#db
       .transaction(() => {
         requireGate(
-          !this.get(c),
-          "Attempt already exists. Reconcile its exact signature.",
+          cases[this.prefix().length]?.name === c.name,
+          "Expected the next probe in the reviewed sequence.",
         );
         requireGate(
           !this.#db

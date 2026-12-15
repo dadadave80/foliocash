@@ -6,6 +6,7 @@
   "owner": "<test reserve owner>",
   "planner": "<dedicated CLI planner>",
   "relayer": "<dedicated CLI payer>",
+  "fundingSignature": "<finalized single funding signature of dedicated CLI payer>",
   "budgetLamports": "80000",
   "maxFeeLamports": "10000",
   "mandates": {

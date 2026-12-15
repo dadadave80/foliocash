@@ -153,7 +153,13 @@ async function inspect(h: LocalValidator, journal: Journal, signature: string) {
   };
 }
 
-async function exercise(h: LocalValidator) {
+export async function exercise(h: LocalValidator, patientOnly = false) {
+  assert.match(h.url, /^http:\/\/127\.0\.0\.1:\d+$/);
+  assert(
+    h.genesis &&
+      h.genesis !== DEVNET_GENESIS_HASH &&
+      (await h.rpc.request("getGenesisHash")) === h.genesis,
+  );
   const { ownerId, plannerId, recipient, registry, rpc } = h;
   const payer = h.relayer.publicKey.toBase58(),
     program = registry.programAddress;
@@ -344,6 +350,31 @@ async function exercise(h: LocalValidator) {
     }
     throw Error("Local transaction did not finalize");
   };
+  const verifyFinalizedRows = async () => {
+    const rows: Awaited<ReturnType<typeof inspect>>[] = [];
+    for (const signature of sent) {
+      await waitForFinalized(signature);
+      const result = await one(cli(["reconcile", "--signature", signature]));
+      assert(["finalized", "failed"].includes(result.stage));
+      const db = new Journal(database);
+      try {
+        rows.push(await inspect(h, db, signature));
+      } finally {
+        db.close();
+      }
+    }
+    assert.deepEqual(await cli(["pending"]), []);
+    for (const [role, key] of [
+      ["owner", ownerId],
+      ["relayer", payer],
+    ] as const) {
+      const debit: bigint = rows
+        .filter((r) => r.payer === role)
+        .reduce((s, row) => s + BigInt(row.payerDebitLamports), 0n);
+      assert.equal(await native(key), initial[role] - debit);
+    }
+    return rows;
+  };
   try {
     // Exercise the public demo command, including an actual fee-bearing replay.
     const patient = await prepareIntent("patient", [
@@ -377,10 +408,22 @@ async function exercise(h: LocalValidator) {
     assert.equal(partial.mandate.accounting.spent[2], "0");
     assert(BigInt(partial.remaining) > 0n);
     assert.equal(partial.recipientBalance, partial.mandate.accounting.raised);
-    console.log(
+    console.error(
       "LOCAL CLI Patient progressed, stale sequence rejected, owner cancelled.",
     );
 
+    if (patientOnly) {
+      const rows = await verifyFinalizedRows();
+      assert.deepEqual(
+        rows.map((r) => r.action),
+        ["create", "execute", "stale-probe", "cancel", "recover", "recover"],
+      );
+      assert.deepEqual(
+        partial.sources.map((s) => s.vaultBalance),
+        [null, null, null],
+      );
+      return { rows };
+    }
     const complete = await prepareIntent("complete", [
       "300000000",
       "300000000",
@@ -510,28 +553,7 @@ async function exercise(h: LocalValidator) {
       "LOCAL CLI owner-only recovery returned all inventory including a donation.",
     );
 
-    const rows: Awaited<ReturnType<typeof inspect>>[] = [];
-    for (const signature of sent) {
-      await waitForFinalized(signature);
-      const result = await one(cli(["reconcile", "--signature", signature]));
-      assert(["finalized", "failed"].includes(result.stage));
-      const db = new Journal(database);
-      try {
-        rows.push(await inspect(h, db, signature));
-      } finally {
-        db.close();
-      }
-    }
-    assert.deepEqual(await cli(["pending"]), []);
-    for (const [role, key] of [
-      ["owner", ownerId],
-      ["relayer", payer],
-    ] as const) {
-      const debit: bigint = rows
-        .filter((r) => r.payer === role)
-        .reduce((s, row) => s + BigInt(row.payerDebitLamports), 0n);
-      assert.equal(await native(key), initial[role] - debit);
-    }
+    const rows = await verifyFinalizedRows();
     const wallet = [1000000000n, 1000000000n, 1000000000n];
     const trades = rows.filter((row) => row.action === "execute");
     assert.equal(trades.length, 2);

@@ -1,7 +1,11 @@
 import { Database } from "bun:sqlite";
 import { existsSync, lstatSync, mkdirSync, openSync, closeSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { SignatureSchema, U64Schema } from "@foliocash/contracts";
+import {
+  PositiveU64Schema,
+  SignatureSchema,
+  U64Schema,
+} from "@foliocash/contracts";
 import type { LatestBlockhash } from "@foliocash/sdk";
 import { operationId, type Action } from "./actions";
 import { check } from "./common";
@@ -12,8 +16,40 @@ export type Prepared = {
   validity: LatestBlockhash;
   feePayer: string;
   reservedLamports: string;
+  quote?: { fee: string; mandateRent: string; ataRent: string };
   action: Action;
 };
+
+/** Older fee-only reservations are exact. A combined ceiling cannot prove
+ * what the owner authorized for fees separately from account deposits. */
+export function costQuote(p: Prepared) {
+  const create = p.action.kind === "create";
+  const atas =
+    p.action.kind === "create"
+      ? 1 + p.action.intent.terms.caps.filter((cap) => cap !== "0").length
+      : p.action.kind === "recover"
+        ? 1
+        : 0;
+  check(
+    p.quote || !atas,
+    "Earlier CLI entry lacks a separate fee and rent quote. Keep its reservation and review the original signature.",
+  );
+  const fee = BigInt(
+    PositiveU64Schema.parse(p.quote ? p.quote.fee : p.reservedLamports),
+  );
+  const mandateRent = BigInt(
+    U64Schema.parse(p.quote ? p.quote.mandateRent : "0"),
+  );
+  const ataRent = BigInt(U64Schema.parse(p.quote ? p.quote.ataRent : "0"));
+  check(
+    (create ? mandateRent > 0n : mandateRent === 0n) &&
+      (atas ? ataRent > 0n : ataRent === 0n) &&
+      fee + mandateRent + BigInt(atas) * ataRent ===
+        BigInt(PositiveU64Schema.parse(p.reservedLamports)),
+    "Fee and rent quote differs from the signed transaction reservation.",
+  );
+  return { fee, mandateRent, ataRent };
+}
 export type Stage =
   | "prepared"
   | "submitted"
@@ -33,6 +69,7 @@ type Row = {
   validity: string;
   feePayer: string;
   reservedLamports: string;
+  quote: string | null;
   action: string;
   stage: Stage;
   firstBroadcastAt: number | null;
@@ -73,11 +110,25 @@ export class Journal {
         signature TEXT PRIMARY KEY, op TEXT NOT NULL, bytes BLOB NOT NULL, validity TEXT NOT NULL,
         feePayer TEXT NOT NULL, reservedLamports TEXT NOT NULL, action TEXT NOT NULL,
         stage TEXT NOT NULL CHECK(stage IN ('prepared','submitted','unknown','confirmed','finalized','failed')),
-        createdAt INTEGER NOT NULL, firstBroadcastAt INTEGER, slot TEXT, evidence TEXT
+        createdAt INTEGER NOT NULL, firstBroadcastAt INTEGER, slot TEXT, evidence TEXT, quote TEXT
       ) STRICT;
       CREATE UNIQUE INDEX IF NOT EXISTS cli_pending_op ON cli_actions(op)
         WHERE stage IN ('prepared','submitted','unknown');
     `);
+    // Preserve outstanding identities and reservations. Never reconstruct a
+    // historical quote from today's rent or fee schedule.
+    this.#db
+      .transaction(() => {
+        if (
+          !this.#db
+            .query(
+              "SELECT 1 FROM pragma_table_info('cli_actions') WHERE name='quote'",
+            )
+            .get()
+        )
+          this.#db.exec("ALTER TABLE cli_actions ADD COLUMN quote TEXT");
+      })
+      .immediate();
   }
   close() {
     this.#db.close();
@@ -106,11 +157,13 @@ export class Journal {
       ...row,
       bytes: new Uint8Array(row.bytes),
       action: JSON.parse(row.action),
+      quote: row.quote === null ? undefined : JSON.parse(row.quote),
       validity: JSON.parse(row.validity),
       evidence: row.evidence === null ? null : JSON.parse(row.evidence),
     };
   }
   prepare(p: Prepared, balance: bigint, requiredNow?: bigint) {
+    costQuote(p);
     const insert = this.#db.transaction(() => {
       const maximum = BigInt(U64Schema.parse(p.reservedLamports));
       const liquid = requiredNow ?? maximum;
@@ -142,7 +195,7 @@ export class Journal {
       );
       this.#db
         .query(
-          "INSERT INTO cli_actions(signature,op,bytes,validity,feePayer,reservedLamports,action,stage,createdAt) VALUES(?,?,?,?,?,?,?,'prepared',?)",
+          "INSERT INTO cli_actions(signature,op,bytes,validity,feePayer,reservedLamports,action,stage,createdAt,quote) VALUES(?,?,?,?,?,?,?,'prepared',?,?)",
         )
         .run(
           SignatureSchema.parse(p.signature),
@@ -153,6 +206,7 @@ export class Journal {
           p.reservedLamports,
           JSON.stringify(p.action),
           Date.now(),
+          p.quote ? JSON.stringify(p.quote) : null,
         );
     });
     insert.immediate();

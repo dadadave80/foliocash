@@ -438,6 +438,13 @@ export async function readExecutionReceipt(
   const txResult = record(result),
     meta = record(txResult.meta);
   const slot = U64Schema.parse(txResult.slot);
+  if ("status" in meta) {
+    const status = record(meta.status);
+    requireReceipt(
+      Object.keys(status).length === 1 && status.Ok === null,
+      "Conflicting execution status",
+    );
+  }
   requireReceipt(
     meta.err === null && BigInt(slot) <= BigInt(p.validUntilSlot),
     "Failed or expired transaction",
@@ -460,14 +467,28 @@ export async function readExecutionReceipt(
   if (request.feeLimit) {
     const { payer, maxLamports } = request.feeLimit;
     const fee = BigInt(U64Schema.parse(meta.fee));
+    const count =
+      message.staticAccountKeys.length +
+      message.addressTableLookups.reduce(
+        (n, t) => n + t.writableIndexes.length + t.readonlyIndexes.length,
+        0,
+      );
+    const before = meta.preBalances,
+      after = meta.postBalances;
     requireReceipt(
       message.staticAccountKeys[0].toBase58() === payer &&
+        fee > 0n &&
         fee <= BigInt(U64Schema.parse(maxLamports)) &&
-        Array.isArray(meta.preBalances) &&
-        Array.isArray(meta.postBalances) &&
-        BigInt(U64Schema.parse(meta.preBalances[0])) -
-          BigInt(U64Schema.parse(meta.postBalances[0])) ===
-          fee,
+        Array.isArray(before) &&
+        Array.isArray(after) &&
+        before.length === count &&
+        after.length === count &&
+        before.every(
+          (amount, i) =>
+            BigInt(U64Schema.parse(amount)) -
+              BigInt(U64Schema.parse(after[i])) ===
+            (i === 0 ? fee : 0n),
+        ),
       "Unverified relayer fee or balance change",
     );
   }
@@ -494,18 +515,19 @@ export async function readExecutionReceipt(
     "Mandate terms changed",
   );
   const a = latest.accounting;
-  const equal = a.sequence === e.sequenceAfter;
-  const complete = BigInt(e.raisedAfter) >= BigInt(m.terms.target);
+  // A later read can include other fills, but each additional finalized
+  // batch must debit at least one source unit and credit at least one cash unit.
+  const later = BigInt(a.sequence) - BigInt(e.sequenceAfter);
+  const debits = SOURCE_INDICES.map((i) => BigInt(a.spent[i]) - spent[i]);
+  const credits = BigInt(a.raised) - BigInt(e.raisedAfter);
   requireReceipt(
-    BigInt(a.sequence) >= BigInt(e.sequenceAfter) &&
-      (equal
-        ? a.raised === e.raisedAfter
-        : !complete && BigInt(a.raised) > BigInt(e.raisedAfter)) &&
-      SOURCE_INDICES.every((i) =>
-        equal
-          ? BigInt(a.spent[i]) === spent[i]
-          : BigInt(a.spent[i]) >= spent[i],
-      ),
+    later === 0n
+      ? credits === 0n && debits.every((v) => v === 0n)
+      : later > 0n &&
+          BigInt(e.raisedAfter) < BigInt(m.terms.target) &&
+          credits >= later &&
+          debits.every((v) => v >= 0n) &&
+          debits.reduce((sum, v) => sum + v, 0n) >= later,
     "Onchain accounting does not include this execution",
   );
   return ExecutionReceiptSchema.parse({ ...e, signature, slot });

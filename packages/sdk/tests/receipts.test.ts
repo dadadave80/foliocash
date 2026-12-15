@@ -28,7 +28,7 @@ import {
   readExecutionReceipt,
 } from "../src";
 
-async function fixture(v0 = true) {
+async function fixture(v0 = true, partial = false) {
   const r = registry(),
     p = execute(v0 ? 3 : 2),
     m = mandate(r);
@@ -36,7 +36,8 @@ async function fixture(v0 = true) {
   p.legs.forEach((l) => {
     l.amountIn = "260000000";
   });
-  m.terms.target = "500000000";
+  m.terms.target = partial ? "750000000" : "500000000";
+  if (partial) p.kind = "partial";
   const raw = lookupFixture(r);
   const table = verifyLookupTableAccount(raw, raw.address);
   if (v0) r.clientMetadata = { lookupTableAddress: raw.address };
@@ -68,7 +69,7 @@ async function fixture(v0 = true) {
   const event = new Uint8Array(58 + 17 * 2);
   event.set(new TextEncoder().encode("FLCRCP01"));
   event.set(base58.decode(m.address), 8);
-  event.set([1, 2], 56);
+  event.set([partial ? 0 : 1, 2], 56);
   const dataView = new DataView(event.buffer);
   const logMessages = ["Program " + r.programAddress + " invoke [1]"];
   const balances: {
@@ -89,7 +90,7 @@ async function fixture(v0 = true) {
   const inner = [];
   const latest = structuredClone(m);
   latest.accounting = {
-    lifecycle: "completed",
+    lifecycle: partial ? "active" : "completed",
     sequence: "1",
     spent: ["0", "0", "0"],
     raised: "500000000",
@@ -215,6 +216,7 @@ async function fixture(v0 = true) {
     result,
     latest,
     event,
+    keys,
     read: () => readExecutionReceipt(rpc, req),
   };
 }
@@ -248,24 +250,57 @@ test("legacy and v0 receipts bind signed message, prefix, nested swaps and only 
     ).toBeNull();
   }
 });
-test("a dedicated relayer can require exact on-chain network fees and no additional debit", async () => {
-  const { rpc, req, result } = await fixture();
+test("a dedicated relayer requires positive bounded fees and no other native effects across all resolved keys", async () => {
+  const { rpc, req, result, keys } = await fixture();
   const feeLimit = { payer: payer.publicKey.toBase58(), maxLamports: "10000" };
   const read = () => readExecutionReceipt(rpc, { ...req, feeLimit });
   await expect(read()).rejects.toThrow();
-  Object.assign(result.meta, {
-    fee: "10000",
-    preBalances: ["20001"],
-    postBalances: ["10001"],
-  });
+  const preBalances = keys.map(() => "20001");
+  const postBalances = [...preBalances];
+  postBalances[0] = "10001";
+  Object.assign(result.meta, { fee: "10000", preBalances, postBalances });
   expect((await read())?.slot).toBe(result.slot);
-  Object.assign(result.meta, { postBalances: ["10000"] });
+  Object.assign(result.meta, { postBalances: postBalances.slice(0, -1) });
+  await expect(read()).rejects.toThrow("relayer");
+  Object.assign(result.meta, { fee: "0", postBalances: preBalances });
+  await expect(read()).rejects.toThrow("relayer");
+  Object.assign(result.meta, { fee: "10000", postBalances });
+  postBalances[1] = "20000";
+  postBalances[2] = "20002";
+  await expect(read()).rejects.toThrow("relayer");
+  postBalances[1] = postBalances[2] = "20001";
+  postBalances[0] = "10000";
   await expect(read()).rejects.toThrow("relayer");
   Object.assign(result.meta, { fee: "10001" });
   await expect(read()).rejects.toThrow("relayer");
-  Object.assign(result.meta, { fee: "10000", postBalances: ["10001"] });
+  postBalances[0] = "10001";
+  Object.assign(result.meta, { fee: "10000" });
   feeLimit.payer = planner.publicKey.toBase58();
   await expect(read()).rejects.toThrow("relayer");
+});
+test("a receipt with contradictory transaction status is rejected", async () => {
+  const { read, result } = await fixture(false);
+  Object.assign(result.meta, { status: { Err: "AccountInUse" } });
+  await expect(read()).rejects.toThrow("Conflicting execution status");
+  Object.assign(result.meta, { status: { Ok: null } });
+  expect((await read())?.slot).toBe(result.slot);
+});
+test("a later mandate read requires positive debits and credits for every additional sequence", async () => {
+  const { read, latest } = await fixture(false, true);
+  const a = latest.accounting;
+  expect((await read())?.sequenceAfter).toBe("1");
+  a.sequence = "2";
+  a.raised = "500000001";
+  await expect(read()).rejects.toThrow("Onchain accounting");
+  a.spent[1] = "260000001";
+  expect((await read())?.raisedAfter).toBe("500000000");
+  a.sequence = "3";
+  await expect(read()).rejects.toThrow("Onchain accounting");
+  a.spent[1] = "260000002";
+  await expect(read()).rejects.toThrow("Onchain accounting");
+  a.raised = "500000002";
+  a.lifecycle = "cancelled";
+  expect((await read())?.sequenceAfter).toBe("1");
 });
 test("foreign, duplicate, missing, failed and truncated logs never become committed receipts", async () => {
   const { read, result } = await fixture();

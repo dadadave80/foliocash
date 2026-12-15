@@ -4,6 +4,7 @@ import {
   type ExecuteBatchParams,
   type RegistryView,
 } from "@foliocash/contracts";
+import { readMandate } from "@foliocash/sdk";
 import {
   check,
   chainClock,
@@ -11,10 +12,9 @@ import {
   env,
   jsonFile,
   loadRegistry,
-  mandateAt,
   type Context,
 } from "./common";
-import { transact } from "./transaction";
+import { finalizedExecution, transact } from "./transaction";
 
 // Only economic execution and its funded demo depend on this provider.
 async function loadPricing(ctx: Context) {
@@ -157,19 +157,20 @@ async function executeWithPricing(
 }
 
 export async function staleProbe(ctx: Context, signature: string) {
-  check(ctx.journal, "Open the independent CLI journal.");
-  const previous = ctx.journal.get(SignatureSchema.parse(signature));
-  check(
-    previous.action.kind === "execute" &&
-      (previous.stage === "confirmed" || previous.stage === "finalized"),
-    "Supply the signature of a confirmed CLI execution.",
+  const { action: old, slot } = await finalizedExecution(
+    ctx,
+    SignatureSchema.parse(signature),
   );
-  const old = previous.action;
   const registry = await loadRegistry(ctx);
   const clock = await chainClock(ctx.rpc);
-  const mandate = await mandateAt(ctx, old.mandate.address, clock.slot);
+  const mandate = await readMandate(ctx.rpc, old.mandate.address, {
+    commitment: "finalized",
+    minContextSlot: slot,
+  });
   check(
-    mandate.accounting.lifecycle === "active" &&
+    mandate &&
+      mandate.programAddress === registry.programAddress &&
+      mandate.accounting.lifecycle === "active" &&
       BigInt(mandate.terms.expiresAtUnixSeconds) > clock.unix &&
       BigInt(mandate.accounting.sequence) > BigInt(old.params.expectedSequence),
     "A replay probe requires an active, unexpired mandate at a later sequence.",

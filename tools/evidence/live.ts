@@ -79,6 +79,7 @@ const review = z.strictObject({
 
 const campaign = z.strictObject({
   status: z.literal("verified"),
+  approvalSha256: hash,
   network: z.literal("devnet"),
   genesisHash: z.literal(DEVNET_GENESIS_HASH),
   observedAt: z.iso.datetime(),

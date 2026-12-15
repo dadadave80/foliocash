@@ -1,10 +1,15 @@
 /** Local tests with real signed transactions and the pinned Raydium executable. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import type { AddressLookupTableAccount } from "@solana/web3.js";
+import {
+  Keypair,
+  SystemProgram,
+  type AddressLookupTableAccount,
+} from "@solana/web3.js";
 import { z } from "zod";
 import {
   CPMM_PROGRAM,
+  DEVNET_GENESIS_HASH,
   SOURCE_INDICES,
   type AccountRead,
   type ExecutionLeg,
@@ -22,6 +27,7 @@ import {
   verifyMandateAccount,
 } from "@foliocash/sdk";
 import { testGates } from "./validator-gates";
+import { measureSetup } from "../measure-setup";
 import { withLocalValidator } from "./loopback";
 assert(
   process.argv.length === 2 ||
@@ -34,29 +40,33 @@ const receipts: Record<string, unknown>[] = [];
 const sha = (d: Uint8Array | string) =>
   createHash("sha256").update(d).digest("hex");
 await withLocalValidator(
-  { ownerSourceAmount: gateSelftest ? 1_500_000_000n : undefined },
-  async ({
-    registry,
-    owner,
-    planner,
-    relayer,
-    recipient,
-    ownerId,
-    plannerId,
-    submit,
-    state,
-    account,
-    read,
-    rows,
-    slot,
-    genesis,
-    table,
-    url,
-    tmp,
-    programHash,
-    cpmmHash,
-    rpc,
-  }) => {
+  {
+    ownerSourceAmount: gateSelftest ? 2_000_000_000n : undefined,
+    freezeTable: gateSelftest,
+  },
+  async (h) => {
+    const {
+      registry,
+      owner,
+      planner,
+      relayer,
+      recipient,
+      ownerId,
+      plannerId,
+      submit,
+      state,
+      account,
+      read,
+      rows,
+      slot,
+      genesis,
+      table,
+      url,
+      tmp,
+      programHash,
+      cpmmHash,
+      rpc,
+    } = h;
     const leg = (
       sourceIndex: SourceIndex,
       amountIn: string,
@@ -314,6 +324,32 @@ await withLocalValidator(
       assert.deepEqual((await state(m.address)).accounting, before);
     }
 
+    if (gateSelftest) {
+      const config = {
+        registry,
+        planner: plannerId,
+        genesisHash: DEVNET_GENESIS_HASH,
+      } as const;
+      for (const payee of [ownerId, recipient]) {
+        const results = await measureSetup(rpc, config, ownerId, payee);
+        assert.deepEqual(
+          results.map((r) => r.scenario),
+          ["patient", "complete_only", "protected"],
+        );
+        assert(
+          results.every(
+            (r) =>
+              r.bytes === (payee === ownerId ? 901 : 933) &&
+              r.requiredSignatures === 1,
+          ),
+        );
+        assert.equal(results[0].debitLamports, results[1].debitLamports);
+        assert(
+          BigInt(results[0].debitLamports) > BigInt(results[2].debitLamports),
+        );
+        assert.equal(results[2].vaultCredits[0], "0");
+      }
+    }
     let patient = await setup("patient", "01".repeat(16), [
       "500000000",
       "500000000",
@@ -332,17 +368,48 @@ await withLocalValidator(
         "40000000",
         "1000000",
       );
+      const signatures = rows
+        .slice(-3)
+        .map((r) => z.string().parse(r.signature));
+      const gatePayer = Keypair.generate();
+      const funding = await submit(
+        "fund-dedicated-gate-payer",
+        owner,
+        [],
+        SystemProgram.transfer({
+          fromPubkey: owner.publicKey,
+          toPubkey: gatePayer.publicKey,
+          lamports: 2000000n,
+        }),
+      );
       const report = await testGates({
         registry,
         table,
         planner,
-        relayer,
+        relayer: gatePayer,
+        fundingSignature: funding.signature,
         policies: { patient, completeOnly, prefix },
         genesis,
         url,
         tmp,
         client: rpc,
-        signatures: rows.slice(-3).map((r) => z.string().parse(r.signature)),
+        signatures,
+        async afterProbes() {
+          const active = await state(patient.address);
+          await submit(
+            "cancel-gate-patient",
+            owner,
+            [],
+            buildCancelInstruction(active),
+          );
+          for (const m of [patient, completeOnly, prefix])
+            await close(await state(m.address));
+          const { exercise } = await import("../cli-loopback");
+          const client = await exercise({ ...h, relayer: gatePayer }, true);
+          return client.rows
+            .filter((r) => r.payer === "relayer")
+            .map((r) => r.signature);
+        },
       });
       console.log(
         JSON.stringify(

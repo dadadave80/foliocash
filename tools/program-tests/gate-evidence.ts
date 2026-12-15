@@ -7,8 +7,8 @@ import {
   CPMM_PROGRAM,
   HashSchema,
   MandateViewSchema,
+  PositiveU64Schema,
   SOURCE_INDICES,
-  TOKEN_PROGRAM,
   U64Schema,
   type AccountRead,
   type MandateView,
@@ -17,16 +17,20 @@ import {
 import {
   buildCreateAndFundInstruction,
   buildTransaction,
-  decodeExecutionRecord,
   decodeTransaction,
   deriveAta,
   validateTokenAccount,
   verifyMandateAccount,
   verifySignedTransaction,
   type DevnetRpc,
-  type SimulationResult,
 } from "@foliocash/sdk";
-import { requireGate, type GateCase } from "./gate-input";
+import { requireGate } from "./gate-input";
+import { tokenBalances } from "./gate-effects";
+export {
+  checkExecutionEffects,
+  checkSimulation,
+  checkTrace,
+} from "./gate-effects";
 
 const loader = "BPFLoaderUpgradeab1e11111111111111111111111";
 export const CPMM_SHA256 =
@@ -105,10 +109,11 @@ export async function capture(
   m: MandateView,
   r: RegistryView,
   minContextSlot?: string,
+  commitment: "confirmed" | "finalized" = "confirmed",
 ): Promise<Snapshot> {
   const { groups, addresses } = tradingAccounts(m, r);
   const { accounts, contextSlot } = await rpc.getMultipleAccounts(addresses, {
-    commitment: "confirmed",
+    commitment,
     minContextSlot,
   });
   const present = new Map<string, AccountRead>();
@@ -167,12 +172,12 @@ export async function capture(
 }
 
 export const resultSchema = z.looseObject({
-  slot: U64Schema,
+  slot: PositiveU64Schema,
   transaction: z.tuple([z.string().min(1), z.literal("base64")]),
   meta: z.looseObject({
     err: z.unknown(),
-    fee: U64Schema,
-    computeUnitsConsumed: U64Schema,
+    fee: PositiveU64Schema,
+    computeUnitsConsumed: PositiveU64Schema,
     logMessages: z.array(z.string()),
     preBalances: z.array(U64Schema).nonempty(),
     postBalances: z.array(U64Schema).nonempty(),
@@ -185,95 +190,31 @@ export async function resultFor(
   rpc: Pick<DevnetRpc, "request">,
   signature: string,
 ) {
-  return resultSchema.nullable().parse(
+  const result = resultSchema.nullable().parse(
     await rpc.request("getTransaction", [
       signature,
       {
-        commitment: "confirmed",
+        commitment: "finalized",
         encoding: "base64",
         maxSupportedTransactionVersion: 0,
       },
     ]),
   );
-}
-
-export function checkTrace(
-  c: GateCase,
-  program: string,
-  err: unknown,
-  logs: string[] | null,
-) {
+  if (!result) return null;
+  const { meta, transaction } = result;
   requireGate(
-    logs && !logs.some((l) => l.includes("Log truncated")),
-    "Missing or truncated transaction log.",
+    Buffer.from(transaction[0], "base64").toString("base64") ===
+      transaction[0] &&
+      BigInt(meta.computeUnitsConsumed) <= 400000n &&
+      meta.err !== undefined &&
+      (meta.status === undefined ||
+        equal(
+          meta.status,
+          meta.err === null ? { Ok: null } : { Err: meta.err },
+        )),
+    "Noncanonical transaction bytes, conflicting status or invalid gate compute usage.",
   );
-  const invoked = logs.indexOf("Program " + program + " invoke [1]");
-  requireGate(invoked !== -1, "Expected a top-level FolioCash instruction.");
-  const cpmm = "Program " + CPMM_PROGRAM;
-  const successes = logs.filter((l) => l === cpmm + " success");
-  const invocations = logs.filter((l) => l === cpmm + " invoke [2]");
-  requireGate(
-    successes.length === c.successCount &&
-      invocations.length ===
-        c.successCount + (c.name === "laterFailure" ? 1 : 0),
-    "Incorrect Raydium invocation or success count.",
-  );
-  const records = logs
-    .filter((l) => l.startsWith("Program data: "))
-    .map((l) => Buffer.from(l.slice(14), "base64"))
-    .filter((b) => b.subarray(0, 8).toString() === "FLCRCP01");
-  if (c.error) {
-    requireGate(
-      equal(err, { InstructionError: ["2", { Custom: c.error }] }) &&
-        records.length === 0,
-      "Unexpected rejection or a receipt from a failed instruction.",
-    );
-    const failure =
-      " failed: custom program error: 0x" + BigInt(c.error).toString(16);
-    const outer = logs.indexOf("Program " + program + failure);
-    requireGate(outer > invoked, "Missing FolioCash rejection.");
-    const nested = logs.slice(invoked + 1, outer);
-    if (c.successCount === 0)
-      requireGate(
-        !nested.some((l) => /^Program \S+ invoke/.test(l)),
-        "Rejection followed an unexpected CPI.",
-      );
-    if (c.name === "laterFailure") {
-      requireGate(
-        nested.indexOf(cpmm + failure) > nested.indexOf(cpmm + " success") &&
-          nested.indexOf(cpmm + " success") !== -1,
-        "Expected a Raydium slippage failure after a successful swap.",
-      );
-    } else
-      requireGate(
-        !nested.some((l) => /^Program \S+ failed/.test(l)),
-        "An inner program rejected the instruction.",
-      );
-  } else {
-    requireGate(
-      err === null &&
-        logs.indexOf("Program " + program + " success") > invoked &&
-        records.length === 1,
-      "Expected successful execution with a single receipt.",
-    );
-    const e = decodeExecutionRecord(records[0]);
-    requireGate(
-      e.kind === c.kind && e.legs.length === c.successCount,
-      "Unexpected execution receipt shape.",
-    );
-  }
-}
-
-export function checkSimulation(
-  c: GateCase,
-  program: string,
-  s: SimulationResult,
-) {
-  checkTrace(c, program, s.err, s.logs);
-  requireGate(
-    s.unitsConsumed !== null && BigInt(s.unitsConsumed) <= 400000n,
-    "Invalid compute estimate.",
-  );
+  return result;
 }
 
 export function checkRollback(
@@ -354,17 +295,16 @@ export async function checkCreation(
         signature,
     "Setup must be the exact owner-signed CLI create-and-fund message.",
   );
-  const balances = z.array(
-    z.object({
-      accountIndex: U64Schema,
-      mint: AddressSchema,
-      owner: AddressSchema,
-      programId: z.literal(TOKEN_PROGRAM),
-      uiTokenAmount: z.object({ amount: U64Schema, decimals: z.literal("6") }),
-    }),
+  const before = tokenBalances.parse(result.meta.preTokenBalances);
+  const after = tokenBalances.parse(result.meta.postTokenBalances);
+  requireGate(
+    after.length === 7 &&
+      new Set(before.map((row) => row.accountIndex)).size === before.length &&
+      before.every((row) =>
+        after.some((other) => row.accountIndex === other.accountIndex),
+      ),
+    "Unexpected setup token account set.",
   );
-  const before = balances.parse(result.meta.preTokenBalances);
-  const after = balances.parse(result.meta.postTokenBalances);
   const effect = (authority: string, mint: string, requiredBefore: boolean) => {
     const address = deriveAta(authority, mint);
     const index = msg.staticAccountKeys.findIndex(
@@ -389,7 +329,7 @@ export async function checkCreation(
     requireGate(
       effect(owner, mint, true) === -cap &&
         effect(m.address, mint, false) === cap,
-      "The confirmed setup did not transfer exactly the approved source caps.",
+      "The finalized setup did not transfer exactly the approved source caps.",
     );
   }
   requireGate(

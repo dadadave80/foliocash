@@ -4,9 +4,10 @@ import { join } from "node:path";
 import type { Keypair } from "@solana/web3.js";
 import { DEVNET_GENESIS_HASH, type SourceIndex } from "@foliocash/contracts";
 import { verifySignedTransaction, type DevnetRpc } from "@foliocash/sdk";
-import { cases, GateInput, options } from "./gate-input";
+import { cases, campaignHash, GateInput, options } from "./gate-input";
 import { checkCreation } from "./gate-evidence";
 import { GateJournal } from "./gate-journal";
+import { checkPayerHistory } from "./gate-history";
 import { runCase, type Campaign } from "./gate-runner";
 
 const leg = (
@@ -20,7 +21,9 @@ type Fixture = Pick<Campaign, "registry" | "table" | "policies"> & {
   tmp: string;
   planner: Keypair;
   relayer: Keypair;
+  fundingSignature: string;
   signatures: string[];
+  afterProbes: () => Promise<string[]>;
   client: DevnetRpc;
 };
 
@@ -37,6 +40,7 @@ export async function testGates(f: Fixture) {
     owner: policies.patient.owner,
     planner: planner.publicKey.toBase58(),
     relayer: relayer.publicKey.toBase58(),
+    fundingSignature: f.fundingSignature,
     budgetLamports: "80000",
     maxFeeLamports: "10000",
     mandates: {
@@ -101,6 +105,18 @@ export async function testGates(f: Fixture) {
     sendStaleSequenceProbe: client.sendStaleSequenceProbe.bind(client),
   };
   const setup = [];
+  async function waitFinal(signature: string) {
+    for (let i = 0; i < 190; i++) {
+      if (
+        (await client.getSignatureStatus(signature))?.confirmationStatus ===
+        "finalized"
+      )
+        return;
+      await Bun.sleep(250);
+    }
+    assert.fail("Local fixture transaction did not finalize");
+  }
+  await waitFinal(f.fundingSignature);
   for (const key of ["patient", "completeOnly", "prefix"] as const)
     setup.push(
       await checkCreation(
@@ -115,11 +131,21 @@ export async function testGates(f: Fixture) {
     "--case",
     "batch-gates",
     "--apply",
+    "--approval-sha256",
+    campaignHash(input),
     "--submit-negative-probes",
     "--budget-lamports",
     "80000",
   ]);
-  const base = { input, registry, table, policies, rpcUrl: url, rpc };
+  const base = {
+    input,
+    registry,
+    table,
+    policies,
+    rpcUrl: url,
+    rpc,
+    markerDirectory: join(f.tmp, "gate-signing"),
+  };
   const readKey = async (role: "planner" | "payer") =>
     role === "planner" ? planner : relayer;
   const first = new GateJournal(path, input, true);
@@ -135,18 +161,7 @@ export async function testGates(f: Fixture) {
   } finally {
     first.close();
   }
-  for (let i = 0; i < 50; i++) {
-    const landed = await request("getTransaction", [
-      pending,
-      {
-        commitment: "confirmed",
-        encoding: "base64",
-        maxSupportedTransactionVersion: 0,
-      },
-    ]);
-    if (landed) break;
-    await Bun.sleep(150);
-  }
+  await waitFinal(pending);
   const rows = [];
   for (const c of cases) {
     // Reopen between each signed operation to exercise restart and fee accounting.
@@ -167,6 +182,37 @@ export async function testGates(f: Fixture) {
       }
       const result = await runCase(session, c);
       if (c.name === "patientOne") assert.equal(result.signature, pending);
+      if (c.name === "stale") {
+        // The old sequence rejection paid a fee but left the policy unchanged.
+        // Reopening a backup without that row must block another signature.
+        const stale = new GateJournal(join(f.tmp, "stale.sqlite"), input, true);
+        try {
+          const previous = journal.get(cases[0])!;
+          const { post, stage, ...attempt } = previous;
+          assert(post && stage === "verified");
+          stale.prepare(cases[0], attempt, settings.budget);
+          stale.landed(attempt.signature, post.slot, attempt.fee, null);
+          stale.verified(attempt.signature, post, rows[0]);
+          let signerRead = false;
+          await assert.rejects(
+            runCase(
+              {
+                ...session,
+                journal: stale,
+                readKey: async () => {
+                  signerRead = true;
+                  throw new Error("Stale journal reached signing");
+                },
+              },
+              c,
+            ),
+            /payer history/,
+          );
+          assert(!signerRead && stale.reserved() === 10000n);
+        } finally {
+          stale.close();
+        }
+      }
       rows.push(result);
       assert.equal(journal.reserved(), BigInt(rows.length) * 10000n);
     } finally {
@@ -174,6 +220,24 @@ export async function testGates(f: Fixture) {
     }
   }
   assert(dropped && interrupted);
+  const later = await f.afterProbes();
+  assert.equal(later.length, 2);
+  for (const key of ["patient", "completeOnly", "prefix"] as const) {
+    const final = await client.getAccount(policies[key].address, {
+      commitment: "finalized",
+    });
+    assert(final);
+    const { verifyMandateAccount } = await import("@foliocash/sdk");
+    policies[key] = verifyMandateAccount(
+      final,
+      policies[key].address,
+      registry,
+    );
+    assert.equal(
+      policies[key].accounting.lifecycle,
+      key === "patient" ? "cancelled" : "completed",
+    );
+  }
   const journal = new GateJournal(path, input, false);
   try {
     for (const [i, c] of cases.entries()) {
@@ -190,6 +254,14 @@ export async function testGates(f: Fixture) {
       );
       assert.deepEqual(audit, rows[i]);
     }
+    await checkPayerHistory(
+      rpc,
+      input,
+      journal.prefix(),
+      null,
+      rows.at(-1)!.postSlot,
+      { reader: client, registry },
+    );
     return {
       setup,
       rows,
@@ -198,6 +270,8 @@ export async function testGates(f: Fixture) {
       reconciledLostAcknowledgement: true,
       restartedWithUnknownOutcome: true,
       rejectedAlteredSignedIntent: true,
+      rejectedStaleJournal: true,
+      auditedAfterRecoveryAndCli: true,
     };
   } finally {
     journal.close();

@@ -327,11 +327,13 @@ test("dedicated negative probe requires an advanced active mandate and a signed 
     "Program " + m.programAddress + " failed: custom program error: 0x17de",
   ];
   let sends = 0;
+  let finalized = false;
   const client = rpc(async (_, init) => {
     const { method, params, id } = JSON.parse(String(init.body));
     if (method === "getGenesisHash")
       return jsonReply(JSON.stringify(DEVNET_GENESIS_HASH), id);
-    if (method === "getAccountInfo")
+    if (method === "getAccountInfo") {
+      expect(params[1].commitment).toBe("finalized");
       return jsonReply(
         JSON.stringify({
           context: { slot: 75 },
@@ -339,13 +341,18 @@ test("dedicated negative probe requires an advanced active mandate and a signed 
             lamports: 222,
             owner: m.programAddress,
             executable: false,
-            data: [base64.encode(encodeMandate(advanced)), "base64"],
+            data: [
+              base64.encode(encodeMandate(finalized ? advanced : m)),
+              "base64",
+            ],
           },
         }),
         id,
       );
+    }
     if (method === "simulateTransaction") {
       expect(params[1].sigVerify).toBe(true);
+      expect(params[1].minContextSlot).toBe(75);
       return jsonReply(
         JSON.stringify({
           context: { slot: 76 },
@@ -361,6 +368,11 @@ test("dedicated negative probe requires an advanced active mandate and a signed 
     }
     throw Error("unexpected method");
   });
+  await expect(
+    client.sendStaleSequenceProbe(bytes, m.programAddress),
+  ).rejects.toThrow("advanced sequence");
+  expect(sends).toBe(0);
+  finalized = true;
   expect(await client.sendStaleSequenceProbe(bytes, m.programAddress)).toBe(
     signature,
   );
