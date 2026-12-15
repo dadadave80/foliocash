@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { runStorageProbe } from "./probe-storage";
+import { probeReplacement } from "./probe-replacement";
 import { stageHandoff } from "../stage-handoff";
 import { installHandoff } from "../install-handoff";
 import { dirname, join } from "node:path";
@@ -906,6 +907,96 @@ test("a presigned predeploy PUT streams the checked descriptor and confirms the 
       ),
     ).rejects.toThrow();
     expect(methods).toEqual(["GET"]);
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("a second export requires the current ETag and a stale write leaves that version intact", async () => {
+  const calls: string[] = [];
+  const names = new Set<string>();
+  let latest: ArrayBuffer | undefined;
+  let revision = 0;
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    maxRequestBodySize: 128,
+    async fetch(req) {
+      const url = new URL(req.url);
+      names.add(url.pathname);
+      if (
+        !/^\/foliocash\/maintenance\/etag-v1\/[0-9a-f]{64}$/.test(
+          url.pathname,
+        ) ||
+        !url.searchParams.has("X-Amz-Signature")
+      )
+        return new Response(null, { status: 403 });
+      const etag = '"v' + revision + '"';
+      if (req.method === "GET" && latest) {
+        calls.push("GET " + etag);
+        return new Response(latest.slice(0), {
+          headers: { etag, "content-length": "64" },
+        });
+      }
+      const bytes = await req.arrayBuffer();
+      if (req.method !== "PUT" || bytes.byteLength !== 64)
+        return new Response(null, { status: 400 });
+      const match = req.headers.get("if-match");
+      const create = req.headers.get("if-none-match");
+      calls.push("PUT " + (match ?? create));
+      if (
+        latest
+          ? match !== etag || create !== null
+          : create !== "*" || match !== null
+      )
+        return new Response(
+          "<Error><Code>PreconditionFailed</Code><Condition>If-Match</Condition></Error>",
+          { status: 412 },
+        );
+      latest = bytes;
+      revision++;
+      return new Response(null, { status: 200 });
+    },
+  });
+  try {
+    const result = await probeReplacement(
+      [
+        "--probe-private-replacement",
+        "--target-sha256",
+        "66a66c4124cb07ce98dd37f8e82927b958a92544d835cd3d9ad107177368bb0b",
+      ],
+      { ...settings, NODE_ENV: "test" },
+      async (url, init) => {
+        const original = new URL(url);
+        expect(original.origin).toBe(
+          "https://" + bucket + ".t3.storageapi.dev",
+        );
+        // Exercise the transmitted conditional headers and response streams.
+        // The probe itself will only presign the configured Railway host.
+        const res = await fetch(
+          "http://127.0.0.1:" +
+            server.port +
+            original.pathname +
+            original.search,
+          init,
+        );
+        return new Response(res.body, {
+          status: res.status,
+          headers: res.headers,
+        });
+      },
+    );
+    expect(result.status).toBe("verified");
+    expect(revision).toBe(2);
+    expect(names.size).toBe(1);
+    expect(calls).toEqual([
+      "PUT *",
+      'GET "v1"',
+      'PUT "v1"',
+      'GET "v2"',
+      'PUT "v1"',
+      'GET "v2"',
+    ]);
   } finally {
     server.stop(true);
   }

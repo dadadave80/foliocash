@@ -30,6 +30,7 @@ import {
 } from "../apps/worker/src/attempt-ledger";
 import {
   attemptStore,
+  boundedBody,
   type InspectableAttemptStore,
 } from "../apps/worker/src/attempt-store";
 import { installationTarget, verifiedVolume } from "./operations/volume-target";
@@ -609,6 +610,7 @@ export async function savePredeployArchive(
           throw Error();
         if (method === "PUT") {
           if (![200, 201, 204].includes(response.status)) throw Error();
+          await boundedBody(response, 0);
           continue;
         }
         const expected = stage === "previous" ? previous! : { sha256, bytes };

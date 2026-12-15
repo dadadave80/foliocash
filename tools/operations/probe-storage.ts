@@ -7,7 +7,7 @@ type Environment = Record<string, string | undefined>;
 const hash = (items: unknown[]) =>
   createHash("sha256").update(JSON.stringify(items), "utf8").digest("hex");
 
-function target(env: Environment) {
+export function storageProbeTarget(env: Environment) {
   if (
     env.NODE_ENV === "production" ||
     env.RAILWAY_DEPLOYMENT_ID ||
@@ -61,7 +61,7 @@ export async function runStorageProbe(
     )
   )
     throw Error("INVALID_ARGUMENTS");
-  const { settings, bucket, targetSha256 } = target(env);
+  const { settings, bucket, targetSha256 } = storageProbeTarget(env);
   if (review)
     return {
       status: "review" as const,

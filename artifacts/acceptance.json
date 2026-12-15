@@ -11,10 +11,10 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget. The private journal matched its unused marker. A local encrypted restore passed with the signing hold active. The Railway account reported Free and zero billed. The private backup bucket passed conditional creation, overwrite rejection and readback on a single synthetic marker. The first volume setup stopped without a receipt. A separate metadata inspection confirmed /data/worker absent on the attached ext4 volume. Neither app has been uploaded.",
+      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget. The private journal matched its unused marker. A local encrypted restore passed with the signing hold active. The Railway account reported Free and zero billed. The private backup bucket passed conditional creation, overwrite rejection and readback on a single synthetic marker. A later successful setup verified the empty private directory. Two stopped jobs proved synthetic encrypted restore on the same volume. A separate 64-byte synthetic replacement check accepted the current ETag, rejected a stale write and confirmed the retained version. Neither service is running.",
       "remaining": [
         "Final Privy origin, provider allowance review and signed-in journeys",
-        "Verify worker directory creation and prove off-volume recovery with the original signing history",
+        "Prove off-volume recovery with the original production signing history and hold",
         "Confirm the recurring allowance, runtime access and storage behavior under representative load"
       ]
     },
@@ -101,10 +101,10 @@
         "artifacts/restore-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Two local validators finalized sales with Chromium closed. The Patient worker used zero execution positions during 605.576 seconds of synthetic stale prices. Scheduled polling recovered without a client wake-up. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed. Five isolated storage tests covered encrypted transfer, conditional markers, lost replies, integrity and held installation.",
+      "observed": "Two local validators finalized sales with Chromium closed. The Patient worker used zero execution positions during 605.576 seconds of synthetic stale prices. Scheduled polling recovered without a client wake-up. Patient credited 99.748010 and Complete credited 700.000000. The owner recovered with the worker offline. Three hard stops preserved the original signed identities. Two relayer positions matched two 10,000-lamport debits. Local SQLite replacement and encrypted restore checks passed. Seven isolated storage tests exercised transfer, conditional writes, lost replies, held recovery and replacement. A 127,020-byte encrypted synthetic sample survived two private Railway jobs with a verified recovery hold.",
       "remaining": [
         "Measure the recurring Free deployment, browser closure, reconnect and interrupted sends",
-        "Rehearse an off-volume restore and check actual usage, quota and budget limits"
+        "Rehearse production recovery under the signing hold and check actual usage, quota and budget limits"
       ]
     },
     {
@@ -116,9 +116,9 @@
         "artifacts/proof-status.json",
         "artifacts/devnet/cli.json"
       ],
-      "observed": "Independent devnet CLI setup, sale to a distinct beneficiary, stale rejection, owner cancellation and both vault returns finalized. Lean checked 64 statements over translated Rust accounting code with 52 reviewed input hashes.",
+      "observed": "Independent devnet CLI setup, sale to a distinct beneficiary, stale rejection, owner cancellation and both vault returns finalized. Lean checked 64 statements over translated Rust accounting code with 52 reviewed input hashes. GitHub independently regenerated the translated core, audited the theorem statements and ran a fresh kernel replay on 3ba2d73.",
       "remaining": [
-        "Check the same CLI transaction references in the combined journey export and verify proof CI at the reviewed source"
+        "Check the same CLI transaction references in the combined journey export and repeat proof CI on the final release revision"
       ]
     },
     {
@@ -127,9 +127,9 @@
       "evidence": [
         "artifacts/release-manifest.json"
       ],
-      "observed": "The local package includes setup instructions, separate evidence records, four labelled previews and a recording script.",
+      "observed": "Public GitHub main at 3ba2d73 was readable without credentials. Its 462 files matched the reviewed local Git tree. The package includes setup instructions, separate evidence records, four labelled previews and a recording script.",
       "remaining": [
-        "Separately authorized public repository, working app, hosted CI, actual devnet recording, public access checks and final human review"
+        "Working app, final revision CI, actual devnet recording, combined public access checks and final human review"
       ]
     }
   ]

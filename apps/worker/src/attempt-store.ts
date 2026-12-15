@@ -170,7 +170,7 @@ function local(
   };
 }
 
-async function boundedBody(response: Response, limit: number) {
+export async function boundedBody(response: Response, limit: number) {
   const length = response.headers.get("content-length");
   if (length !== null && (!/^\d{1,4}$/.test(length) || Number(length) > limit))
     throw Error("Invalid attempt length");
@@ -196,12 +196,13 @@ async function boundedBody(response: Response, limit: number) {
 
 // S3 may return an empty response or a structured error. A proxy error,
 // missing bucket or conflicting object identity cannot establish slot state.
-async function verifyStorageError(
+export async function verifyStorageError(
   response: Response,
-  expected: "NoSuchKey" | "PreconditionFailed",
+  condition: "NoSuchKey" | "If-None-Match" | "If-Match",
   bucket: string,
   key: string,
 ) {
+  const expected = condition === "NoSuchKey" ? condition : "PreconditionFailed";
   const code = response.headers.get("x-amz-error-code");
   if (code !== null && code !== expected)
     throw Error("Unexpected storage error");
@@ -213,6 +214,10 @@ async function verifyStorageError(
   if (
     typeof error !== "object" ||
     error.Code !== expected ||
+    (error.Condition !== undefined &&
+      (condition === "NoSuchKey" ||
+        typeof error.Condition !== "string" ||
+        error.Condition.toLowerCase() !== condition.toLowerCase())) ||
     error["#text"] !== undefined ||
     Object.values(error).some((v) => typeof v !== "string") ||
     (error.Key !== undefined && error.Key !== key) ||
@@ -352,7 +357,7 @@ function remote(
     create(index, value) {
       return request(index, { method: "PUT", value }, async (r, key) => {
         if (r.status === 412) {
-          await verifyStorageError(r, "PreconditionFailed", bucket, key);
+          await verifyStorageError(r, "If-None-Match", bucket, key);
           return false;
         }
         if (![200, 201, 204].includes(r.status))

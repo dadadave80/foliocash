@@ -609,6 +609,21 @@ test("a receipt requires the entire uploaded ciphertext back and contains only t
   });
   expect(names).toEqual([key, key]);
   expect(methods).toEqual(["PUT", "GET"]);
+  for (const ambiguous of [
+    new Response("<Error><Code>AccessDenied</Code></Error>"),
+    new Response(null, { status: 204, headers: { "content-length": "7" } }),
+  ]) {
+    let attempts = 0;
+    await expect(
+      transfer(async (_, init) => {
+        attempts++;
+        return init.method === "PUT"
+          ? ambiguous
+          : new Response(bytes, { headers });
+      }),
+    ).rejects.toThrow("readback unverified");
+    expect(attempts).toBe(1);
+  }
   expect(JSON.stringify(receipt)).toBe(
     JSON.stringify({
       status: "saved",

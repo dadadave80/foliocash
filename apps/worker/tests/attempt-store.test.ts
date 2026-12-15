@@ -557,6 +557,9 @@ test("marker PUT acknowledges only empty success or an unambiguous failed precon
   }
   for (const r of [
     new Response(conflict),
+    new Response(conflict.replace("If-None-Match", "If-Match"), {
+      status: 412,
+    }),
     new Response(null, { status: 204, headers: { "content-length": "23" } }),
     new Response(null, {
       status: 200,

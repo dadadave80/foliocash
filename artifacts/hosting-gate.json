@@ -40,7 +40,7 @@
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T13:57:56.000Z",
+    "observedAt": "2026-12-15T14:18:30.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
@@ -52,11 +52,11 @@
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:0f6604425b2f53ad0a2afdc58cb2b3b44a64642756a6e32275d399e953ca1ed7",
-      "imageBytes": "1584606260",
-      "peakRamBytes": "99364864",
-      "cpuTimeMicros": "473400",
-      "internalTxBytes": "9637",
+      "localImageId": "sha256:98034d706300c2f43a2e3888e7d7fbc6020311b1eb92350297bc35a496d370f5",
+      "imageBytes": "1584593972",
+      "peakRamBytes": "104349696",
+      "cpuTimeMicros": "447934",
+      "internalTxBytes": "9704",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -65,10 +65,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:c86609d92577e908086013657a63f7e5e30acfcabdff7a1dcca45d0ad86fc225",
-      "imageBytes": "728295385",
-      "peakRamBytes": "76451840",
-      "cpuTimeMicros": "442401",
+      "localImageId": "sha256:109568dcd27ed81744135d9719452e5b757677a17baba1e4c07fa8c116099983",
+      "imageBytes": "728295453",
+      "peakRamBytes": "75227136",
+      "cpuTimeMicros": "410572",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -151,8 +151,8 @@
     },
     "recoveryRehearsal": {
       "scope": "Two non-root containers, separate images on the same disposable Linux volume, isolated synthetic object store",
-      "saveContextSha256": "925b7ff5d6e3378e08ce0f23ce15a2b5ac8a09d3474b5de2f5de1a05dee32752",
-      "verifyContextSha256": "c22fb274be2bc92a08c08e0d761df798c9158947695237bf75994ec2ec636ec4",
+      "saveContextSha256": "538f6838a2eb74e5f3327968cb5be8834f0f9e065551bde7c3a8390f16515083",
+      "verifyContextSha256": "67a582674762cdd891d8ee4c05e5883768749696aa57ad2e5430932575ae12ac",
       "files": [
         "001_initial.sql",
         "Dockerfile",
@@ -161,8 +161,8 @@
       "saveBytes": 241757,
       "verifyBytes": 241826,
       "archiveBytes": 127020,
-      "saveReceiptSha256": "f08cd390970e3bf6ff6ae6e24e75e6aa7d651f462eca055ac9f9e6ef9b955333",
-      "archiveSha256": "76ec9a714e461a0fb9fba429f59fbabdb50a31b4643789d531366bf0d7978fbb",
+      "saveReceiptSha256": "46375f12a31cb92c53cfff2d81dbaf53440f7158082b313dd8da8d6baa19ce53",
+      "archiveSha256": "3fd8c1547bf7406e081043e484a1bb7268ba57bee30ea1db50566491b0238878",
       "restoreHeld": true,
       "workerDirectoryEmpty": true
     },
@@ -184,10 +184,10 @@
     }
   },
   "verification": {
-    "observedAt": "2026-12-15T14:00:38.000Z",
-    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,production-restore,probe-host-rpc,provider-check,railway-readiness,storage-probe,volume-setup,storage-rehearsal,download-archive}.test.ts",
-    "passed": 128,
-    "assertions": 3729,
+    "observedAt": "2026-12-15T14:18:55.000Z",
+    "isolatedTests": "bun --no-env-file test tools/tests/{handoff,opening-history,operations-*,production-restore,probe-host-rpc,provider-check,railway-readiness,storage-probe,replacement-probe,volume-setup,storage-rehearsal,download-archive}.test.ts",
+    "passed": 132,
+    "assertions": 5140,
     "coverage": [
       "Encrypted WAL recovery of the same pending signed bytes, signature reservation and deduplication",
       "Tampering, changed launch, unsafe files and stale sidecar rejection",
@@ -205,7 +205,8 @@
       "Pre-deploy archive upload with conditional creation or an authenticated predecessor, checked file descriptor, intent binding and readback",
       "Restore without signing keys checks archive identity, launch, migration and signing history and leaves the recovered journal on hold",
       "Consecutive monitoring windows, persistent volume and encrypted retention allowance, same-receipt and release digest enforcement",
-      "Isolated provider request ceilings, devnet identities and scans, price freshness, stale history and socket failures"
+      "Isolated provider request ceilings, devnet identities and scans, price freshness, stale history and socket failures",
+      "ETag replacement using one synthetic key, wrong preconditions, unexpected XML in success responses and verified readback after a stale write"
     ],
     "typecheckExitCode": 0,
     "actionlint": "1.7.12 passed",
@@ -213,8 +214,8 @@
     "budgetExitCode": 1,
     "budgetReason": "MISSING_OR_INVALID_MEASUREMENT",
     "loopbackStorage": {
-      "tests": 6,
-      "assertions": 337,
+      "tests": 7,
+      "assertions": 347,
       "scope": "Synthetic S3 on loopback with fresh ephemeral SQLite journals"
     }
   },
@@ -516,5 +517,20 @@
     "realJournalAccessed": false,
     "signingEnabled": false,
     "limitations": "The first upload failed before build. One authorized replacement succeeded. This demonstrates synthetic storage recovery only. Live handoff, rolling backups, restart reconciliation, migration rollback and operating costs remain open."
+  },
+  "replacementProbe": {
+    "observedAt": "2026-12-15T14:17:09.000Z",
+    "status": "verified",
+    "targetSha256": "e1ed86aa0d7ae3fd53145d77d0157b3314d62d8e5a06868138c2cf841fd544cf",
+    "gets": 3,
+    "conditionalPuts": 3,
+    "deletes": 0,
+    "syntheticObjectsRetained": 1,
+    "bytesPerObject": 64,
+    "matchingReplacement": "verified",
+    "staleReplacement": "rejected",
+    "finalReadback": true,
+    "scope": "A fresh synthetic maintenance path only. No production backup, marker, journal, retry, list or deletion.",
+    "probeSha256": "96bbf2640585c457c93f1ca25b9bfc63e9a3420020d943c905ea926e26984cbc"
   }
 }
