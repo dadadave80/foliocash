@@ -21,15 +21,25 @@
 | T06 execution | Program + SDK review | in review | [Eight local probes](../artifacts/program-local.json), 21 gate tests, [34 signed layouts](../artifacts/transaction-capacity.json), [devnet projection](program-tests.md#read-only-sizing), [eight isolated launch cases](program-tests.md#isolated-rehearsal-with-copied-markets) and 23 copy and replay tests | Dedicated mandates and probe authorization | Recheck the read-only projection before any signing |
 | T07 SDK | SDK + independent review | in review | 38 tests, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Finalized devnet fills | Verify chain receipts against owner and vault effects |
 | T08 references | Data + independent review | verified | 14 tests, 214 assertions, [sponsor coverage](preflight.md), [fixed production mappings](../config/benchmarks.json) and a subsequent live read | Freshness required at each use | Retain the launch factors and recheck quota |
-| T09 planner | Data + SDK review | in review | 36 tests, 3,092 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
-| T10 worker | Lead + independent review | in review | 53 tests and 19 restore audit cases, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Unused journal, remote retention and restart | Verify the first marker and encrypted recovery |
-| T11 app | Web + workflow review | in review | [Three unsigned devnet setups](../artifacts/devnet/setup.json), 27 client tests, 23 Chromium journeys, three production outage and chooser checks, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
+| T09 planner | Data + SDK review | in review | 39 tests, 3,112 assertions, seven local CPMM legs, [signed capacity study](market-capacity.md) and [four observed devnet cases](../artifacts/devnet/planner.json) with replay | Devnet fill comparison | Compare quoted outputs to verified receipts |
+| T10 worker | Lead + independent review | in review | 68 tests including [discovery and outage checks](worker-runbook.md#discovery-and-provider-usage) and 19 restore audit cases, [three hard stops](../artifacts/worker-local.json), [unattended service](../artifacts/service-local.json), [four restore runs](../artifacts/restore-local.json) | Unused journal, remote retention and restart | Verify the first marker and encrypted recovery |
+| T11 app | Web + workflow review | in review | [Three unsigned devnet setups](../artifacts/devnet/setup.json), 31 client tests, 23 Chromium journeys, three production outage and chooser checks, [recipient review](../artifacts/demo/review-isolated.png) and [closed-browser receipts](../artifacts/browser-local.json) | Real wallets and a running service | Count prompts and verify both sign-in paths |
 | T12 CLI | SDK + CLI review | in review | 44 tests, [14 finalized local transactions](../artifacts/cli-local.json), stale rejection 6110, dropped response, donation return and owner exit | Separate CLI roles and budget approval | Review the separate payer’s unsigned funding estimate |
 | T13 proofs | Proof + program review | verified | [64 Lean statements](../artifacts/proof-status.json) on translated Rust at 6f216a3, 52 input hashes checked | Scoped to core, hosted CI pending | Recheck on proof input changes |
 | T14 operations | Operations + independent review | in review | [Production images](../artifacts/hosting-gate.json), worker replacement, [loopback object storage](../tools/operations/storage-loopback.test.ts) and eight local validator suites | Recurring Free usage, remote restore and hosted CI | Measure approved deployment before opening |
-| T15 acceptance | Lead + evidence review | in review | [44 indexed files and 357 source inputs](../artifacts/evidence-index.json) at a400ef0, 427 Bun tests with 12,774 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
+| T15 acceptance | Lead + evidence review | in review | [45 indexed files and 366 source inputs](../artifacts/evidence-index.json) at 8a06dc8, 468 Bun tests with 13,976 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 09:39 a clean full-history clone of 8a06dc8 installed 476 packages offline. TypeScript, 468 tests in 57 files with 13,976 assertions, the production build and all 23 Chromium tests passed. A preceding archive without Git history failed the proof provenance test. That test requires the original source commits. The local evidence check passed for 45 files and 366 source inputs. The release check exited 1 with G0 through G8 open.
+
+At 09:37 the [production image test](../artifacts/hosting-gate.json) verified both services, private authentication, paused readiness and the signing marker after container replacement. Startup and probes peaked at 106,627,072 bytes for web and 68,300,800 for the worker. No containers remained running and Docker Desktop returned to its previous stopped state. Hosted usage remains unmeasured.
+
+At 09:36 the isolated short browser run had finalized both the Patient and Complete payments after browser closure. Vault recovery succeeded in both cases with the worker stopped. The worker, service and four encrypted restore cases also passed on disposable validators.
+
+At 09:31 the focused SDK, worker and planner suites passed 145 tests with 6,605 assertions and TypeScript passed. Independent review exercised older-slot funding, overlapping direct reads, partial subscription acknowledgments, a lagging HTTP endpoint, reconnect, paused maintenance and stale grouped snapshots. Two simulated active hours each made 240 scheduled reads. Full discovery ran 15 times with an acknowledged socket and 60 times without it. Per the two-minute decision rule, I used a one-minute outage interval for finding new mandates and retained the 15-second active cadence. These [usage estimates](worker-runbook.md#discovery-and-provider-usage) do not establish actual provider headroom.
+
+At 09:15 the owner confirmed the deliberate wallet choice for returning users. The existing opt-in connection behavior is retained.
 
 At 09:08 the local verification of source 39c50f7 passed for 45 evidence files and 363 source inputs. The full release check exited 1 with G0 through G8 blocked. The combined suite passed 450 tests across 55 files with 12,900 assertions. After linking the local replay to G2, all 32 focused evidence tests passed. TypeScript, scoped formatting, 286 local links and whitespace passed. No configured secret matched across 405 candidate files.
 
@@ -96,6 +106,10 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
 ## Devnet and provider evidence
+
+### 15 December 2026 from 09:25 UTC
+
+The read-only [subscription check](preflight.md) received 1, 11, 11 and 1 acknowledgments and reconnected in 2,742 ms. At 09:32 devnet discovery at slots 533298047 and 533298049 read the same public balances, with 25,000 of each source and 649,101,500 lamports in the treasury and 5,329,600 lamports at the relayer. The designated planner had no active mandates. These reads opened no signing journal and started no live service.
 
 ### 15 December 2026 at 08:56 UTC
 

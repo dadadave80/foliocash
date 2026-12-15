@@ -59,7 +59,7 @@ Use [the template](.env.example) as a list of settings. Copy only what each proc
 
 ## Verify locally
 
-Start without credentials. The following checks use the pinned Rust toolchain, cached or downloadable dependencies, and test-only inputs. The browser suite requires Chromium. On Linux install its OS dependencies as described in [CI](.github/workflows/ci.yml).
+Use a full-history checkout without credentials. The proof source check needs the original Git commits and fails in a source archive or shallow clone. The following checks use the pinned Rust toolchain, cached or downloadable dependencies, and test-only inputs. The browser suite requires Chromium. On Linux install its OS dependencies as described in [CI](.github/workflows/ci.yml).
 
 ```sh
 set -e

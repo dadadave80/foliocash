@@ -33,9 +33,24 @@ bun run worker
 | Relayer exhausted | New authorizations and sales pause. Previously authorized limits stay binding. Review the signed budget, committed fees and signing positions. |
 | Storage, schema or backup error | Stop new work and investigate volume health, encryption key, rotation receipts and free capacity. Retain the journal and its WAL sidecars. |
 
-The configured Helius client spaces at most ten requests, five filtered scans and one submission per second using a shared in-process queue. It rejects excess backlog without automatically resending. Check [provider limits](https://www.helius.dev/docs/billing/rate-limits) and [credit charges](https://www.helius.dev/pricing). Other processes consume the same account allowance. The configured devnet WebSocket wakes the worker for a fresh HTTP scan. Unacknowledged subscriptions and duplicate IDs trigger reconnection. Confirm active and idle coverage with the [read-only transport check](preflight.md). The browser uses a separate public RPC for owner operations.
+The configured Helius client spaces at most ten requests, five filtered scans and one submission per second using a shared in-process queue. It rejects excess backlog without automatically resending. Check [provider limits](https://www.helius.dev/docs/billing/rate-limits) and [credit charges](https://www.helius.dev/docs/billing/credits). Other processes consume the same account allowance. The configured devnet WebSocket wakes the worker for a fresh HTTP scan. Unacknowledged subscriptions and duplicate IDs trigger reconnection. Confirm active and idle coverage with the [read-only transport check](preflight.md). The browser uses a separate public RPC for owner operations.
 
-Default operating limits are 180 HTTP RPC requests per sliding minute, 15 seconds between active scans and 60 seconds between disconnected idle scans, with jitter. A pass rotates up to eight pending jobs within a five-second scheduling window before considering up to six new plans in a seven-second window. In-flight network calls may finish later. Persistent errors increase retry delay. Daily encrypted snapshots rotate across seven slots and a separate pre-deploy export. Hourly maintenance checks the launch and backup status.
+The worker allows 180 HTTP RPC requests per sliding minute by default. Active mandates and pending outcomes are checked at roughly 15-second intervals, with jitter and backoff. A pass rotates up to eight pending jobs within a five-second scheduling window before considering up to six new plans in a seven-second window. In-flight network calls may finish later. Persistent errors increase retry delay. Daily encrypted snapshots rotate across seven slots and a separate pre-deploy export. Hourly maintenance checks the launch and backup status.
+
+### Discovery and provider usage
+
+Only the list of mandate addresses survives between scheduled discovery reads. A confirmed read checks the clock, mandate states, market accounts, funding wallets and selected vaults together. The planner counts latency from the start of that read against the five-second freshness limit. After an attempted sale, subsequent planning uses a fresh read. A signer still refreshes the payer and mandate and simulates the transaction. A later response at an older slot cannot restore funding readiness.
+
+A program notification, a new connection or a change in subscription mode prompts a full scan. While HTTP is catching up with a notification, the worker retries for up to 30 seconds for that slot. Pool notifications prompt an updated market read. Without a notification, the worker repeats the full search every four minutes with an acknowledged socket or every minute during an outage. A scan finding over 50 active records switches to ordinary full discovery and separate reads. It does not truncate the portfolio.
+
+The [one-hour scheduling tests](../apps/worker/tests/discovery.test.ts) simulate a continuously active planner with unchanged markets and no jitter. Each 15-second check uses three ordinary calls for network identity, grouped accounts and the current deposit minimum. [Helius lists](https://www.helius.dev/docs/billing/credits) one credit per standard call, ten for a program scan and one million monthly credits on Free.
+
+| Active background work | Ordinary calls per hour | Program scans per hour | Credits over 31 days |
+| --- | ---: | ---: | ---: |
+| WebSocket acknowledged | 720 | 15 | 647,280 |
+| WebSocket unavailable | 720 | 60 | 982,080 |
+
+These are scheduling estimates. Leave room for startup, operator and browser activity, subscriptions, account changes, hourly checks, simulations, transactions, retries and other projects. A continuous outage leaves only 17,920 credits under this example allowance. The minute limit cannot protect a monthly balance. Check actual remaining credits and billing controls before launch and during operation. If the allowance is inadequate, pause the service and report the constraint. Do not turn on paid overages. Owner recovery remains available independently.
 
 ## Pending signatures
 
