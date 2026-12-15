@@ -13,7 +13,7 @@ Use the root environment template. Set only the settings needed for a command. K
 | `OWNER_KEYPAIR_PATH` | Owner signature for creation, cancellation and recovery |
 | `CLI_PLANNER_KEYPAIR_PATH` | Independent planner signature for execution and the optional replay probe |
 | `CLI_RELAYER_KEYPAIR_PATH` | Independent execution fee payer. Its public address must equal `--fee-payer`. |
-| `COINGECKO_PRO_API_KEY`, `FOLIOCASH_BENCHMARKS_PATH` | Fresh CoinGecko reference prices and the fixed benchmark registry for execution only |
+| `COINGECKO_PRO_API_KEY`, `FOLIOCASH_BENCHMARKS_PATH` | Fresh CoinGecko reference prices and fixed benchmarks for execution and the demo readiness check. For a confirmed sponsor account, also set [the access source](../../docs/data-semantics.md#analyst-access) |
 | `FOLIOCASH_CLI_DB` | Optional private journal path. Defaults to `.local/cli.sqlite`. Keep it separate from the worker's database. |
 
 Use dedicated devnet keypair files owned by the local operator with mode 0600. A CLI file signer controls its own wallet. An embedded-wallet owner should use the same public SDK with its wallet signer. The CLI never requests credentials in chat.

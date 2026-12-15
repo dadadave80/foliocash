@@ -1,60 +1,117 @@
 {
-  "checkedAt": "2026-12-14T22:18:45.079Z",
+  "checkedAt": "2026-12-15T02:21:20.194Z",
   "scope": "Read-only readiness. Account reviews and release gates remain separate.",
   "gates": [
     {
       "gate": "rpc",
-      "status": "blocked",
-      "missing": [
-        "SOLANA_RPC_URL",
-        "SOLANA_WS_URL"
-      ],
-      "action": "Use devnet HTTPS and WSS with history access."
+      "status": "passed",
+      "evidence": {
+        "at": "2026-12-15T02:21:15.175Z",
+        "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+        "slot": "533190139",
+        "wsSlot": "533190151",
+        "transactionRead": true,
+        "workerReads": {
+          "configSlot": "533190141",
+          "programAccountsSlot": "533190143",
+          "filteredRead": true,
+          "programSubscription": true,
+          "accountSubscription": true
+        }
+      }
     },
     {
       "gate": "rent_and_fees",
-      "status": "blocked",
-      "missing": [
-        "SOLANA_RPC_URL"
-      ],
-      "action": "Verify devnet account, fee quote and rent methods."
+      "status": "passed",
+      "evidence": {
+        "costs": {
+          "contextSlot": "533190151",
+          "baseFee": "5000",
+          "mint": "540750",
+          "ata": "754475",
+          "mandate": "1328700",
+          "registry": "2443675",
+          "pool": "1969875",
+          "observation": "10822725",
+          "alt": "2369000",
+          "walletRent": "329600",
+          "metadataRent": "1892625",
+          "lifecycleLamports": "6635025",
+          "grantLamports": "9952538",
+          "grantFeeAndRentLamports": "3022900"
+        },
+        "config": {
+          "address": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
+          "feeAccount": "3oE58BKVt8KuYkGxx8zBojugnymWmBiyafWgMrnb6eYy",
+          "contextSlot": "533190160",
+          "index": 0,
+          "createPoolFee": "150000000",
+          "tradeFeeRate": "2500",
+          "protocolFeeRate": "120000",
+          "fundFeeRate": "40000",
+          "creatorFeeRate": "2500",
+          "creatorFeeShareRate": "0"
+        }
+      }
     },
     {
       "gate": "analyst",
-      "status": "blocked",
-      "missing": [
-        "COINGECKO_PRO_API_KEY"
-      ],
-      "action": "Check Analyst API access and timestamps for JUP, JTO and BONK."
+      "status": "passed",
+      "evidence": {
+        "provider": "CoinGecko",
+        "coverage": [
+          {
+            "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+            "providerUpdatedAt": 1797301257,
+            "fetchedAt": 1797301279213,
+            "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+          },
+          {
+            "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
+            "providerUpdatedAt": 1797301275,
+            "fetchedAt": 1797301279213,
+            "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+          },
+          {
+            "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+            "providerUpdatedAt": 1797301275,
+            "fetchedAt": 1797301279213,
+            "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
+          }
+        ]
+      }
     },
     {
       "gate": "analyst_quota",
-      "status": "blocked",
-      "missing": [
-        "COINGECKO_PRO_API_KEY"
-      ],
-      "action": "Check the Analyst plan and remaining credits."
+      "status": "passed",
+      "evidence": {
+        "plan": "Other",
+        "accessSource": "operator-confirmed-long-tail-2026",
+        "rate_limit_request_per_minute": "500",
+        "monthly_call_credit": "500000",
+        "current_remaining_monthly_calls": "499981"
+      }
     },
     {
       "gate": "privy",
       "status": "blocked",
-      "missing": [
-        "NEXT_PUBLIC_PRIVY_APP_ID",
-        "PRIVY_APP_SECRET",
-        "NEXT_PUBLIC_APP_URL",
-        "NEXT_PUBLIC_SOLANA_CLUSTER"
-      ],
-      "action": "Check app identifier, exact allowed origin, Solana wallets, Google and email."
+      "action": "Check app identifier, exact allowed origin, Solana wallets, Google and email.",
+      "evidence": {
+        "reason": "PRIVY_SETTINGS",
+        "issues": [
+          "GOOGLE_OAUTH_DISABLED",
+          "SOLANA_WALLET_AUTH_DISABLED",
+          "ORIGIN_NOT_ALLOWED"
+        ]
+      }
     },
     {
       "gate": "deployment_and_funds",
       "status": "blocked",
-      "missing": [
-        "SOLANA_RPC_URL",
-        "FOLIOCASH_PROGRAM_ID",
-        "FOLIOCASH_BOOTSTRAP_AUTHORITY"
-      ],
-      "action": "Verify the signed four-file launch, independent pins, frozen lookup table, reviewed programs and full opening budgets."
+      "action": "Verify the signed four-file launch, independent pins, frozen lookup table, reviewed programs and full opening budgets.",
+      "evidence": {
+        "reason": "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID"
+      }
     },
     {
       "gate": "worker_settings",
@@ -62,21 +119,18 @@
       "missing": [
         "WORKER_SHARED_SECRET",
         "WORKER_INTERNAL_URL",
-        "DATABASE_PATH"
+        "DATABASE_PATH",
+        "FOLIOCASH_BACKUP_KEY_PATH"
       ],
-      "action": "Check a private service URL, service credential, RPC quota and initialized owner-only .sqlite file."
+      "action": "Check the private service, RPC quota, unused journal and signing marker against the signed launch with the worker stopped."
     },
     {
       "gate": "worker_signers",
       "status": "blocked",
-      "missing": [
-        "FOLIOCASH_PROGRAM_ID",
-        "FOLIOCASH_BOOTSTRAP_AUTHORITY",
-        "PLANNER_KEYPAIR_PATH",
-        "GRANT_TREASURY_KEYPAIR_PATH",
-        "RELAYER_KEYPAIR_PATH"
-      ],
-      "action": "Check three distinct private signer files against the authenticated launch budget."
+      "action": "Check three distinct private signer files against the authenticated launch budget.",
+      "evidence": {
+        "reason": "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID"
+      }
     },
     {
       "gate": "backup_settings",

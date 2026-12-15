@@ -5,7 +5,7 @@ The worker is a single persistent Bun process. It can propose three-source sales
 ## Before starting
 
 1. Check the [funding record](funding.md) and verify the deployed program, bootstrap signature, registry, original allocation, frozen lookup table and pool identities. Use only a reviewed devnet launch. Keep the four public files together. Set the two independent public pins as described in [the environment template](../.env.example). Never derive the trust pins from a replacement bundle.
-2. Set `SOLANA_RPC_URL` and `SOLANA_WS_URL` for that devnet, `SOLANA_RPC_REQUESTS_PER_MINUTE` within actual allowances, `COINGECKO_PRO_API_KEY`, `NEXT_PUBLIC_PRIVY_APP_ID` and `PRIVY_APP_SECRET`. Set the same random `WORKER_SHARED_SECRET` on both servers. The worker independently verifies the user token and the selected linked Solana wallet.
+2. Set `SOLANA_RPC_URL` and `SOLANA_WS_URL` for that devnet, `SOLANA_RPC_REQUESTS_PER_MINUTE` within actual allowances, `COINGECKO_PRO_API_KEY`, `NEXT_PUBLIC_PRIVY_APP_ID` and `PRIVY_APP_SECRET`. For a confirmed sponsor key, configure the server-only [Analyst access source](data-semantics.md#analyst-access). Set the same random `WORKER_SHARED_SECRET` on both servers. The worker independently verifies the user token and the selected linked Solana wallet.
 3. Set `PLANNER_KEYPAIR_PATH`, `RELAYER_KEYPAIR_PATH` and `GRANT_TREASURY_KEYPAIR_PATH` to three separate private JSON key files outside the checkout. Each must belong to the process user, have mode 0600, and match its specific public key in the signed budget. Use a long-lived private directory and a dedicated `.sqlite` file at `DATABASE_PATH`. Default local addresses are `WORKER_HOST=127.0.0.1`, `WORKER_PORT=4100` and web-side `WORKER_INTERNAL_URL=http://127.0.0.1:4100`. An explicit `PORT` takes priority. Keep worker HTTP private.
 4. Backups require `FOLIOCASH_BACKUP_KEY_PATH`, an externally held file with exactly 32 random bytes. Store a separate private recovery copy. On a local rehearsal, set `FOLIOCASH_BACKUP_DIR` to an existing private directory outside the project. Production requires the four dedicated off-volume settings and verification in the [deployment guide](deployment.md). Never combine destinations. Missing or unhealthy backups pause new signing.
 
@@ -18,7 +18,7 @@ bun run preflight
 bun run worker
 ```
 
-**Initialize once.** Use `worker:init` only on an empty volume for a new launch. It checks both payers' signature history against the signed setup record, and creates the database exclusively. Restart directly with `bun run worker` on the existing volume. A missing file, inconsistent schema digest, different budget or restore hold must be investigated. Do not create a new budget by reinitializing a lost journal. Preflight's opening treasury coverage is intentionally stricter than the steady-state balance test.
+**Initialize once.** Use `worker:init` only on an empty volume for a new launch. Configure the backup key and destination first. Initialization checks both payers' signature history against the signed setup record, creates the database exclusively and verifies the first signing marker. Preserve any partially initialized files on failure. Use `preflight` with the worker stopped before first use. It checks the unused journal, authenticated marker and full opening treasury coverage. Restart directly with `bun run worker` on the existing volume. Investigate a missing file or marker, inconsistent schema digest, different budget or restore hold. Never reset usage by initializing another journal.
 
 ## What to monitor
 
@@ -30,14 +30,20 @@ bun run worker
 | Missing socket or RPC errors | Reconnect automatically and scan confirmed state. Socket notifications are hints. Backoff and the sliding RPC limit protect the provider. Check quotas and endpoint health before increasing traffic. |
 | Missing or old prices | A reference older than 120 seconds or a pool snapshot older than five seconds cannot support funding. Do not replace a missing benchmark or relax a floor. An acknowledged wait requires healthy inputs. |
 | `grantService` paused or exhausted | Verify each source balance, payer balance after retained rent, claim count and outstanding reservations. Never silently refill the treasury, issue a second claim or count a transfer as proceeds. |
-| Relayer exhausted | New authorizations and sales pause. Previously authorized limits stay binding. Review the signed budget and committed fees. |
+| Relayer exhausted | New authorizations and sales pause. Previously authorized limits stay binding. Review the signed budget, committed fees and signing positions. |
 | Storage, schema or backup error | Stop new work and investigate volume health, encryption key, rotation receipts and free capacity. Retain the journal and its WAL sidecars. |
+
+The configured Helius client spaces at most ten requests, five filtered scans and one submission per second using a shared in-process queue. It rejects excess backlog without automatically resending. Check [provider limits](https://www.helius.dev/docs/billing/rate-limits) and [credit charges](https://www.helius.dev/pricing). Other processes consume the same account allowance. Public devnet WebSocket notifications wake a scan. They do not certify balances or receipts.
 
 Default operating limits are 180 HTTP RPC requests per sliding minute, 15 seconds between active scans and 60 seconds between disconnected idle scans, with jitter. A pass rotates up to eight pending jobs within a five-second scheduling window before considering up to six new plans in a seven-second window. In-flight network calls may finish later. Persistent errors increase retry delay. Daily encrypted snapshots rotate across seven slots and a separate pre-deploy export. Hourly maintenance checks the launch and backup status.
 
 ## Pending signatures
 
 SQLite uses a private file, WAL, full synchronization, atomic reservations and a unique live attempt per mandate. A claim is unique by both hashed Privy identity and operating wallet for this registry. Retain all signed identities, validity bounds, reservations, snapshots and final effects. Do not include private journal rows in public reports.
+
+The launch allows at most 500 relayer attempts, a separate 5,000,000-lamport fee budget and at most 10,000 lamports per attempt. Before each new execution signature the worker creates and reads back the next authenticated marker, then commits its position to SQLite. A failure, expiry or interruption can consume a position even with zero fees. Resending identical bytes needs no further position. Starter claims have a separate budget.
+
+Keep the original backup key, destination and all 501 possible markers, including marker 0, outside backup rotation. A conditional write collision or uncertain readback blocks further signing until the history is verified again. On restart a restored journal can catch up to later markers. A missing index, mismatched key or changed destination blocks startup. Losing the same trailing entries from both the journal and marker store can erase evidence of signatures that never landed. Keep signing paused if retention is uncertain.
 
 | Stage | Response |
 | --- | --- |
@@ -63,5 +69,5 @@ bun run restore:audit -- --release --archive-sha256 "$ARCHIVE_SHA256"
 The new destination must be unused. The restored database is held across restarts. Begin records a fresh [confirmed blockhash lifetime](https://solana.com/docs/rpc/http/getlatestblockhash) **after all old signers stop**. A release attempt before expiry fails. Retry the release step once the [finalized bank's block height](https://solana.com/docs/rpc/http/getepochinfo) exceeds the recorded limit. All [address-history pages](https://solana.com/docs/rpc/http/getsignaturesforaddress) must be served at or beyond that bank's slot. The tool reads both payer histories back to the signed prefunding anchor, checks archived bytes and observed debits, and detects concurrent database changes. It cannot broadcast.
 
 - A missing anchor, incomplete history, unexplained activity, changed barrier or archived preparation leaves the hold in place. A previously unknown credit to a payer also requires review. Restore a later intact journal or reconcile against operator records. Never clear the checkpoint by hand. A lost user-to-wallet claim mapping cannot be reconstructed from an onchain recipient alone.
-- A successful release records the audit and invalidates the previous daily backup checkpoint. Restart a single worker on the reviewed file. Verify a new encrypted backup, the exact pending signatures, grant deduplication, reservations, cumulative receipts and worker health before reopening traffic.
+- A successful release records the payer history audit and invalidates the previous daily backup checkpoint. Restart a single worker on the reviewed file with the original marker store. The worker verifies the signing history separately before it can sign. Verify a new encrypted backup, the exact pending signatures, grant deduplication, reservations, cumulative receipts and worker health before reopening traffic.
 - To roll back code, keep the original image and matching schema. Account for any transactions since the snapshot before switching. If the restored state cannot be reconciled, leave signing stopped and direct owners to the independent recovery path.

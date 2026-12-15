@@ -9,6 +9,7 @@ Install the [pinned toolchain](toolchain-lock.md), including Agave CLI and test 
 ```sh
 bun install --frozen-lockfile --ignore-scripts
 cargo fetch --locked
+cargo fetch --locked --manifest-path tools/loader-svm/Cargo.toml
 bash tools/fetch-cpmm.sh
 bash tools/fetch-metadata.sh
 bun test ./tools/program-tests
@@ -17,7 +18,10 @@ bun run test:program -- execution rollback capacity
 cargo clippy --locked --offline -p foliocash --all-targets --no-deps -- -D warnings
 mkdir -p .tools/program-data
 bun run test:program > .tools/program-data/tests.log 2>&1
+bun run test:loader
 ```
+
+The [standalone loader test](../tools/test-loader.ts) uses the fixture produced by the program build and the TypeScript deployment builder. The [host harness](../tools/loader-svm/src/main.rs) checks 74 System and Loader instructions against the canonical Rust helpers in 72 groups, checks 144 compute budget directives separately, and executes the instruction groups in Mollusk. It compares the 70 write prefixes, final executable bytes, authority, account identities, payer rent and drained buffer. Both rent models (6,960 and 2,575 lamports per byte) rejected the out-of-bounds write, insufficient maximum length, wrong authority, invalid executable and replayed creation with unchanged state. This offline test does not measure signing, network fees or live activation.
 
 **Isolate the network before starting a validator.** The clients use 127.0.0.1 and reject live devnet genesis. Agave 4.5.0 still binds [RPC and WebSocket listeners](https://github.com/anza-xyz/agave/blob/v4.5.0/test-validator/src/lib.rs#L1089-L1098) and the [faucet](https://github.com/anza-xyz/agave/blob/v4.5.0/validator/src/bin/solana-test-validator.rs#L188) to wildcard addresses. The CLI flag `--bind-address 127.0.0.1` alone cannot ensure host isolation.
 

@@ -52,8 +52,8 @@ Use [the template](.env.example) as a list of settings. Copy only what each proc
 
 | Stage | Required work |
 | --- | --- |
-| Read-only access | Set `COINGECKO_PRO_API_KEY`, `SOLANA_RPC_URL`, `SOLANA_WS_URL`, `NEXT_PUBLIC_PRIVY_APP_ID`, optional `NEXT_PUBLIC_PRIVY_CLIENT_ID`, `NEXT_PUBLIC_SOLANA_CLUSTER`, `NEXT_PUBLIC_APP_URL` and `PRIVY_APP_SECRET`. Enable the sign-in methods and origin. Run `bun run data:check-live` and `bun run preflight`. [Check each result](docs/preflight.md). |
-| Program and markets | Follow [funding and deployment](docs/funding.md). Review separate devnet roles, release hash, finite payer limits and the dry run before any approval to sign. Fixture binaries and example configs are ineligible. |
+| Read-only access | Set `COINGECKO_PRO_API_KEY`, `SOLANA_RPC_URL`, `SOLANA_WS_URL`, `NEXT_PUBLIC_PRIVY_APP_ID`, optional `NEXT_PUBLIC_PRIVY_CLIENT_ID`, `NEXT_PUBLIC_SOLANA_CLUSTER`, `NEXT_PUBLIC_APP_URL` and `PRIVY_APP_SECRET`. For confirmed sponsor keys only, set the [Analyst access source](docs/data-semantics.md#analyst-access). Enable Google, email, Solana wallets and the exact app origin. Run `bun run data:check-live` and `bun run preflight`. [Check each result](docs/preflight.md). |
+| Program and markets | Follow [funding and deployment](docs/funding.md). Review the separate funding, program upload and market previews before authorizing each step. The read-only deployment audit checks finalized messages without signing. Fixture binaries and example configs are ineligible. |
 | Worker and web | Verify the signed launch files and independent identity pins. Configure the [persistent Bun worker](docs/worker-runbook.md) with its private SQLite database, encrypted backups, private service authentication and separate planner, relayer and grant keys. Enabling the configured worker permits spending within its approved budgets. |
 | Operations | [GitHub Actions and hosting](docs/deployment.md) require independent approvals, a tested persistent volume and an eligible recurring free allowance. Additional infrastructure spending is US$0. Public release and submission are separate decisions. |
 

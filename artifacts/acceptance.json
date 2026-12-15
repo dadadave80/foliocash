@@ -10,9 +10,9 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Public devnet HTTP, WebSocket, a confirmed transaction, CPMM configuration and fee and rent estimates were read. Operator preflight is incomplete.",
+      "observed": "Helius devnet transaction history and filtered reads, public WebSocket subscriptions, CPMM fees, rent and sponsor-confirmed CoinGecko coverage passed. Privy settings were accessible. Unsigned program and setup quotes were measured. The reserve lacked funding.",
       "remaining": [
-        "Analyst coverage and quota, private RPC and Privy account checks",
+        "Required Privy methods and origins, provider allowance review and signed-in journeys",
         "Approved devnet funding, signed launch and opening reserve coverage",
         "Recurring free hosting eligibility and storage"
       ]
@@ -74,9 +74,9 @@
         "artifacts/bootstrap-local.json",
         "artifacts/program-local.json"
       ],
-      "observed": "Seven observed local swap legs matched the quote adapter. Historical score replay and bounded-search edge cases passed with isolated inputs.",
+      "observed": "Read fresh JUP, JTO and BONK Analyst references and verified the sponsor allowance. Seven local swap legs matched the quote adapter. The launch mapping and pools are still unavailable.",
       "remaining": [
-        "Record eligible Analyst prices, rate limits, current pool snapshots, required cases and sensitivity against launch references"
+        "Record fresh Analyst prices, quota and actual pool snapshots with the required cases and sensitivity against fixed launch references"
       ]
     },
     {
