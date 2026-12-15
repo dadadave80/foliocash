@@ -1,0 +1,36 @@
+name: Verify release environment rules
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: Last environment required for this dispatch
+        required: true
+        type: string
+    outputs:
+      digest:
+        description: Environment identities and independent reviewers for this run
+        value: ${{ jobs.policy.outputs.digest }}
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      digest: ${{ steps.policy.outputs.digest }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Check existing reviewer rules before referencing any environment
+        id: policy
+        env:
+          REVIEW_TARGET: ${{ inputs.target }}
+        run: bun --no-env-file tools/operations/github-review.ts policy "$REVIEW_TARGET"

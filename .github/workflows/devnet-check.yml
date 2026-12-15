@@ -14,6 +14,9 @@ on:
         default: false
   workflow_call:
     inputs:
+      release_policy:
+        required: true
+        type: string
       commit:
         required: true
         type: string
@@ -32,12 +35,24 @@ jobs:
     steps:
       - name: Require an explicit dispatch for a reviewed protected commit
         env:
+          DEFAULT_REF: ${{ format('refs/heads/{0}', github.event.repository.default_branch) }}
+          REVIEWED_SHA: ${{ inputs.commit }}
           ALLOWED: ${{ github.event_name == 'workflow_dispatch' && github.ref_protected && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.approve_reads && inputs.commit == github.sha }}
-        run: test "$ALLOWED" = true
+        run: |
+          test "$ALLOWED" = true
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = "$DEFAULT_REF"
+          test "$GITHUB_SHA" = "$REVIEWED_SHA"
+
+  policy:
+    needs: guard
+    uses: ./.github/workflows/review-policy.yml
+    with:
+      target: devnet-readonly
 
   devnet:
     name: Rebuild and verify the pinned devnet release
-    needs: guard
+    needs: policy
     environment: devnet-readonly
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -60,6 +75,11 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
+      - name: Confirm independent devnet review on this run
+        env:
+          REVIEW_POLICY_SHA256: ${{ needs.policy.outputs.digest }}
+          RELEASE_POLICY_SHA256: ${{ inputs.release_policy }}
+        run: bun --no-env-file tools/operations/github-review.ts approval devnet-readonly
       - name: Require published launch inputs and matching environment pins
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"

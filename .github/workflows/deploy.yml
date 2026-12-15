@@ -41,23 +41,36 @@ jobs:
     steps:
       - name: Require the protected reviewed commit and explicit approvals
         env:
-          ALLOWED: ${{ github.ref_protected && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.approve_reads && inputs.approve_deploy && inputs.commit == github.sha }}
-        run: test "$ALLOWED" = true
+          DEFAULT_REF: ${{ format('refs/heads/{0}', github.event.repository.default_branch) }}
+          REVIEWED_SHA: ${{ inputs.commit }}
+          ALLOWED: ${{ github.event_name == 'workflow_dispatch' && github.ref_protected && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.approve_reads && inputs.approve_deploy && inputs.commit == github.sha }}
+        run: |
+          test "$ALLOWED" = true
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = "$DEFAULT_REF"
+          test "$GITHUB_SHA" = "$REVIEWED_SHA"
+
+  policy:
+    needs: guard
+    uses: ./.github/workflows/review-policy.yml
+    with:
+      target: railway-free
 
   verify:
-    needs: guard
+    needs: policy
     uses: ./.github/workflows/ci.yml
 
   live:
-    needs: verify
+    needs: [verify, policy]
     uses: ./.github/workflows/devnet-check.yml
     with:
       commit: ${{ inputs.commit }}
       approve_reads: ${{ inputs.approve_reads }}
+      release_policy: ${{ needs.policy.outputs.digest || 'missing' }}
 
   release:
     name: Existing services and verified usage only
-    needs: live
+    needs: [live, policy]
     environment: railway-free
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -70,6 +83,10 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Confirm independent review for both environments on this run
+        env:
+          REVIEW_POLICY_SHA256: ${{ needs.policy.outputs.digest }}
+        run: bun --no-env-file tools/operations/github-review.ts approval railway-free
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run check:budget
       - run: bash tools/operations/install-ci.sh railway
