@@ -42,6 +42,36 @@ button.text-link:disabled {
 .rate-line span + span {
   color: var(--muted);
 }
+.rate-editor {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
+}
+.rate-editor > * {
+  grid-area: 1 / 1;
+}
+.rate-editor span {
+  display: grid;
+  align-items: center;
+  background: var(--raised);
+  font-weight: 550;
+  pointer-events: none;
+  z-index: 1;
+}
+.rate-editor span,
+.exact-floor {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.deposit-summary {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.rate-editor input:focus + span {
+  display: none;
+}
 .acknowledge {
   display: flex;
   align-items: flex-start;

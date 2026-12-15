@@ -9,19 +9,40 @@ import {
 } from "@foliocash/contracts";
 import { formatUnits } from "@foliocash/sdk";
 import { api } from "../lib/api";
-import { three, assets, decimalPreview, units } from "../lib/format";
 import {
+  three,
+  assets,
+  decimalPreview,
+  ratioPreview,
+  units,
+} from "../lib/format";
+import {
+  floorInput,
   message,
   freshReferences,
   floorText,
   type Limits,
   type Limit,
 } from "../lib/draft";
-import { useNow } from "../lib/useResource";
+import { useNow, useResource } from "../lib/useResource";
 import { Address } from "./Shell";
 import { Credit, Notice, SourceName, Stage } from "./Common";
 import { ReferencePanel } from "./ReferencePanel";
 import { useWallet } from "./PrivyProvider";
+import { checkSelected, type Account } from "../lib/session";
+import { browserRpc, readWalletTokens } from "../lib/owner/chain";
+
+// A suggested rate can be a 41-character fraction. Only the exact input
+// participates in the draft, comparison, or authorization.
+function ratePreview(text: string) {
+  if (text.length <= 12 || !text.includes("/")) return;
+  try {
+    return floorInput(text);
+  } catch {
+    // Keep an unfinished edit visible without showing the previous rate.
+    return;
+  }
+}
 
 function Claim({ p, refresh }: { p: Portfolio; refresh: () => void }) {
   const { account } = useWallet();
@@ -150,6 +171,58 @@ function Claim({ p, refresh }: { p: Portfolio; refresh: () => void }) {
   );
 }
 
+export function DirectHoldings({ account }: { account: Account }) {
+  const balances = useResource(
+    account.address,
+    async () => {
+      checkSelected(account);
+      if (!(await account.token())) throw new Error("Session expired");
+      const config = await api.config();
+      checkSelected(account);
+      const result = await readWalletTokens(
+        browserRpc(),
+        config,
+        account.address,
+      );
+      checkSelected(account);
+      return result;
+    },
+    "Couldn’t verify this wallet’s balances directly on devnet.",
+    30_000,
+  );
+  if (balances.loading)
+    return <p className="help">Checking devnet balances…</p>;
+  if (!balances.data) return <p className="help">{balances.error}</p>;
+  const { contextSlot, sources, cash } = balances.data;
+  return (
+    <div className="stack tight">
+      <p className="help">
+        Finalized wallet balances from devnet · Slot {contextSlot}
+      </p>
+      <dl className="pairs" aria-label="Verified wallet balances">
+        {SOURCE_INDICES.map((i) => (
+          <div key={i}>
+            <dt>
+              <SourceName index={i} />
+            </dt>
+            <dd>{units(sources[i])}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>
+            <SourceName index="usd" />
+          </dt>
+          <dd>{units(cash)}</dd>
+        </div>
+      </dl>
+      <p className="help">
+        Test USD includes existing cash. Open a mandate to see how much its
+        sales raised.
+      </p>
+    </div>
+  );
+}
+
 export function PortfolioTable({
   p,
   limits,
@@ -163,7 +236,7 @@ export function PortfolioTable({
   busy: boolean;
   refresh: () => void;
 }) {
-  const now = useNow();
+  const now = useNow(p.references);
   const valid = freshReferences(p.references, now);
   function set(i: SourceIndex, patch: Partial<Limit>) {
     onChange(three((j) => (i === j ? { ...limits[i], ...patch } : limits[j])));
@@ -204,7 +277,8 @@ export function PortfolioTable({
           const l = limits[i],
             s = assets[i],
             balance = p.balances[i],
-            off = balance === "0";
+            off = balance === "0",
+            preview = ratePreview(l.floor);
           return (
             <div
               key={i}
@@ -281,18 +355,28 @@ export function PortfolioTable({
                       Min Test USD per {s.short}
                     </label>
                     <div className="input">
-                      <input
-                        id={"floor" + i}
-                        type="text"
-                        autoComplete="off"
-                        spellCheck={false}
-                        placeholder="Rate or fraction"
-                        maxLength={41}
-                        value={l.floor}
-                        onChange={(e) =>
-                          set(i, { floor: e.currentTarget.value })
-                        }
-                      />
+                      <div className="rate-editor">
+                        <input
+                          id={"floor" + i}
+                          type="text"
+                          autoComplete="off"
+                          spellCheck={false}
+                          placeholder="Rate or fraction"
+                          maxLength={41}
+                          aria-describedby={
+                            preview ? "rate-preview" + i : undefined
+                          }
+                          value={l.floor}
+                          onChange={(e) =>
+                            set(i, { floor: e.currentTarget.value })
+                          }
+                        />
+                        {preview && (
+                          <span id={"rate-preview" + i}>
+                            {ratioPreview(preview)}
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
                         className="link"
@@ -306,6 +390,12 @@ export function PortfolioTable({
                         95%
                       </button>
                     </div>
+                    {preview && (
+                      <span className="help exact-floor">
+                        Exact rate {preview.num}/<wbr />
+                        {preview.den}
+                      </span>
+                    )}
                   </div>
                 </fieldset>
               )}

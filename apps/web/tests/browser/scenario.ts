@@ -110,6 +110,26 @@ function wireAccount(address: string) {
   )
     return packed(SYSTEM_PROGRAM, undefined, true);
   if (address === r.address) return packed(r.programAddress, encodeRegistry(r));
+  if (scenario()?.startsWith("balance-")) {
+    const mints = [...r.sources.map((s) => s.mint), r.settlementMint];
+    const index = mints.findIndex(
+      (mint) => deriveAta(params.owner, mint) === address,
+    );
+    if (index >= 0) {
+      if (index === 1) return null;
+      const data = new Uint8Array(165);
+      data.set(base58.decode(mints[index]), 0);
+      const wrongOwner = scenario() === "balance-wrong-owner" && index === 3;
+      data.set(base58.decode(wrongOwner ? params.planner : params.owner), 32);
+      new DataView(data.buffer).setBigUint64(
+        64,
+        [460000000n, 0n, 479639884n, 142000001n][index],
+        true,
+      );
+      data[108] = 1;
+      return packed(TOKEN_PROGRAM, data);
+    }
+  }
   if (address === m.address)
     return scenario() === "service-only"
       ? null
@@ -236,7 +256,11 @@ export const fixtureFetch = (async (
     a.get("authorization") !== "Bearer test-only"
   )
     return failure("Incorrect wallet identity");
-  if (mode === "offline" || mode === "cancelled")
+  if (
+    mode === "offline" ||
+    mode === "cancelled" ||
+    mode?.startsWith("balance-")
+  )
     return failure("Planner paused for this test.");
   if (wallet !== params.owner)
     return failure("No holdings in the second isolated wallet.");

@@ -163,21 +163,7 @@ export function freshSnapshot(
     !!snapshot && snapshot.fetchedAt <= now && now - snapshot.fetchedAt <= 5_000
   );
 }
-export function mandateTerms(
-  draft: Draft,
-  limits: Limits,
-  p: Portfolio,
-  now = Date.now(),
-): MandateTerms {
-  const { target, surplus } = readCash(draft);
-  ensure(
-    p.health.ready,
-    "New mandates are paused. Check service status before continuing.",
-  );
-  ensure(
-    freshReferences(p.references, now),
-    "Refresh prices to get current reference values.",
-  );
+export function saleCaps(limits: Limits, p: Portfolio) {
   const caps = three((i) => {
     if (limits[i].protected) return "0";
     const value = unitsInput(limits[i].cap, assets[i].short + " maximum sale");
@@ -195,6 +181,24 @@ export function mandateTerms(
     caps.some((c) => c !== "0"),
     "Allow a sale from at least one holding.",
   );
+  return caps;
+}
+export function mandateTerms(
+  draft: Draft,
+  limits: Limits,
+  p: Portfolio,
+  now = Date.now(),
+): MandateTerms {
+  const { target, surplus } = readCash(draft);
+  ensure(
+    p.health.ready,
+    "New mandates are paused. Check service status before continuing.",
+  );
+  ensure(
+    freshReferences(p.references, now),
+    "Refresh prices to get current reference values.",
+  );
+  const caps = saleCaps(limits, p);
   const floors = three((i) =>
     limits[i].protected
       ? { num: "0", den: "1" }

@@ -84,6 +84,49 @@ test("an external recipient survives editing, requires separate consent and rema
   );
   await expect(page.getByLabel("Recipient wallet address")).toHaveCount(0);
 });
+test("returning without a planner shows finalized balances separately from proceeds", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 760 });
+  await openTestWallet(page, "balance-offline");
+  const balances = page.getByLabel("Verified wallet balances");
+  await expect(balances.locator("dd")).toHaveText([
+    "460",
+    "0",
+    "479.639884",
+    "142.000001",
+  ]);
+  await expect(page.getByText(/Test USD includes existing cash/)).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Mandate progress" }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Compare plans" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Claim starter assets" }),
+  ).toHaveCount(0);
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await page.evaluate(() =>
+    sessionStorage.setItem("scenario", "balance-wrong-owner"),
+  );
+  await page.reload();
+  await expect(
+    page.getByText(/Couldn’t verify this wallet’s balances/),
+  ).toBeVisible();
+  await expect(balances).toHaveCount(0);
+  await expect(page.getByText("142.000001", { exact: true })).toHaveCount(0);
+  await page.evaluate(() =>
+    sessionStorage.setItem("scenario", "balance-offline"),
+  );
+  await page.getByRole("button", { name: "Retry holdings" }).click();
+  await expect(balances.locator("dd").last()).toHaveText("142.000001", {
+    timeout: 3000,
+  });
+  expect(await metric(page, "prompt")).toBeNull();
+  expect(await metric(page, "sends")).toBeNull();
+});
 test("an edited recipient is never restored over a later choice during a holdings retry", async ({
   page,
 }) => {
@@ -354,6 +397,33 @@ test("a modified transaction is rejected before any wallet prompt", async ({
     page.getByRole("button", { name: "Approve and fund" }),
   ).toHaveCount(0);
   expect(await metric(page, "prompt")).toBeNull();
+});
+test("a price refresh between clock ticks immediately replaces the stale notice", async ({
+  page,
+}) => {
+  const start = new Date("2026-12-15T19:00:00Z");
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(start.getTime() + 10_000));
+  await openTestWallet(page, "stale");
+  const notice = page.getByText(/Current benchmark prices are unavailable/);
+  await expect(notice).toBeVisible();
+  await page.clock.setSystemTime(new Date(start.getTime() + 10_750));
+  await page.evaluate(() => sessionStorage.setItem("scenario", "quoted"));
+  await page
+    .getByRole("button", { name: "Refresh", exact: true })
+    .dispatchEvent("click");
+  await expect(notice).toHaveCount(0, { timeout: 2500 });
+  await expect(
+    page.getByRole("button", { name: "Use 95% benchmark for Test A" }),
+  ).toBeEnabled();
+  await page.evaluate(() => sessionStorage.setItem("scenario", "stale"));
+  await page
+    .getByRole("button", { name: "Refresh", exact: true })
+    .dispatchEvent("click");
+  await expect(notice).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Use 95% benchmark for Test A" }),
+  ).toBeDisabled();
 });
 test("incomplete searches and stale prices never advance to review", async ({
   page,
@@ -713,6 +783,102 @@ test("a crashed pre-broadcast cancellation can be reviewed again only after fina
     page.getByRole("button", { name: "Cancel mandate" }),
   ).toBeEnabled();
   expect(await metric(page, "sends")).toBeNull();
+  expect(await metric(page, "prompt")).toBeNull();
+});
+
+test("cash surplus and vault deposits change independently and agree with review", async ({
+  page,
+}) => {
+  await openTestWallet(page, "waiting");
+  const target = page.getByLabel("Additional cash target");
+  const extra = page.getByLabel("Max surplus");
+  const summary = page.locator(".deposit-summary");
+  const maxSale = (token: string) =>
+    page.getByLabel("Max sale · Test " + token);
+  await target.fill("100");
+  await page.getByText("Complete only", { exact: true }).click();
+  await page.getByLabel("Time limit").selectOption("900");
+  await expect(extra).toHaveValue("1");
+  await expect(extra).toHaveAccessibleDescription(
+    /extra Test USD above your target/,
+  );
+  await extra.fill("40");
+  await expect(page.getByText("140 Test USD", { exact: true })).toBeVisible();
+  await expect(summary).toHaveText(
+    "On approval, you deposit 500 Test A, 500 Test B, and 500 Test C into vaults.",
+  );
+  await maxSale("A").fill("500.000001");
+  await expect(summary).toHaveCount(0);
+  for (const token of ["A", "B", "C"]) await maxSale(token).fill("40");
+  await expect(extra).toHaveValue("40");
+  await page.getByRole("button", { name: "Reset to 1%" }).click();
+  await expect(extra).toHaveValue("1");
+  await expect(page.getByText("101 Test USD", { exact: true })).toBeVisible();
+  const deposits = "40 Test A, 40 Test B, and 40 Test C";
+  await expect(summary).toContainText(deposits);
+  await page.getByRole("button", { name: "Protect Test C" }).click();
+  await expect(summary).toHaveText(
+    "On approval, you deposit 40 Test A and 40 Test B into vaults.",
+  );
+  await page.getByRole("button", { name: "Protected Test C" }).click();
+  await expect(summary).toContainText(deposits);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await checkLayout(page);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await expect(page.getByText(deposits, { exact: true })).toBeVisible();
+  await expect(page.getByText("101 Test USD", { exact: true })).toBeVisible();
+  await checkLayout(page);
+  expect(await metric(page, "prompt")).toBeNull();
+});
+
+test("a long suggested fraction stays exact through preview, editing and review", async ({
+  page,
+}) => {
+  await openTestWallet(page, "waiting");
+  const rate = page.getByLabel("Min Test USD per Test A");
+  const exact = "10000000000000000001/10000000000000000002";
+  const preview = page.getByText("≈0.999999", { exact: true });
+  await rate.fill(exact);
+  await rate.blur();
+  await expect(preview).toBeVisible();
+  await expect(rate).toHaveAccessibleDescription("≈0.999999");
+  await expect(rate).toHaveValue(exact);
+  await expect(
+    page.getByText("Exact rate " + exact, { exact: true }),
+  ).toBeVisible();
+  await checkLayout(page);
+  await page.setViewportSize({ width: 320, height: 760 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await checkLayout(page);
+  await checkAccessibility(page);
+  await rate.click();
+  await expect(preview).toBeHidden();
+  await expect(rate).toHaveValue(exact);
+  const suggest = page.getByRole("button", {
+    name: "Use 95% benchmark for Test A",
+  });
+  await rate.press("Tab");
+  await expect(suggest).toBeFocused();
+  await expect(preview).toBeVisible();
+  await suggest.press("Shift+Tab");
+  await expect(rate).toBeFocused();
+  await expect(preview).toBeHidden();
+  await expect(rate).toHaveValue(exact);
+  await rate.fill("10000000000000000001/");
+  await rate.blur();
+  await expect(preview).toHaveCount(0);
+  await expect(page.locator(".exact-floor")).toHaveCount(0);
+  await rate.fill(exact);
+  await compare(page);
+  await page.getByRole("button", { name: "Review mandate" }).click();
+  await expect(page.getByText(exact, { exact: true })).toBeVisible();
+  await checkLayout(page);
+  await page.getByRole("link", { name: "Edit request" }).click();
+  await expect(rate).toHaveValue(exact);
+  await suggest.click();
+  await expect(rate).toHaveValue("0.95");
+  await expect(preview).toHaveCount(0);
   expect(await metric(page, "prompt")).toBeNull();
 });
 

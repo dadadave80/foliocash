@@ -27,6 +27,7 @@ export function CashRequestForm({
   changeRecipient,
   busy,
   enabled,
+  deposits,
   limitHint,
   restoreCaps,
   onSubmit,
@@ -39,6 +40,7 @@ export function CashRequestForm({
   changeRecipient: (value: string | null) => void;
   busy: boolean;
   enabled: boolean;
+  deposits?: string;
   limitHint?: string;
   restoreCaps?: () => void;
   onSubmit: () => Promise<void>;
@@ -144,6 +146,7 @@ export function CashRequestForm({
               <input
                 id="surplus"
                 name="surplus"
+                aria-describedby="surplus-help"
                 type="text"
                 inputMode="decimal"
                 spellCheck={false}
@@ -197,6 +200,10 @@ export function CashRequestForm({
             </div>
           </div>
         </div>
+        <p className="help" id="surplus-help">
+          Surplus is extra Test USD above your target.
+          {owner && " Set token limits under Max sale in Wallet holdings."}
+        </p>
         {owner && (
           <div className="field">
             <div className="row between wrap">
@@ -250,6 +257,11 @@ export function CashRequestForm({
           <span>Maximum proceeds</span>
           <strong>{maximum ? units(maximum) + " Test USD" : "—"}</strong>
         </div>
+        {deposits && (
+          <p className="deposit-summary">
+            On approval, you deposit <strong>{deposits}</strong> into vaults.
+          </p>
+        )}
         {error && (
           <p role="alert" className="error-text">
             {error}

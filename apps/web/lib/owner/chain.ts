@@ -2,6 +2,7 @@ import { SYSVAR_CLOCK_PUBKEY } from "@solana/web3.js";
 import { base64 } from "@scure/base";
 import {
   AddressSchema,
+  SYSTEM_PROGRAM,
   U64Schema,
   type AccountRead,
   type DevnetConfig,
@@ -14,6 +15,7 @@ import {
   deriveAta,
   validateTokenAccount,
   verifyMandateAccount,
+  verifyRegistry,
   verifyRegistryAccount,
   verifyMandate,
 } from "@foliocash/sdk";
@@ -35,6 +37,48 @@ export type BrowserRpc = Pick<
 >;
 export const browserRpc = () => new DevnetRpc(DEVNET_HTTP);
 const clock = SYSVAR_CLOCK_PUBKEY.toBase58();
+
+// A balance is inventory, never evidence of how much a mandate raised.
+export async function readWalletTokens(
+  rpc: Pick<BrowserRpc, "assertDevnet" | "getMultipleAccounts">,
+  config: DevnetConfig,
+  owner: string,
+) {
+  await rpc.assertDevnet();
+  AddressSchema.parse(owner);
+  const r = verifyRegistry(config.registry);
+  const mints = [...r.sources.map((s) => s.mint), r.settlementMint];
+  const atas = mints.map((mint) => deriveAta(owner, mint));
+  const { accounts, contextSlot } = await rpc.getMultipleAccounts(
+    [r.address, ...atas],
+    { commitment: "finalized" },
+  );
+  const [raw, ...tokens] = accounts;
+  ensure(
+    raw &&
+      tokens.length === 4 &&
+      raw.contextSlot === contextSlot &&
+      verifyRegistryAccount(raw, r.address, r.programAddress).registryHash ===
+        r.registryHash,
+    "Couldn’t verify the devnet markets.",
+  );
+  const amounts = atas.map((address, i) => {
+    const a = tokens[i];
+    if (a === null) return "0";
+    ensure(
+      a && a.contextSlot === contextSlot && a.address === address,
+      "Incomplete devnet balance.",
+    );
+    if (a.owner === SYSTEM_PROGRAM && !a.executable && a.data.length === 0)
+      return "0";
+    return validateTokenAccount(a, {
+      address,
+      authority: owner,
+      mint: mints[i],
+    }).amount;
+  });
+  return { contextSlot, sources: three((i) => amounts[i]), cash: amounts[3] };
+}
 
 function clockTime(account: AccountRead | null, slot: string) {
   ensure(

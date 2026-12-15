@@ -62,6 +62,12 @@ export function group(value: string) {
 export function units(minor: string, decimals = 6) {
   return group(formatUnits(minor, decimals));
 }
+export function depositList(caps: Triple<string>) {
+  const parts = SOURCE_INDICES.filter((i) => caps[i] !== "0").map(
+    (i) => units(caps[i]) + " " + assets[i].short,
+  );
+  return new Intl.ListFormat("en", { type: "conjunction" }).format(parts);
+}
 export function positiveDifference(a: string, b: string) {
   const diff = BigInt(a) - BigInt(b);
   return diff > 0n ? String(diff) : "0";

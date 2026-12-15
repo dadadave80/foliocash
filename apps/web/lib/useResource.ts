@@ -1,5 +1,11 @@
 "use client";
-import { useState, useRef, useEffect, useCallback } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useCallback,
+  useLayoutEffect,
+} from "react";
 import { message } from "./draft";
 
 type Result<T> = { key: string; data: T | null; error: string | null };
@@ -67,8 +73,13 @@ export function useResource<T>(
     refresh,
   };
 }
-export function useNow() {
+export function useNow(observation?: unknown) {
   const [now, setNow] = useState(() => Date.now());
+  // A portfolio response can be newer than the last one-second tick. Resample
+  // local time before paint while retaining the strict future-price rejection.
+  useLayoutEffect(() => {
+    if (observation !== undefined) setNow(Date.now());
+  }, [observation]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);

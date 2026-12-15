@@ -7,7 +7,7 @@ import { type BuildResponse } from "@foliocash/contracts";
 import { buildReview, needsWarning } from "../lib/owner/approval";
 import { readReview, clearReview, type Review } from "../lib/review";
 import { ensure, freshReferences, message } from "../lib/draft";
-import { deadline, moment, units } from "../lib/format";
+import { deadline, depositList, moment, units } from "../lib/format";
 import { routeState } from "../lib/owner/orders";
 import { browserRpc } from "../lib/owner/chain";
 import { BrowserJournal } from "../lib/owner/journal";
@@ -190,6 +190,10 @@ function Approval({
           </div>
         )}
         <dl className="pairs">
+          <div>
+            <dt>Tokens to deposit</dt>
+            <dd>{depositList(t.caps)}</dd>
+          </div>
           <div>
             <dt>Wallet request</dt>
             <dd>

@@ -19,7 +19,7 @@ import {
 } from "@foliocash/sdk";
 import { walletBundle } from "../apps/web/tests/browser/build";
 import { readPosition } from "../apps/web/lib/owner/chain";
-import { signatureURL } from "../apps/web/lib/format";
+import { signatureURL, units } from "../apps/web/lib/format";
 import {
   origin,
   withServiceLab,
@@ -486,6 +486,15 @@ async function scenario(
       if (walletDemo) {
         await status.goto(origin + "/");
         await summary.getByText("Read directly from devnet").waitFor();
+        const walletBalances = status
+          .getByLabel("Verified wallet balances")
+          .locator("dd");
+        await walletBalances.last().waitFor();
+        assert.deepEqual(
+          await walletBalances.allTextContents(),
+          [...after.balances, after.settlement].map((amount) => units(amount)),
+        );
+        assert(await button(status, "Compare plans").isDisabled());
         assert.equal(
           await details.getAttribute("href"),
           "/mandates/" + mandate,

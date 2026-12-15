@@ -13,6 +13,7 @@ import {
   DraftSchema,
   LimitsSchema,
   initialLimits,
+  saleCaps,
   readCash,
   mandateTerms,
   message,
@@ -20,6 +21,7 @@ import {
   type Limits,
   type Draft,
 } from "../lib/draft";
+import { depositList } from "../lib/format";
 import { clearReview, prepareReview, readReview } from "../lib/review";
 import { recipientWallet } from "../lib/owner/recipient";
 import { useResource } from "../lib/useResource";
@@ -28,7 +30,7 @@ import { PageHeading, HowItWorks, Loading, Notice } from "./Common";
 import { EmptyHoldings } from "./EmptyHoldings";
 import { DirectSummary, MandateSummary } from "./MandateSummary";
 import { CashRequestForm } from "./CashRequestForm";
-import { PortfolioTable } from "./PortfolioTable";
+import { DirectHoldings, PortfolioTable } from "./PortfolioTable";
 import { PlanComparison } from "./PlanComparison";
 
 const currentDraft = (address?: string) =>
@@ -61,6 +63,7 @@ function Workspace() {
   const [recipient, setRecipient] = useState<string | null>(null);
   const [issue, setIssue] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const [balanceRetry, retryBalances] = useState(0);
   const recipientInitialized = useRef(false);
   const [comparison, setComparison] = useState<{
     plan: PlanResponse;
@@ -105,6 +108,14 @@ function Workspace() {
     limits?.every((limit) => limit.protected && limit.cap === "0");
   const canCompare =
     ready && !!p?.health.ready && !emptyWallet && !savedZeroCaps;
+  let deposits: string | undefined;
+  if (p && currentLimits && !emptyWallet) {
+    try {
+      deposits = depositList(saleCaps(currentLimits, p));
+    } catch {
+      // An incomplete or invalid edit has no deposit summary. Compare reports it.
+    }
+  }
   const limitHint = emptyWallet
     ? emptyWalletHint(p)
     : savedZeroCaps
@@ -282,11 +293,15 @@ function Workspace() {
           <section className="panel inset stack">
             <h2>Wallet holdings</h2>
             <Notice>{pQuery.error}</Notice>
+            <DirectHoldings key={balanceRetry} account={account} />
             <div className="row wrap">
               <button
                 className="btn secondary"
                 type="button"
-                onClick={pQuery.refresh}
+                onClick={() => {
+                  retryBalances((n) => n + 1);
+                  pQuery.refresh();
+                }}
               >
                 Retry holdings
               </button>
@@ -308,6 +323,7 @@ function Workspace() {
           }}
           busy={working}
           enabled={!account || canCompare}
+          deposits={deposits}
           limitHint={limitHint}
           restoreCaps={savedZeroCaps ? restoreWalletCaps : undefined}
           onSubmit={compare}
