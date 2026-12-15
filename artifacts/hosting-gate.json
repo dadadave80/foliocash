@@ -24,6 +24,23 @@
     },
     "walletAccess": false,
     "automaticSales": false,
+    "privySettings": {
+      "observedAt": "2026-12-15T21:12:54.000Z",
+      "originAllowed": false,
+      "issues": ["ORIGIN_NOT_ALLOWED"]
+    },
+    "returnCheck": {
+      "observedAt": "2026-12-15T21:19:08.000Z",
+      "reopenedBrowserAtWidthPx": 390,
+      "draftTarget": "100",
+      "draftMode": "complete_only",
+      "theme": "dark",
+      "receiptTotalMicros": "100000000",
+      "unsoldTestCMicros": "19639884",
+      "recoveryLink": "/evidence#recovery",
+      "mandatesLink": "/portfolio",
+      "signedOut": true
+    },
     "limitations": "Web preview only. Historical sale amounts, local drafts and technical evidence. No hosted wallet journey, signing, backup transfer or recurring cost measurement."
   },
   "resourceReadback": {

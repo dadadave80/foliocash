@@ -9,8 +9,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 15567,
-      "sha256": "4f0df460fdf4c327eac9258854c88983d4a6e3fa1b2acd5e587ebbe717129c9e"
+      "bytes": 15777,
+      "sha256": "d403047895fc9810c62387cf2aae51a0dc664191ada6cb20897ef3928eac5c2b"
     },
     {
       "path": "artifacts/acceptance.json",
@@ -51,6 +51,16 @@
       "path": "artifacts/demo/holdings-isolated.png",
       "bytes": 196772,
       "sha256": "ee8d355081c87b2c6215a71acab03fbfb63984d9e5b5e6dde0ae28af6b76783e"
+    },
+    {
+      "path": "artifacts/demo/home-dark.png",
+      "bytes": 699249,
+      "sha256": "163e8af4bd56a8d501c449caf278b6c12498f45f11de4236fd33e945a7b63a1a"
+    },
+    {
+      "path": "artifacts/demo/home-light.png",
+      "bytes": 768903,
+      "sha256": "507a9dc6a9173ef39a47c66c93de2eb5a24246785f63fd364c1e03fd2d6dce55"
     },
     {
       "path": "artifacts/demo/review-isolated.png",
@@ -94,8 +104,8 @@
     },
     {
       "path": "artifacts/hosting-gate.json",
-      "bytes": 35461,
-      "sha256": "766316103c87abbea32a20e1e7ce87c123835c8e0f9eac1a42c46c7a4fc92fd0"
+      "bytes": 35994,
+      "sha256": "6b1be1600f164dd65e58771a10b6382d3bbde2d677cfc436afa62104250f916f"
     },
     {
       "path": "artifacts/launch-rehearsal-local.json",
@@ -125,7 +135,7 @@
     {
       "path": "artifacts/release-manifest.json",
       "bytes": 865,
-      "sha256": "a50029eff7e540e1080bd0a3a5491ebbf0cce1ebc8d03eea7069d056db6ae21e"
+      "sha256": "c19710c770a3dd1a1f7fa36acd72120423781db2c794d1ac6b74ec2ed0e82149"
     },
     {
       "path": "artifacts/restore-local.json",
@@ -169,8 +179,8 @@
     },
     {
       "path": "docs/acceptance.md",
-      "bytes": 16449,
-      "sha256": "52e72360a5f24d3afd11cb0606480e122d9c0ba2f93de257a046a1c362244600"
+      "bytes": 16482,
+      "sha256": "825f78bc60b9b8391a906a447f8e14b36a1be75214d7635338a5b571740bd46a"
     },
     {
       "path": "docs/data-semantics.md",
@@ -204,8 +214,8 @@
     },
     {
       "path": "docs/preflight.md",
-      "bytes": 10132,
-      "sha256": "6ad678d3d80630cd80ae6578aaa4a7ecb833de4fcb7b9c105631de91ed916b5a"
+      "bytes": 10414,
+      "sha256": "74c7c77119c0f097fde65b1344a9884648bb94f3a248fe317ca0fcc8ba4ad5b2"
     },
     {
       "path": "docs/program-tests.md",
@@ -244,7 +254,7 @@
     }
   ],
   "source": {
-    "sha256": "3a4a619a2127db2cfac61b09db68003b874face2261a7d8837ad0405e9cb32ac",
+    "sha256": "0e855777e24000c6fc97629804eb0d471f039ca21032c110ef7e1098dcf8d9b4",
     "files": 445
   }
 }

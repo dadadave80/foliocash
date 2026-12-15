@@ -6,15 +6,22 @@
 
 The public preview lets you save a draft in your browser and inspect a completed sale. Sign-in, starter packs and automatic sales are paused on the hosted site. FolioCash uses Solana devnet. Its test tokens have no cash value.
 
-**One owner signature, 100 Test USD received.** In the [wallet demo](#try-the-wallet-demo), the owner funded three vaults in one transaction. The worker sold tokens across three pools and paid the wallet 44 seconds later. The Mandates screen showed the completed target and the wallet’s new balance. The demo used a local app and worker with real Solana devnet transactions. Test assets have no redemption value.
+<a href="https://foliocash.up.railway.app/#receipt">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="artifacts/demo/home-dark.png">
+    <img src="artifacts/demo/home-light.png" width="1440" alt="Open the FolioCash sale receipt. Three swaps paid 39.899505, 39.898009 and 20.202486 Test USD to one wallet.">
+  </picture>
+</a>
+
+## One approval, 100 Test USD received
+
+In the [wallet demo](#try-the-wallet-demo), the owner funded three vaults with one signature. The planner sold 40 Test A, 40 Test B and 20.360116 Test C. The wallet reached its target 44 seconds after funding. The owner could recover the unused 19.639884 Test C. This sale used a local app and worker with real Solana devnet transactions.
 
 **Both modes have executed on devnet.** The [deployment](docs/funding.md#measured-deployment-and-finalized-operator-transfer) and [market setup](artifacts/bootstrap-manifest.json) support three Raydium pools. [Four earlier sales and four expected rejections](docs/program-tests.md#finalized-devnet-execution) include an atomic three-source Complete and two rollbacks. The [independent CLI](docs/program-tests.md#separate-beneficiary-on-devnet) also paid a separate beneficiary. All eleven vaults in those earlier journeys closed.
 
-The draft works without credentials. The hosted worker is stopped. [GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Wallet prompt counts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md).
+[GitHub Actions](https://github.com/dadadave80/foliocash/actions/workflows/ci.yml) checks the application, isolated validator, Lean proofs and production images. Wallet prompt counts, hosted operation and a recording remain open in [acceptance](docs/acceptance.md). See [current progress](docs/PROGRESS.md).
 
-![Light desktop cash request, before sign-in](artifacts/demo/draft-desktop.png)
-
-[Dark mobile draft](artifacts/demo/draft-mobile.png) · [Holdings in an isolated browser test](artifacts/demo/holdings-isolated.png) · [Approval in an isolated browser test](artifacts/demo/review-isolated.png)
+[Desktop draft](artifacts/demo/draft-desktop.png) · [Mobile draft](artifacts/demo/draft-mobile.png) · [Holdings in an isolated browser test](artifacts/demo/holdings-isolated.png) · [Approval in an isolated browser test](artifacts/demo/review-isolated.png)
 
 The two signed-in previews use simulated services and a test wallet. They illustrate the review flow only.
 
