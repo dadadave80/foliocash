@@ -11,10 +11,10 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius devnet history, filtered reads and WebSocket subscriptions passed. The owner client also read public devnet. CPMM fees, rent and sponsor-confirmed CoinGecko coverage passed. Privy settings were accessible. Unsigned program and setup quotes were measured. A separate local ledger verified one transfer and all 72 interrupted and resumed upload transactions. The devnet reserve lacked funding.",
+      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. The devnet operator transfer finalized at slot 533253924. The deployment finalized at 533262030. Two devnet readers matched the approved executable, closed buffer and payer history. Market setup remains unsigned.",
       "remaining": [
-        "Required Privy methods and origins, provider allowance review and signed-in journeys",
-        "Approved devnet funding, signed launch and opening reserve coverage",
+        "Final Privy origin, provider allowance review and signed-in journeys",
+        "Signed devnet market launch and opening reserve coverage",
         "Recurring free hosting eligibility and storage"
       ]
     },
@@ -27,7 +27,7 @@
       ],
       "observed": "Local SBF sold from a mandate PDA to a separate beneficiary. The independent CLI journal contains finalized loopback transactions.",
       "remaining": [
-        "Approved deployment and finalized equivalent on registered devnet pools"
+        "Registered pools and finalized equivalent on Solana devnet"
       ]
     },
     {

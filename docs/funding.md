@@ -1,12 +1,12 @@
 # Funding a devnet launch
 
-**No live deployment or funding has been performed.** This guide separates the read-only checks from the commands that require a new, explicit devnet authorization. The infrastructure spending limit is US$0. Use dedicated test keys and free devnet funds only. Stop if any resource would cost money.
+**Both operator funding and deployment finalized on devnet. Do not repeat either operation for this launch.** Follow the [current ledger](PROGRESS.md) before using any command below. Each live step needs a separate authorization. The infrastructure spending limit is US$0. Use dedicated test keys and free devnet funds only. Stop if any resource would cost money.
 
 ## Review the amounts first
 
 Run `bun run devnet:bootstrap -- --dry-run` from the repository root. With no RPC set, the result uses the [recorded public devnet probe](../artifacts/public-devnet-probe.json). With `SOLANA_RPC_URL` set it checks genesis, reads rent and fees, and, when configured, shows current operator balances and the deployment estimate. Without a launch input the tool excludes missing relayer amounts and reports them as null.
 
-The 15 December 2026 unsigned estimate uses slot 533186461, 50 claims, a 5,000,000-lamport relayer budget and a 10,000-lamport ceiling per attempt. All amounts in this table are lamports. Refresh the [rent quotes](https://solana.com/docs/rpc/http/getminimumbalanceforrentexemption) and simulated payer debits on the selected RPC.
+The 15 December 2026 refreshed unsigned estimate uses fee configuration at slot 533262581, 50 claims, a 5,000,000-lamport relayer budget and a 10,000-lamport ceiling per attempt. All amounts in this table are lamports. Refresh the [rent quotes](https://solana.com/docs/rpc/http/getminimumbalanceforrentexemption) and simulated payer debits on the selected RPC.
 
 | Item | Calculation or included costs | Estimate |
 | --- | --- | ---: |
@@ -57,7 +57,7 @@ Use a full checkout and the [operator settings](../.env.example). Run commands f
 | Worker roles | `PLANNER_KEYPAIR_PATH`, `RELAYER_KEYPAIR_PATH`, `GRANT_TREASURY_KEYPAIR_PATH` | Reviewed input and authenticated launch budget |
 
 3. Build with `bun run build:sbf`. Inspect `target/deploy/build.json` and compare `shasum -a 256 target/deploy/foliocash.so`. Copy the public fields in [the input example](../config/launch-input.example.json) to the file selected by `FOLIOCASH_BOOTSTRAP_INPUT_PATH`. Use canonical integer strings, the exact program digest, reviewed public roles and the approved CPMM config index. Keep the proposed input private until reviewed for inclusion in the release.
-4. Run each preview independently. The funding preview and the before check exit nonzero on insufficient balances. The deployment quote and the market preview report insufficiency separately from the success of the measurement. None opens a signer. To price the actual upload, `getFeeForMessage` sends the unsigned messages, including public executable chunks, to the configured RPC.
+4. On a new launch, run each preview independently. The funding preview requires empty destinations and unused deployment addresses. The funding preview and the before check exit nonzero on insufficient balances. The deployment quote and the market preview report insufficiency separately from the success of the measurement. None opens a signer. To price the actual upload, `getFeeForMessage` sends the unsigned messages, including public executable chunks, to the configured RPC.
 
 ```sh
 bun run devnet:fund -- --dry-run
@@ -66,11 +66,11 @@ bun run devnet:deploy -- --dry-run
 bun run devnet:bootstrap -- --dry-run
 ```
 
-## Measured deployment and proposed transfer
+## Measured deployment and finalized operator transfer
 
-The 67,024-byte non-fixture build has SHA-256 `14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851`. The read at slot 533186447 matched the binary and found unused program, ProgramData and registry addresses. At 533186543 the buffer was also empty, there was no previous upload journal, and the deployment payer held zero.
+The 67,024-byte non-fixture build has SHA-256 `14aecf855fee81f78959f7542e172cc20e4a656a38b5aac84a15d50a3c310851`. At slot 533254553 the deployment payer held 350,000,000 lamports. The program, ProgramData, registry and buffer addresses were unused. No upload journal existed.
 
-| Unsigned upload quote at slot 533186493 | Lamports |
+| Unsigned upload quote at slot 533254501 | Lamports |
 | --- | ---: |
 | Program and ProgramData rent | 173,454,575 |
 | Temporary buffer rent | 173,011,675 |
@@ -78,9 +78,11 @@ The 67,024-byte non-fixture build has SHA-256 `14aecf855fee81f78959f7542e172cc20
 | Conservative gross reservation before any buffer refund | 346,836,250 |
 | Required balance including retained system rent | 347,165,850 |
 
-The largest transaction serialized to 1,232 bytes. The gross reservation intentionally counts the temporary buffer separately. The loader normally reclaims these lamports during activation. The actual payer debit must be checked in finalized history. The retained upgrade authority can replace the executable and remains a trust assumption.
+The largest transaction serialized to 1,232 bytes. The gross reservation intentionally counts the temporary buffer separately. The retained upgrade authority can replace the executable and remains a trust assumption.
 
-The proposed single funding transaction directs 350,000,000 to the deployment payer, 720,000,000 to the bootstrap payer and 500,000,000 to the liquidity authority. The quoted fee was 5,000. Maximum debit is **1,570,005,000 lamports**. At finalized slot 533186437 the test reserve held zero and needed at least **1,570,334,600** including retained rent. These transfers provision the balances used above. Do not add them to the setup costs a second time.
+The approved program activated at finalized slot 533262030. A separate audit authenticated 72 finalized messages, including the one replacement after a proven expiry. The retired write incurred no fee. The 67,024 bytes, upgrade authority, closed buffer and balances matched on both devnet endpoints. The verified gross amount was 346,836,250 against a 347,000,000-lamport cap. Activation returned 173,011,675 in buffer rent. The net debit was **173,824,575 lamports** including 370,000 in fees. The deployment payer retained 176,175,425.
+
+The single funding transaction finalized at slot 533253924 on 15 December 2026. It credited 350,000,000 to the deployment payer, 720,000,000 to the bootstrap payer and 500,000,000 to the liquidity authority. The total debit was **1,570,005,000 lamports** including a 5,000-lamport fee. The test reserve retained 3,429,995,000. The original signed bytes, signature, fee, balance changes and subsequent account balances were checked against finalized history. These transfers provision the balances used above. Do not add them to the setup costs a second time.
 
 The operator may use the [free devnet faucet](https://faucet.solana.com/) for the dedicated test reserve only. Confirm the finalized balance before proceeding. Leave program, buffer, grant treasury and relayer unused. Supplying a balance does not authorize any transfer or deployment.
 
@@ -117,19 +119,33 @@ The following check opens `.local/deploy-<program>.sqlite` read-only, without si
 bun run devnet:deploy -- --audit --sha256 "$REVIEWED_ELF_SHA256" --max-lamports 347000000
 ```
 
-Partial, failed and unknown results exit nonzero. Preserve unresolved signatures. Use a separately authorized `--resume` only with the original journal, hash, identities, fee schedule and limit. It can reconcile prior signatures, rebroadcast identical valid bytes and **sign the remaining upload steps**. Never create new signatures to replace an unresolved or expired identity.
+Partial, failed and unknown results exit nonzero. Preserve unresolved signatures. Use a separately authorized `--resume` only with the original journal, hash, identities, fee schedule and limit. It can reconcile prior signatures, rebroadcast identical valid bytes and **sign the remaining upload steps**. While a submitted message has no observed status, the deployment operator can retry its exact signed bytes up to three times within validity. A timeout never permits a fresh signature.
+
+#### Recover a proven-expired buffer write
+
+After the uploader stops, run the read-only audit and retain the original private journal and sidecars. Review the exact pending signature, previous verified slot and debit, buffer prefix and remaining balance. The audit reports `unknown` if there is no receipt. This result alone cannot authorize replacement.
+
+With explicit approval to replace the named write **and continue through activation**, set `EXPIRED_WRITE_SIGNATURE` to its recorded signature. Use the original hash and ceiling. The command permits one replacement per invocation, with up to three across the entire upload. It cannot replace an initialization, activation, failed step, prepared message or any bootstrap transaction.
+
+```sh
+bun run devnet:deploy -- --recover-write "$EXPIRED_WRITE_SIGNATURE" --sha256 "$REVIEWED_ELF_SHA256" --max-lamports 347000000
+```
+
+Both the configured RPC and the public devnet reader must report finalized height beyond expiry, invalidity at confirmed and finalized commitment, no transaction and no signature status after that height. Both must return the exact prior buffer prefix, zero tail, correct authority, unchanged payer balance, matching signature histories and unused launch targets. The public reader never receives signed transaction bytes. A stale or conflicting read stops recovery. Only the configured RPC receives the new transaction.
+
+The original bytes, signature, validity, reservation, observations and replacement identity are archived with the new prepared row in one SQLite transaction. The audit checks the archive chain, signed messages, absence of the retired signatures, fees and payer continuity. The same gross cap and original fee schedule apply. Preserve the audit and rerun the executable readback before market setup.
 
 ### 3. Bootstrap the markets and registry
 
-After the executable readback, refresh the combined estimate. The proposed limit below equals the quoted setup debit. A change requires review.
+After the executable readback, refresh the combined estimate. Compare the preview's `launchInputSha256` with the original funding receipt's `intent.launchInputSha256`. Review each role, funding amount, pool, fee, treasury and claim limit. Set `REVIEWED_LAUNCH_INPUT_SHA256` from the approved input digest. The transfer approval digest and ELF digest serve different purposes. The proposed limit below equals the quoted setup debit. A change requires review.
 
 ```sh
 set -e
 bun run devnet:bootstrap -- --dry-run
-bun run devnet:bootstrap -- --apply --max-lamports 1213492350
+bun run devnet:bootstrap -- --apply --input-sha256 "$REVIEWED_LAUNCH_INPUT_SHA256" --max-lamports 1213492350
 bun run devnet:verify-registry
 ```
 
-The setup checks the pinned CPMM and selected markets, creates the metadata and supplies, measures capacity, prefunds both treasuries, revokes minting, freezes the [lookup table](https://solana.com/developers/guides/advanced/lookup-tables) and installs the registry. The private journal is `.local/bootstrap-<program>.sqlite`. Reconcile original signatures on interruption. An authorized retry uses the same apply command, inputs, journal and limit. Never refill pools or replace a failed pool.
+The setup checks the pinned CPMM and selected markets, creates the metadata and supplies, measures capacity, prefunds both treasuries, revokes minting, freezes the [lookup table](https://solana.com/developers/guides/advanced/lookup-tables) and installs the registry. The private journal is `.local/bootstrap-<program>.sqlite`. Keep the deployment wallets dedicated. Missing launch evidence, an unexpected journal sequence or payer history, prior mint issuance or conflicting treasury use stops the affected step. During confirmation, a lost setup packet can be retried with identical signed bytes and fresh account checks. This cannot create a replacement identity. Reconcile original signatures on interruption. An authorized retry uses the same apply command, inputs, journal and limit. Never refill pools or replace a failed pool.
 
 Read back `config/devnet.json`, `config/benchmarks.json`, `config/launch-budget.json` and the signed `artifacts/bootstrap-manifest.json`. Compare every role and finalized transaction with the approved launch. Keep grants and execution paused until the signed bundle, fresh data, [worker storage and recovery](worker-runbook.md), separately bounded test journeys and [hosting gate](deployment.md) are ready. Publication requires separate authorization.

@@ -59,7 +59,9 @@ In the isolated test environment, run `bun --no-env-file run test:deployment:val
 
 The harness interrupts reconciliation after sending the first write, reads the two finalized receipts without signing, obtains a new quote and resumes the journal. The final audit compares every signed message with the expected instruction, finalized transaction bytes, fee, balance effects and strictly increasing slots. It checks the original signature sequence, activation slot, upgrade authority, drained buffer, exact ProgramData length and all executable bytes. The report retains only public test metadata. The ledger and journal are ephemeral. The checks on the saved report can establish internal consistency but cannot requery a discarded ledger.
 
-On 15 December, two runs each finalized one funding transaction and 72 upload transactions, including 70 writes. The second recorded 74 upload signatures, a maximum size of 1,232 bytes and 370,000 lamports of fees. The local program accounts cost 468,832,560 lamports. The 467,635,440-lamport buffer returned at deployment, leaving a net debit of 469,202,560. Use [current devnet estimates](funding.md#measured-deployment-and-proposed-transfer) for launch decisions.
+The updated harness also drops a signed write before delivery. It waits for finalized expiry, verifies that ordinary resume cannot replace it and tests [explicit write recovery](funding.md#recover-a-proven-expired-buffer-write). Two clients read the same disposable validator in this test. Live recovery requires two devnet endpoints. The [latest rehearsal](PROGRESS.md#local-verification-on-15-december-2026) preserved the earlier tracked report.
+
+On 15 December, two runs each finalized one funding transaction and 72 upload transactions, including 70 writes. The second recorded 74 upload signatures, a maximum size of 1,232 bytes and 370,000 lamports of fees. The local program accounts cost 468,832,560 lamports. The 467,635,440-lamport buffer returned at deployment, leaving a net debit of 469,202,560. Use [current devnet estimates](funding.md#measured-deployment-and-finalized-operator-transfer) for launch decisions.
 
 ## Build boundary
 

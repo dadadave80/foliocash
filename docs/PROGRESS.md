@@ -1,23 +1,23 @@
 # FolioCash implementation ledger
 
-**Local implementation verified at the scopes below. All nine [release gates](acceptance.md) remain blocked.** No devnet transaction was signed or submitted. No hosting, paid infrastructure, publication or submission took place. All times are UTC.
+**Operator funding and deployment finalized on devnet. Two RPC endpoints confirmed the executable and balances.** All nine [release gates](acceptance.md) remain blocked. No market bootstrap, hosting, paid infrastructure, publication or submission took place. All times are UTC.
 
 ## What unblocks the next check
 
-1. Enable Google and Solana wallet authentication in Privy and allow exactly `http://localhost:3000` for the local app. Email is enabled. The sign-in dialog loaded without the optional client ID. See [provider checks](preflight.md).
-2. Fund only the dedicated test reserve through the [free devnet faucet](https://faucet.solana.com/). Leave the other addresses empty. The [unsigned funding preview](funding.md) needs 1,570,334,600 lamports including retained rent. Check finalized balances again. Operator transfers, deployment and bootstrap each require separate approval.
-3. After a signed launch, configure the [worker and backup settings](worker-runbook.md) using the [template](../.env.example). Verify service limits and [recurring free hosting](deployment.md). The additional spending limit is US$0.
+1. Keep the completed [funding and deployment](funding.md#2-deploy-the-reviewed-executable) journals. Do not repeat either operation.
+2. Obtain separate approval for [market setup](funding.md#3-bootstrap-the-markets-and-registry) under the refreshed 1,213,492,350-lamport cap. Recheck prices and balances, then verify all 21 receipts, fixed mapping, token authorities, frozen table and registry.
+3. Local [worker and backup settings](worker-runbook.md) are prepared. Verify the signed launch before initializing the journal. Verify real wallet prompts, the final origin, service limits, off-volume recovery and [recurring free hosting](deployment.md). The additional spending limit is US$0.
 
 ## Task status
 
 | Task | Owner | Status | Evidence | Blocker | Next action |
 | --- | --- | --- | --- | --- | --- |
-| T00 preflight | Lead + provider review | blocked | [Read-only checks](preflight.md) passed for Helius, browser transport, CPMM and CoinGecko access | Privy, funding, worker storage and hosting | Repeat opening checks after configuration |
+| T00 preflight | Lead + provider review | blocked | [Provider checks](preflight.md). Six automatic checks passed at 07:11 including Privy and local backup settings | Three blocked checks and three manual reviews | Verify launch files, worker, storage, account limits and real sign-in |
 | T01 contracts | Lead | verified | [Toolchain and DTOs](toolchain-lock.md), frozen install, build, 7 Bun and 3 Rust wire tests | None locally | Keep shared vectors aligned |
 | T02 core | Core + SDK review | verified | Debug and release tests, Clippy, 20,000 arithmetic cases and 1,500 traces | Assumes one authenticated policy throughout | Recheck T13 on core changes |
 | T03 extraction | Proof | verified | [Probe](../artifacts/extraction-probe.json) at 8ca7cc1 passed two theorems, axiom audit and kernel replay | None locally | Maintain translated route |
-| T04 markets | Lead + operations review | in review | 10 dedicated identities, [unsigned release](funding.md), [local upload](../artifacts/deployment-local.json) and [21 finalized local setup transactions](../artifacts/bootstrap-local.json) | Empty reserve and separate approvals | Verify the reserve before requesting a transfer |
-| T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy and formatting | Deployed identities | Verify binary and registry readback |
+| T04 markets | Lead + operations review | in progress | 10 dedicated identities, [local upload](../artifacts/deployment-local.json), [21 finalized local setup transactions](../artifacts/bootstrap-local.json) and [devnet funding and deployment](funding.md) at slots 533253924 and 533262030 | Separate market approval | Verify opening coverage and the signed launch |
+| T05 custody | Program + SDK review | in review | 22 Mollusk tests, [25 confirmed validator transactions](../artifacts/program-local.json), reproducible SBF build, Clippy, formatting and exact executable readback | Uninitialized registry | Verify registered identities and custody on devnet |
 | T06 execution | Program + SDK review | in review | [Eight probes](../artifacts/program-local.json), six gate tests, [34 signed layouts](../artifacts/transaction-capacity.json) and two size rejections | Live pools and lookup table | Run the guarded devnet cases |
 | T07 SDK | SDK + independent review | in review | 33 tests, 806 assertions, [example builds](../examples/sdk/README.md), verified transaction bytes, fees and receipts | Live identities | Replay against signed deployment |
 | T08 references | Data + independent review | in review | 14 tests, 214 assertions, [sponsor-confirmed coverage](preflight.md) | Launch observation | Record fixed mappings and repeat coverage |
@@ -27,9 +27,15 @@
 | T12 CLI | SDK + CLI review | in review | 37 tests, [14 finalized local transactions](../artifacts/cli-local.json), stale rejection 6110, dropped response, donation return and owner exit | Funded independent roles | Verify on signed launch |
 | T13 proofs | Proof + program review | verified | [64 Lean statements](../artifacts/proof-status.json) on translated Rust at 6f216a3, 52 input hashes checked | Scoped to core, hosted CI pending | Recheck on proof input changes |
 | T14 operations | Operations + independent review | in review | [Production images](../artifacts/hosting-gate.json), worker replacement, [loopback object storage](../tools/operations/storage-loopback.test.ts) and eight local validator suites | Recurring Free usage, remote restore and hosted CI | Measure approved deployment before opening |
-| T15 acceptance | Lead + evidence review | in review | [37 indexed files and 332 source inputs](../artifacts/evidence-index.json) at d435f1a, 320 Bun tests with 10,817 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
+| T15 acceptance | Lead + evidence review | in review | [37 indexed files and 335 source inputs](../artifacts/evidence-index.json) at 1227d5e, 334 Bun tests with 11,230 assertions plus isolated storage | [G0–G8](../artifacts/acceptance.json) and publication permission | Verify live journeys and release records |
 
 ## Local verification on 15 December 2026
+
+At 07:13 the evidence checker verified the local package at 1227d5e and the full release check exited 1 with G0 through G8 blocked. The scan of 373 candidate files matched none of 20 restricted settings. All 247 local links in 17 tracked Markdown files resolved.
+
+At 07:01 and 07:07 the combined suite passed 334 tests across 48 files with 11,230 assertions. The separate storage test could not bind a listener inside the sandbox. Its loopback run passed all 38 assertions with synthetic settings. At 07:03 TypeScript passed for both revised validator suites. The temporary Agave build for these reruns used the [same loopback restrictions](program-tests.md#reproduce) and SHA-256 `9989750b06ec4bc077c099cc248b380c4d0115116588407b1290efcd165a231a`. Each validator's socket sample showed four TCP listeners and 18 UDP sockets, all on 127.0.0.1. The original tracked transcripts retain their own validator digest.
+
+At 07:04 the deployment rehearsal discarded a signed write before the local validator saw it, waited past finalized expiry, checked refusal on ordinary resume and verified the bounded replacement using two clients to one disposable ledger. The audit authenticated 72 finalized messages, 67,024 fixture bytes, buffer closure, authority and a 469,202,560-lamport fixture debit. At 07:05 the bootstrap rehearsal reconciled a lost mint reply, retried identical supply bytes after a dropped packet, verified 21 finalized transactions and reconstructed a 2,428,106,760-lamport debit under local rent. It also checked revoked authorities, capacity and a subsequent burn. These are local measurements.
 
 At 04:02 the combined suite across 47 files, typecheck, Actionlint, ShellCheck, formatting and diff checks passed. The separate storage test passed 38 assertions. The isolated launcher test exercised failure handling for that test and each of eight validator suites. The evidence checker returned `local_verified` locally and exited 1 in full release mode. The recurring budget check exited 1 with `MISSING_OR_INVALID_MEASUREMENT`.
 
@@ -55,7 +61,51 @@ The isolated storage test uses an in-memory HTTP server and Bun’s native S3 cl
 
 Re-extraction from the Rust crate used by the program, Lean 4.36.0 with warnings treated as errors, axiom audit and single-thread kernel replay passed. The [proof scope](verification.md) excludes raw account authentication, external programs, runtime and compiled binary. The web verifier suppresses the label on a correspondence, assumption or exclusion mismatch.
 
-## Read-only integration and unsigned estimates
+## Devnet and provider evidence
+
+### 15 December 2026 from 07:08 UTC
+
+The deployment finalized at slot 533262030. The read-only audit at 07:10 verified all 72 finalized transactions and the single expired predecessor. The after check matched all 67,024 bytes of the [approved executable](funding.md#measured-deployment-and-finalized-operator-transfer) and the dedicated upgrade authority. The refreshed market preview read the fee configuration at 533262581. Its launch digest matched the original funding intent and the total remained 1,213,492,350 lamports.
+
+At 07:11 the [preflight](../artifacts/preflight.json) passed six checks. It exited 1 because funding coverage, worker settings and signer checks all require the signed launch. The backup check verified only local configuration. The database was absent and the backup directory empty. The three manual reviews remain open.
+
+At 07:12 the configured and public endpoints at finalized slots 533262953 and 533262961 agreed on all 73 funding and deployment signatures, the executable, authority, closed buffer and 17 unused launch accounts. Both measured program rent of 173,454,575 lamports, 370,000 in fees, a conservative gross cost of 346,836,250 against 347,000,000 approved, and a net debit of 173,824,575. The deployment payer held 176,175,425. The original reserve, bootstrap payer and liquidity payer remained at 3,429,995,000, 720,000,000 and 500,000,000. Both fee wallets were empty.
+
+### 15 December 2026 from 07:04 UTC
+
+Five approved settings were added to the ignored local environment without changing existing settings. Checks passed for the private service secret, loopback URL, unused SQLite path, separate owner-only 32-byte backup key and empty private backup directory outside Git. No worker started and no live journal was initialized. A local backup directory cannot satisfy the off-volume release gate.
+
+The upload stopped after 62 finalized transactions with no pending row. The precise cause was unavailable from the redacted error. The separate read-only audit verified all 62 messages and one archived signature, with a cumulative debit of 173,326,675 lamports. At slot 533261339 the payer held 176,673,325 and the buffer matched exactly 58,560 bytes. Both address histories agreed. An unsigned simulation at 533261351 produced 59,520 matching bytes at 5,000 lamports. The same deployment resumed at the first unsigned step.
+
+### 15 December 2026 from 06:55 UTC
+
+The refreshed [readiness report](../artifacts/preflight.json) passed RPC, rent and fees, Analyst coverage, quota and Privy. JUP, JTO and BONK prices were 21, 14 and 14 seconds old. The command exited 1 because launch evidence, worker signers, private worker configuration and backup storage were unavailable.
+
+The recovery review found stale update, archive integrity and finality ordering issues. The operator now compares the active signature and state, checks the digest of archived writes and uses the post-expiry slot on replay and audit. A second review found no outstanding high-impact issue for this recovery. The funding, deployment and bootstrap suites passed 57 tests with 1,431 assertions. TypeScript passed. The loader test verified all 72 instruction groups, exact fixture bytes and five negative cases on each of two rent schedules.
+
+Before recovery a private SQLite snapshot passed integrity and row comparisons for the original ten steps. Both devnet readers checked expiry and absence again. The replacement write at offset 7,680 finalized at slot 533259203 with one archived predecessor. By 06:59 the journal reported 30 finalized transactions. Activation and a separate final audit were pending at that point.
+
+An independent review of the later market setup identified missing input binding and repeat issuance risks with a stale journal. The bootstrap now requires the funding intent's launch input digest, a valid journal prefix and matching payer history. It rechecks unissued mints, unused treasury destinations and original evidence.
+
+### 15 December 2026 from 06:34 UTC
+
+At 06:34 the authenticated Privy settings matched the app and exact local origin. Email, Google, Solana wallet authentication and external wallet signup were enabled. The public client returned the same methods. The app-level default for embedded Solana creation was off. [FolioCash](../apps/web/components/PrivySession.tsx) requests [creation for users without wallets](https://docs.privy.io/basics/react/advanced/automatic-wallet-creation) in the login modal. At 06:41 a clean browser showed Google and email. Registering a keyless, non-signing Wallet Standard fixture also exposed “Continue with a wallet”. No login, wallet connection, wallet creation or prompt count was tested.
+
+The funding suite passed 18 tests and 121 assertions. Ten dedicated key paths and public pins matched the reviewed launch input. The fresh unsigned preview at finalized slot 533253819 matched the approved terms. One authorized 365-byte transfer finalized at 533253924. A separate history read verified one signature and identical bytes in the sole journal entry. The reserve fell from 5,000,000,000 to 3,429,995,000 lamports including the 5,000-lamport fee. At slot 533254705 the deployment, bootstrap and liquidity authorities held 350,000,000, 720,000,000 and 500,000,000 lamports. The grant treasury and relayer remained empty. Receipts and journals stay in private local storage.
+
+The unsigned upload quote at slot 533254553 found unused accounts, no deployment journal and 350,000,000 lamports available against 347,165,850 required including retained rent. The operator authorized only the reviewed 67,024-byte executable with a 347,000,000-lamport gross cap. The deployment and bootstrap suites passed 25 tests with 897 assertions. The before check passed at slot 533255053.
+
+At 06:43 the operator stopped on write 7,680. A read-only audit verified 9 finalized messages debiting 173,061,675 lamports and returned unknown for the next signature. At 06:44 the configured and public devnet endpoints independently reported finalized heights 520261665 and 520261677, past the last valid height 520261138. Both returned an invalid blockhash, no status or transaction, matching histories and 176,938,325 remaining. Both confirmed the first 7,680 bytes, a zero tail and no executable. The operator explicitly approved continuing the same deployment with up to three proven-expired replacement writes. Each requires both checks, no fee, an unchanged buffer, a preserved journal, tests and independent review.
+
+### 15 December 2026 at 06:08 UTC
+
+The Privy settings API matched the configured app and the exact origin `http://localhost:3000`. Email and external wallet signup were enabled. Embedded wallet creation was limited to users without wallets. Both the authenticated settings and the public configuration received by a fresh Chromium profile reported `google_oauth=false` and `solana_wallet_auth=false`. A Google button was visible. No sign-in, wallet connection or settings edit was attempted.
+
+The funding dry run read 5,000,000,000 lamports at finalized slot 533247067. All three recipients, the grant treasury and relayer had zero balances. The program, ProgramData, registry and buffer were unused. The operator identities and approval digest matched the prior preview. No funding journal existed.
+
+The 365-byte, one-signer simulation at slot 533247073 used an empty signature slot and disabled signature verification. It projected payments of 350,000,000, 720,000,000 and 500,000,000 lamports to the deployment, bootstrap and liquidity authorities. The quoted fee was 5,000 lamports. The debit limit is 1,570,005,000, leaving 3,429,995,000 lamports at that quote. An independent read at slot 533247074 confirmed unchanged balances. No transaction was signed or broadcast.
+
+### Earlier observations on 15 December 2026
 
 - At 03:18, Helius returned filtered results at slot 533204413 and acknowledged subscriptions at 533204422. Both configured worker transports used Helius. The browser separately made six successful public devnet reads. A duplicate subscription ID bug was fixed. At 03:49, `bun tools/probe-worker.ts --read-only` verified distinct acknowledgments of 1, 11, 11 and 1, a 7.389-second reconnect and all four sockets closing. No push from a deployed mandate was verified.
 - The sponsor-issued Analyst key reported the plan as `Other`, with 500,000 monthly credits and 500 requests per minute. JUP, JTO and BONK prices were 17, 7 and 7 seconds old at 03:18. The earlier research check returned three pools and 24 hourly candles per asset. The configured Privy dialog preserved a 317.001 draft. No login or live wallet approval was tested.

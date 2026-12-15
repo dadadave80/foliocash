@@ -2,7 +2,7 @@
 
 Raise a specific amount of **additional Test USD** from a Solana devnet portfolio. Choose what can be sold, protect the rest, and review the maximum quantity, minimum rate, recipient, expiry and surplus before funding one mandate. Each fill has a receipt. The owner can cancel and recover unsold inventory independently.
 
-**Local implementation, release blocked.** No live FolioCash deployment, public app, hosted CI run or video is attested here. The production app accepts devnet only. Its signed-out draft works without credentials. Real balances, starter grants, quotes and signing require the configured services and a verified launch. Test assets have no redemption value. See [acceptance](docs/acceptance.md) and the [implementation ledger](docs/PROGRESS.md).
+**Program deployed on Solana devnet. Market setup and release remain blocked.** The [deployment audit](docs/funding.md#measured-deployment-and-finalized-operator-transfer) verified 72 finalized transactions and the approved executable. Public access, hosted CI and the video remain unverified. The production app accepts devnet only. Its signed-out draft works without credentials. Real balances, starter grants, quotes and signing require the configured services and a verified launch. Test assets have no redemption value. See [acceptance](docs/acceptance.md) and the [implementation ledger](docs/PROGRESS.md).
 
 ![Light desktop cash request, before sign-in](artifacts/demo/draft-desktop.png)
 

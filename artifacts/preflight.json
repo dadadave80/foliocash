@@ -1,19 +1,19 @@
 {
-  "checkedAt": "2026-12-15T03:18:15.001Z",
+  "checkedAt": "2026-12-15T07:11:18.774Z",
   "scope": "Read-only readiness. Account reviews and release gates remain separate.",
   "gates": [
     {
       "gate": "rpc",
       "status": "passed",
       "evidence": {
-        "at": "2026-12-15T03:18:10.133Z",
+        "at": "2026-12-15T07:11:13.595Z",
         "genesisHash": "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
-        "slot": "533204411",
-        "wsSlot": "533204422",
+        "slot": "533262699",
+        "wsSlot": "533262710",
         "transactionRead": true,
         "workerReads": {
-          "configSlot": "533204412",
-          "programAccountsSlot": "533204413",
+          "configSlot": "533262701",
+          "programAccountsSlot": "533262703",
           "filteredRead": true,
           "programSubscription": true,
           "accountSubscription": true
@@ -25,7 +25,7 @@
       "status": "passed",
       "evidence": {
         "costs": {
-          "contextSlot": "533204421",
+          "contextSlot": "533262711",
           "baseFee": "5000",
           "mint": "540750",
           "ata": "754475",
@@ -43,7 +43,7 @@
         "config": {
           "address": "5MxLgy9oPdTC3YgkiePHqr3EoCRD9uLVYRQS2ANAs7wy",
           "feeAccount": "3oE58BKVt8KuYkGxx8zBojugnymWmBiyafWgMrnb6eYy",
-          "contextSlot": "533204431",
+          "contextSlot": "533262720",
           "index": 0,
           "createPoolFee": "150000000",
           "tradeFeeRate": "2500",
@@ -62,20 +62,20 @@
         "coverage": [
           {
             "referenceMint": "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
-            "providerUpdatedAt": 1797304677,
-            "fetchedAt": 1797304694107,
+            "providerUpdatedAt": 1797318655,
+            "fetchedAt": 1797318677778,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           },
           {
             "referenceMint": "jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL",
-            "providerUpdatedAt": 1797304687,
-            "fetchedAt": 1797304694107,
+            "providerUpdatedAt": 1797318670,
+            "fetchedAt": 1797318677778,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           },
           {
             "referenceMint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
-            "providerUpdatedAt": 1797304687,
-            "fetchedAt": 1797304694107,
+            "providerUpdatedAt": 1797318670,
+            "fetchedAt": 1797318677778,
             "endpoint": "https://pro-api.coingecko.com/api/v3/simple/token_price/solana"
           }
         ]
@@ -89,20 +89,18 @@
         "accessSource": "operator-confirmed-long-tail-2026",
         "rate_limit_request_per_minute": "500",
         "monthly_call_credit": "500000",
-        "current_remaining_monthly_calls": "499979"
+        "current_remaining_monthly_calls": "499975"
       }
     },
     {
       "gate": "privy",
-      "status": "blocked",
-      "action": "Check app identifier, exact allowed origin, Solana wallets, Google and email.",
+      "status": "passed",
       "evidence": {
-        "reason": "PRIVY_SETTINGS",
-        "issues": [
-          "GOOGLE_OAUTH_DISABLED",
-          "SOLANA_WALLET_AUTH_DISABLED",
-          "ORIGIN_NOT_ALLOWED"
-        ]
+        "origin": "http://localhost:3000",
+        "email": true,
+        "google": true,
+        "solana": true,
+        "embeddedSetting": "off"
       }
     },
     {
@@ -116,13 +114,10 @@
     {
       "gate": "worker_settings",
       "status": "blocked",
-      "missing": [
-        "WORKER_SHARED_SECRET",
-        "WORKER_INTERNAL_URL",
-        "DATABASE_PATH",
-        "FOLIOCASH_BACKUP_KEY_PATH"
-      ],
-      "action": "Check the private service, RPC quota, unused journal and signing marker against the signed launch with the worker stopped."
+      "action": "Check the private service, RPC quota, unused journal and signing marker against the signed launch with the worker stopped.",
+      "evidence": {
+        "reason": "LAUNCH_BUNDLE_UNAVAILABLE_OR_INVALID"
+      }
     },
     {
       "gate": "worker_signers",
@@ -134,11 +129,11 @@
     },
     {
       "gate": "backup_settings",
-      "status": "blocked",
-      "missing": [
-        "FOLIOCASH_BACKUP_KEY_PATH"
-      ],
-      "action": "Check the backup key and destination. Production requires off-volume storage and a separate restore rehearsal."
+      "status": "passed",
+      "evidence": {
+        "offVolume": false,
+        "writeReadback": "not_checked"
+      }
     },
     {
       "gate": "rpc_and_privy_allowances",
