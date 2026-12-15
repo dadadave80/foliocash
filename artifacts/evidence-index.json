@@ -94,8 +94,8 @@
     },
     {
       "path": "artifacts/hosting-gate.json",
-      "bytes": 29346,
-      "sha256": "75d8e1df09d30ddaec6a1781c7833f835b382051dd3bedfd74c06ee28980f6cc"
+      "bytes": 31183,
+      "sha256": "b944fe29ed2fd7bf8de667071aa5da44ec5528a84b39aec3a7da9c3191a3c2c7"
     },
     {
       "path": "artifacts/launch-rehearsal-local.json",
@@ -184,8 +184,8 @@
     },
     {
       "path": "docs/deployment.md",
-      "bytes": 62600,
-      "sha256": "d774766506bce21c14fbd8026bea6cb2897ae562a8dd9119a3c086e559582233"
+      "bytes": 62786,
+      "sha256": "175e8b73bf4d93b02d886d58435d3f2c56088e086796558910979de5e253b351"
     },
     {
       "path": "docs/funding.md",
@@ -204,8 +204,8 @@
     },
     {
       "path": "docs/preflight.md",
-      "bytes": 9176,
-      "sha256": "d70c23d4c3642dc8d2f7e934ccf824049ec0d68ff3312c27140769c49b874893"
+      "bytes": 9550,
+      "sha256": "e5296677c54f58432005e996697fbc2fbcad5d57c1687a826a6b6f181e7da072"
     },
     {
       "path": "docs/program-tests.md",

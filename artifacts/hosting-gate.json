@@ -6,7 +6,7 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T17:23:17.000Z",
+    "observedAt": "2026-12-15T17:37:33.000Z",
     "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
     "plan": "free",
     "currentBillUsd": "0",
@@ -253,10 +253,11 @@
   "manualReleaseWorkflow": "not_run",
   "unverified": [
     "Branch protection and reviewed environments for trusted reads and deployment",
-    "Recurring allowance, stopping at included usage and outbound network access",
+    "Recurring allowance and stopping at included usage",
     "Representative production bursts, browser-closed progress, metered resource usage and quota",
     "Private worker link, Privy origins, WebSocket reconnect and health on hosted services",
-    "Real journal recovery and retention, migration rollback, redeploy and reconciliation on the provider"
+    "Real journal recovery and retention, migration rollback, redeploy and reconciliation on the provider",
+    "Worker access to the backup bucket after sealing its secret"
   ],
   "storageProbe": {
     "observedAt": "2026-12-15T11:57:38.000Z",
@@ -594,7 +595,7 @@
     "manualWorkflowsRun": false
   },
   "providerCheck": {
-    "status": "blocked",
+    "status": "verified",
     "privateService": true,
     "restarts": false,
     "priorRedeployment": {
@@ -666,9 +667,59 @@
           "explicitReapproval": true,
           "verifiedNewDeployment": true
         }
+      },
+      {
+        "createdAt": "2026-12-15T17:36:48.045Z",
+        "receiptAt": "2026-12-15T17:37:15.222Z",
+        "reportedAt": "2026-12-15T17:37:37.263Z",
+        "status": "providers_checked",
+        "providerStatus": "SUCCESS",
+        "stopped": true,
+        "contextSha256": "17ba83d8a62ed0a07dd79c0e2c212184dc7dbf40cb91f7d838d4d234cf479b9a",
+        "codeSha256": "31faab35e49171a752f3bea5859962e7520ebe442e7edf081c438c2f98e985bf",
+        "inputSha256": "8fd84fa2a9511aa3358627b6d7e3c71c65841fb66e94a592259830a62498d437",
+        "bytes": 296270,
+        "observedOutboundFlows": 0,
+        "observedDnsLookups": 4,
+        "dnsByProvider": {
+          "helius": 2,
+          "coingecko": 2,
+          "other": 0
+        },
+        "telemetryThrough": "2026-12-15T17:38:28.000Z",
+        "sourceCommit": "af41e46efb6da1439a3e5aa785d8072da4439955",
+        "installationTargetMatched": true,
+        "inputMatched": true,
+        "matchingReceipts": 1,
+        "registrySlot": "533419328",
+        "scanSlot": "533419328",
+        "wsSlot": "533419332",
+        "historySlot": "533268736",
+        "subscriptions": 12,
+        "plannerScanEmpty": true,
+        "sponsoredAllowance": true,
+        "prices": [
+          {
+            "symbol": "JUP",
+            "providerUpdatedAt": 1797356219,
+            "fetchedAt": 1797356234226
+          },
+          {
+            "symbol": "JTO",
+            "providerUpdatedAt": 1797356219,
+            "fetchedAt": 1797356234226
+          },
+          {
+            "symbol": "BONK",
+            "providerUpdatedAt": 1797356231,
+            "fetchedAt": 1797356234226
+          }
+        ],
+        "rpcReads": 4,
+        "priceServiceReads": 2
       }
     ],
-    "limitations": "Three checks stopped before provider or bucket requests. The last two rejected empty settings before credential validation. The diagnostic identified one blank runtime field in a separate job. It cannot establish the exact environment of a past or future job."
+    "limitations": "One bounded check verified provider reads and subscription acknowledgments. The receipt supplies request counts. Railway recorded four DNS lookups and no flow rows in this window. The flow log cannot establish request counts. No bucket request, signed action, long-running service, account event, reconnect or recurring cost was tested by this job."
   },
   "emptySettingsDiagnostic": {
     "createdAt": "2026-12-15T17:22:32.544Z",
