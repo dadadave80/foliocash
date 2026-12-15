@@ -59,6 +59,7 @@ function Workspace() {
   const { ready, account, delayed } = useWallet();
   const router = useRouter();
   const [draft, setDraft] = useState<Draft>(defaults);
+  const [draftReady, setDraftReady] = useState(false);
   const [limits, setLimits] = useState<Limits | null>(null);
   const [recipient, setRecipient] = useState<string | null>(null);
   const [issue, setIssue] = useState<string | null>(null);
@@ -157,6 +158,9 @@ function Workspace() {
     } catch {
       /* An unsigned draft is optional. */
     }
+    // Before hydration a native form submission would put the cash terms in the URL.
+    // Allow edits only once the saved draft (if any) has been restored.
+    setDraftReady(true);
   }, [account?.address]);
   useEffect(() => {
     if (!key) return;
@@ -313,6 +317,7 @@ function Workspace() {
         )}
         <CashRequestForm
           draft={draft}
+          draftReady={draftReady}
           update={change}
           owner={account?.address}
           recipient={recipient}

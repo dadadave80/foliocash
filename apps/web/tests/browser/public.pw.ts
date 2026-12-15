@@ -10,6 +10,66 @@ test.describe("Next.js without a configured identity or deployment", () => {
         : route.abort(),
     );
   });
+  test("cash terms stay out of the URL while the planner loads", async ({
+    page,
+  }) => {
+    let releaseScripts!: () => void;
+    const held = new Promise<void>((resolve) => {
+      releaseScripts = resolve;
+    });
+    await page.route(/\/_next\/static\/.*\.js(?:\?.*)?$/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const target = page.getByLabel("Additional cash target");
+    const save = page.getByRole("button", { name: "Save draft" });
+    try {
+      await page.goto("/planner", { waitUntil: "commit" });
+      await expect(target).toBeVisible();
+      await expect(target).toBeDisabled();
+      await expect(save).toBeDisabled();
+      const fields = await page
+        .getByRole("form", { name: "Cash request" })
+        .evaluate((form) => [...new FormData(form as HTMLFormElement).keys()]);
+      expect(fields).toEqual([]);
+    } finally {
+      releaseScripts();
+    }
+    await expect(target).toBeEditable();
+    await target.fill("100");
+    await page.getByText("Complete only", { exact: true }).click();
+    await expect(page.getByLabel("Max surplus")).toHaveValue("1");
+    await save.click();
+    await expect(
+      page.getByRole("button", { name: "Draft saved" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/planner$/);
+    await page.reload();
+    await expect(target).toHaveValue("100");
+    await expect(
+      page.getByRole("radio", { name: "Complete only" }),
+    ).toBeChecked();
+  });
+  test("blocked storage still lets visitors edit a draft and explains a failed save", async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new DOMException("Storage blocked", "SecurityError");
+        },
+      });
+    });
+    await page.goto("/planner");
+    const target = page.getByLabel("Additional cash target");
+    await target.fill("50");
+    await page.getByRole("button", { name: "Save draft" }).click();
+    await expect(page.getByRole("main").getByRole("alert")).toContainText(
+      "Your browser blocked local storage",
+    );
+    await expect(target).toHaveValue("50");
+    await expect(page).toHaveURL(/\/planner$/);
+  });
   test("a visitor can save exact cash terms, inspect help, reopen a draft and switch themes", async ({
     page,
   }) => {

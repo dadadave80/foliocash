@@ -22,6 +22,7 @@ import { useWallet } from "./PrivyProvider";
 
 export function CashRequestForm({
   draft,
+  draftReady,
   update,
   owner,
   recipient,
@@ -35,6 +36,7 @@ export function CashRequestForm({
   error,
 }: {
   draft: Draft;
+  draftReady: boolean;
   update: (d: Draft) => void;
   owner?: string;
   recipient: string | null;
@@ -48,6 +50,7 @@ export function CashRequestForm({
   error: string | null;
 }) {
   const signedIn = !!owner;
+  const disabled = !draftReady || busy;
   const { configured } = useWallet();
   const [saved, setSaved] = useState<"saved" | "error" | "deleted" | null>(
     null,
@@ -83,7 +86,7 @@ export function CashRequestForm({
         <h2>Cash request</h2>
         <span className="draft-tag">Draft</span>
       </div>
-      <fieldset disabled={busy}>
+      <fieldset disabled={disabled}>
         <div className="field">
           <label htmlFor="target">Additional cash target</label>
           <div
@@ -278,7 +281,7 @@ export function CashRequestForm({
         <button
           type="submit"
           className="btn primary wide"
-          disabled={busy || !enabled}
+          disabled={disabled || !enabled}
           aria-describedby={signedIn ? "request-help" : undefined}
         >
           {signedIn ? (
@@ -336,7 +339,7 @@ export function CashRequestForm({
           <button
             type="button"
             className="btn secondary small"
-            disabled={busy}
+            disabled={disabled}
             onClick={restoreCaps}
           >
             Use wallet balances as caps
