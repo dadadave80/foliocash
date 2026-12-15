@@ -20,6 +20,7 @@ import {
 import { walletBundle } from "../apps/web/tests/browser/build";
 import { readPosition } from "../apps/web/lib/owner/chain";
 import { signatureURL, units } from "../apps/web/lib/format";
+import { amount6 } from "../apps/web/lib/requestFormat";
 import {
   origin,
   withServiceLab,
@@ -367,7 +368,7 @@ async function scenario(
       assert.deepEqual(ui.delivered, ui.signed);
       if (walletDemo) {
         await draft
-          .getByText(/Funding confirmed. You can close your browser/)
+          .getByText(/You can close this tab/)
           .waitFor({ timeout: 45000 });
         await draft.screenshot({
           path: join(captures!, mode + "-confirmed.png"),
@@ -446,8 +447,8 @@ async function scenario(
       await details.click();
       await status.waitForURL("**/mandates/" + mandate);
       const activity = status
-        .locator(".activity-item")
-        .filter({ hasText: "Fund mandate" });
+        .locator(".request-timeline li")
+        .filter({ hasText: "You approved and funded the request" });
       await activity.locator('a[title="' + ui.signed[0] + '"]').waitFor();
       assert.equal(
         await activity
@@ -455,7 +456,34 @@ async function scenario(
           .getAttribute("href"),
         signatureURL(ui.signed[0]),
       );
-      await button(status, "Verify receipt on devnet").click();
+      const credit = patient ? "99.748010" : "700.000000";
+      const checkSale = async () => {
+        const link = status.locator(
+          '.request-timeline a[title="' + receipt.signature + '"]',
+        );
+        await link.waitFor();
+        assert.equal(await link.count(), 1);
+        assert.equal(
+          await link.getAttribute("href"),
+          signatureURL(receipt.signature),
+        );
+        assert.equal(
+          await status.locator(".request-sales tfoot td").nth(1).textContent(),
+          credit,
+        );
+        const sourceCredits = await status
+          .locator(".request-sales tbody td:nth-child(3)")
+          .allTextContents();
+        assert.deepEqual(
+          sourceCredits,
+          SOURCE_INDICES.map((i) => {
+            const leg = receipt.legs.find((l) => l.sourceIndex === i);
+            return leg ? amount6(leg.credit) : "–";
+          }),
+        );
+      };
+      await checkSale();
+      await button(status, "Verify receipt").click();
       await status
         .getByText("Receipt checked against devnet history")
         .waitFor();
@@ -464,22 +492,14 @@ async function scenario(
           path: join(captures, mode + "-receipt.png"),
           fullPage: true,
         });
-      const credit = patient
-        ? "+99.74801 Test USD received"
-        : "+700 Test USD received";
       if (walletDemo) {
+        await button(status, "Technical details").click();
         await button(status, "Check sales directly on devnet").click();
         await status.getByText("Finalized sales verified on devnet").waitFor();
-        assert.equal(
-          await status.getByText(credit, { exact: true }).count(),
-          1,
-        );
-        await button(status, "Show planner attempts").click();
-        await button(status, "Verify receipt on devnet").waitFor();
-        assert.equal(
-          await status.getByText(credit, { exact: true }).count(),
-          1,
-        );
+        await checkSale();
+        await button(status, "Show planner history").click();
+        await button(status, "Verify receipt").waitFor();
+        await checkSale();
       }
       await lab.stop();
       lab.stale = true;
@@ -510,27 +530,13 @@ async function scenario(
         await details.click();
         await status.waitForURL("**/mandates/" + mandate);
       } else await status.reload();
-      await status
-        .getByText("Check cash receipts and recover funds directly", {
-          exact: false,
-        })
-        .first()
-        .waitFor();
       {
-        await button(status, "Check sales directly on devnet").click();
-        const direct = status.getByRole("region", {
-          name: "Verified devnet sales",
-        });
-        await direct.getByText("Finalized sales verified on devnet").waitFor();
-        await direct.getByText(credit, { exact: true }).waitFor();
-        assert.equal(
-          await status.getByText(credit, { exact: true }).count(),
-          1,
-        );
-        assert.equal(
-          await direct.getByRole("link").getAttribute("href"),
-          signatureURL(receipt.signature),
-        );
+        await status
+          .getByText(/Verify the receipt to see the sale breakdown/)
+          .waitFor();
+        await button(status, "Verify receipt").click();
+        await status.getByText("Finalized sales verified on devnet").waitFor();
+        await checkSale();
         assert.equal(ui.signed.length, 1);
         if (captures)
           await status.screenshot({
@@ -544,7 +550,7 @@ async function scenario(
         );
       }
       if (patient) {
-        await button(status, "Cancel mandate").click();
+        await button(status, "Stop here and take back the rest").click();
         await button(status, "Confirm cancellation").click();
       }
       for (const i of SOURCE_INDICES) {
@@ -555,12 +561,21 @@ async function scenario(
           registry.sources[i].mint,
           receipt.slot,
         );
-        const recovery =
-          amount === 0n
+        // Cancellation returns to the existing cancelled request page.
+        const recovery = patient
+          ? amount === 0n
             ? "Close empty vault for " + assets[i]
-            : "Recover " + units(String(amount)) + " " + assets[i];
+            : "Recover " + units(String(amount)) + " " + assets[i]
+          : amount === 0n
+            ? "Close vault for " + assets[i]
+            : "Return " + amount6(String(amount)) + " " + assets[i];
         await button(status, recovery).click();
-        await button(status, "Recover and close vault").click();
+        await button(
+          status,
+          patient
+            ? "Recover and close vault"
+            : "Return to wallet and close vault",
+        ).click();
         await status.getByRole("dialog").waitFor({ state: "hidden" });
       }
       const count = patient ? 3 : 4;
@@ -684,7 +699,7 @@ if (import.meta.main) {
   const source = await walletBundle("validator");
   const css = (
     await Promise.all(
-      ["globals", "workspace"].map((p) =>
+      ["globals", "workspace", "request"].map((p) =>
         Bun.file("apps/web/app/" + p + ".css").text(),
       ),
     )

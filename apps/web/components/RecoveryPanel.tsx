@@ -18,19 +18,15 @@ import { message } from "../lib/draft";
 import { Address, Dialog } from "./Shell";
 import { Notice, SourceName } from "./Common";
 
-export function RecoveryPanel({
-  account,
-  position,
-  config,
-  entries,
-  refresh,
-}: {
-  account: Account;
-  position: ChainPosition;
-  config: DevnetConfig;
-  entries: Entry[];
-  refresh: () => void;
-}) {
+// Keep the controller in LiveMandate. A changing receipt or a transition
+// to a different layout cannot interrupt an open wallet confirmation.
+export function useReturnActions(
+  account: Account,
+  config: DevnetConfig,
+  address: string,
+  refresh: () => void,
+  modern: boolean,
+) {
   const [order, set] = useState<Order | null>(null),
     [issue, setIssue] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
@@ -41,12 +37,6 @@ export function RecoveryPanel({
       mounted.current = false;
     };
   }, []);
-  const { mandate: m, unixTimestamp, vaults } = position;
-  const active = phase(m, unixTimestamp) === "active";
-  const cancelPending = entries.some(
-    (e) => e.action.kind === "cancel" && unresolved(e),
-  );
-  const available = vaults.some((v) => v !== null);
   async function prepare(index?: SourceIndex) {
     if (busy) return;
     setBusy(true);
@@ -57,7 +47,7 @@ export function RecoveryPanel({
           browserRpc(),
           config,
           account.address,
-          m.address,
+          address,
           index,
         ),
       );
@@ -65,7 +55,7 @@ export function RecoveryPanel({
       setIssue(
         message(
           e,
-          "The transaction couldn’t be prepared. Check devnet and refresh this mandate.",
+          "The transaction couldn’t be prepared. Check devnet and refresh the page.",
         ),
       );
     } finally {
@@ -86,17 +76,130 @@ export function RecoveryPanel({
       set(null);
       refresh();
     } catch (e) {
-      setIssue(
-        message(
-          e,
-          "Check Wallet activity for the original signature before retrying.",
-        ),
-      );
+      setIssue(message(e, "Check the original signature before retrying."));
     } finally {
       setBusy(false);
     }
   }
+
   const a = order?.action;
+  const dialog = order && a && a.kind !== "create" && (
+    <Dialog
+      title={
+        a.kind === "cancel"
+          ? "Cancel this request?"
+          : "Return " + assets[a.index].short + " to your wallet?"
+      }
+      close={() => {
+        if (!busy) {
+          set(null);
+          setIssue(null);
+        }
+      }}
+    >
+      <div className="stack">
+        {a.kind === "cancel" ? (
+          <p>
+            This stops further sales after cancellation confirms. It does not
+            reverse past receipts. You’ll return each vault balance in a
+            separate wallet transaction.
+          </p>
+        ) : (
+          <p>
+            Your vault currently holds {units(a.amount)} {assets[a.index].short}
+            . The entire balance at execution returns to your wallet and the
+            empty vault closes.
+          </p>
+        )}
+        <dl className="pairs">
+          <div>
+            <dt>Request</dt>
+            <dd>
+              <Address full value={a.mandate.address} label="request" />
+            </dd>
+          </div>
+          <div>
+            <dt>Owner</dt>
+            <dd>
+              <Address full value={a.mandate.owner} label="owner" />
+            </dd>
+          </div>
+          {a.kind === "recover" && (
+            <div>
+              <dt>Destination</dt>
+              <dd>
+                <Address
+                  full
+                  value={deriveAta(
+                    a.mandate.owner,
+                    a.registry.sources[a.index].mint,
+                  )}
+                  label="return destination"
+                />
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Network fee</dt>
+            <dd>{units(order.feeLamports, 9)} devnet SOL</dd>
+          </div>
+          {a.kind === "recover" && (
+            <div>
+              <dt>With a new token account</dt>
+              <dd>Up to {units(order.maximumDebitLamports, 9)} devnet SOL</dd>
+            </div>
+          )}
+        </dl>
+        {issue && <Notice tone="danger">{issue}</Notice>}
+        <button
+          type="button"
+          className="btn primary wide"
+          disabled={busy}
+          onClick={() => send(order)}
+        >
+          {busy
+            ? "Waiting for wallet…"
+            : a.kind === "cancel"
+              ? "Confirm cancellation"
+              : modern
+                ? "Return to wallet and close vault"
+                : "Recover and close vault"}
+        </button>
+        <button
+          className="btn bare"
+          type="button"
+          onClick={() => {
+            set(null);
+            setIssue(null);
+          }}
+          disabled={busy}
+        >
+          Go back
+        </button>
+      </div>
+    </Dialog>
+  );
+  return { busy, prepare, dialog, issue: !order && issue };
+}
+export type ReturnActions = ReturnType<typeof useReturnActions>;
+
+export function RecoveryPanel({
+  position,
+  entries,
+  actions,
+}: {
+  position: ChainPosition;
+  entries: Entry[];
+  actions: ReturnActions;
+}) {
+  const { busy, prepare } = actions;
+  const { mandate: m, unixTimestamp, vaults } = position;
+  const active = phase(m, unixTimestamp) === "active";
+  const cancelPending = entries.some(
+    (e) => e.action.kind === "cancel" && unresolved(e),
+  );
+  const available = vaults.some((v) => v !== null);
+
   return (
     <section className="panel inset stack">
       <h2>Owner recovery</h2>
@@ -158,7 +261,6 @@ export function RecoveryPanel({
           );
         })
       )}
-      {!order && issue && <Notice tone="danger">{issue}</Notice>}
       <p className="help">
         Your wallet can act directly on Solana devnet even when the planner,
         CoinGecko or the pools are unavailable.
@@ -166,102 +268,6 @@ export function RecoveryPanel({
       <Link href="/evidence#recovery" className="text-link">
         CLI recovery instructions <ArrowUpRight />
       </Link>
-      {order && a && a.kind !== "create" && (
-        <Dialog
-          title={
-            a.kind === "cancel"
-              ? "Cancel this mandate?"
-              : "Recover " + assets[a.index].short + "?"
-          }
-          close={() => {
-            if (!busy) {
-              set(null);
-              setIssue(null);
-            }
-          }}
-        >
-          <div className="stack">
-            {a.kind === "cancel" ? (
-              <p>
-                This stops further sales after cancellation confirms. It does
-                not reverse past receipts. You’ll return each vault balance in a
-                separate wallet transaction.
-              </p>
-            ) : (
-              <p>
-                Your vault currently holds {units(a.amount)}{" "}
-                {assets[a.index].short}. The entire balance at execution returns
-                to your wallet and the empty vault closes.
-              </p>
-            )}
-            <dl className="pairs">
-              <div>
-                <dt>Mandate</dt>
-                <dd>
-                  <Address full value={m.address} label="mandate" />
-                </dd>
-              </div>
-              <div>
-                <dt>Owner</dt>
-                <dd>
-                  <Address full value={m.owner} label="owner" />
-                </dd>
-              </div>
-              {a.kind === "recover" && (
-                <div>
-                  <dt>Destination</dt>
-                  <dd>
-                    <Address
-                      full
-                      value={deriveAta(
-                        m.owner,
-                        a.registry.sources[a.index].mint,
-                      )}
-                      label="recovery destination"
-                    />
-                  </dd>
-                </div>
-              )}
-              <div>
-                <dt>Network fee</dt>
-                <dd>{units(order.feeLamports, 9)} devnet SOL</dd>
-              </div>
-              {a.kind === "recover" && (
-                <div>
-                  <dt>With a new token account</dt>
-                  <dd>
-                    Up to {units(order.maximumDebitLamports, 9)} devnet SOL
-                  </dd>
-                </div>
-              )}
-            </dl>
-            {issue && <Notice tone="danger">{issue}</Notice>}
-            <button
-              type="button"
-              className="btn primary wide"
-              disabled={busy}
-              onClick={() => send(order)}
-            >
-              {busy
-                ? "Waiting for wallet…"
-                : a.kind === "cancel"
-                  ? "Confirm cancellation"
-                  : "Recover and close vault"}
-            </button>
-            <button
-              className="btn bare"
-              type="button"
-              onClick={() => {
-                set(null);
-                setIssue(null);
-              }}
-              disabled={busy}
-            >
-              Go back
-            </button>
-          </div>
-        </Dialog>
-      )}
     </section>
   );
 }

@@ -131,12 +131,14 @@ test("wallet-only mode reads balances and mandates and saves drafts without the 
   await checkLayout(page);
   await page.getByRole("link", { name: "Find mandates on devnet" }).click();
   await page.locator(".record-link").click();
-  const vaults = page.getByRole("region", { name: "Vault balances" });
+  const vaults = page
+    .getByRole("region", { name: "Sold by token" })
+    .locator("tbody");
   await expect(vaults.getByRole("rowheader")).toHaveCount(3);
   await expect(vaults).toContainText("500.000001");
   await expect(
     page.getByRole("button", {
-      name: /Cancel mandate|Recover|Refresh attempts|Close empty vault/,
+      name: /Cancel request|Cancel mandate|Recover|Return \d|Refresh attempts|Close vault/,
     }),
   ).toHaveCount(0);
   await page.goto("/mandates/new");
@@ -824,9 +826,12 @@ test("a fresh tab matches the signed request to its sale proceeds and external r
   await checkAccessibility(back);
   await capture(back, "return");
   await progress.click();
-  await expect(back.locator(".cash-progress")).toContainText(
-    "4.000001 of 4 Test USD",
+  await expect(back.locator("h1")).toHaveText(
+    "4 Test USD is in the recipient’s wallet",
   );
+  await expect(back.locator(".request-sales tfoot")).toContainText("4.000001");
+  await expect(back.locator(".request-terms")).toContainText("0.000001 taken");
+  await back.getByRole("button", { name: "Technical details" }).click();
   await expect(
     back.getByText(recipient, { exact: true }).first(),
   ).toBeVisible();
@@ -869,18 +874,17 @@ test("the completed row explains direct payment and opens receipts without a new
   await capture(page, "paid-owner");
   await completed.click();
   await expect(
-    page.getByRole("heading", { name: "Owner recovery" }),
+    page.getByRole("heading", { name: "Take back your unsold tokens" }),
   ).toBeVisible();
+  await expect(page.locator("h1")).toHaveText("750 Test USD is in your wallet");
   await expect(
-    page.getByText(/Your wallet received the proceeds directly/),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Cancel mandate" }),
+    page.getByRole("button", { name: "Cancel request" }),
   ).toHaveCount(0);
-  await expect(page.getByText(/one wallet signature per vault/)).toBeVisible();
+  await expect(page.getByText(/One wallet signature each/)).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Vault balances and sales" }),
+    page.getByRole("heading", { name: "Sold by token" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Technical details" }).click();
   const previous = page.getByText("Waiting for new qualifying prices.");
   const last = page.getByText("Last planner message", { exact: true });
   await expect(last).toBeVisible();
@@ -890,23 +894,22 @@ test("the completed row explains direct payment and opens receipts without a new
   await last.click();
   await expect(
     page.getByRole("button", {
-      name: "Close empty vault for Test A",
+      name: "Close vault for Test A",
       exact: true,
     }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", {
-      name: "Recover 250.000001 Test B",
+      name: "Return 250.000001 Test B",
       exact: true,
     }),
   ).toBeVisible();
   await capture(page, "paid-detail");
-  await page.getByRole("link", { name: "View sale receipts" }).click();
   await expect(
-    page.getByRole("heading", { name: "Receipts and attempts" }),
-  ).toBeInViewport();
+    page.getByText(/Verify the receipt to see the sale breakdown/),
+  ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Check sales directly on devnet" }),
+    page.getByRole("button", { name: "Verify receipt", exact: true }),
   ).toBeVisible();
   await checkLayout(page);
   await checkAccessibility(page);
@@ -930,28 +933,24 @@ test("confirmed mandate totals distinguish a fill from donations, spending and w
     "No claim needed",
   );
   await page.locator(".record-link").click();
-  await expect(
-    page.getByText(/Funding confirmed. You can close your browser/),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Waiting for new qualifying prices."),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Remaining sale allowances" }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("+99.5 Test USD received", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByText("650.5 Test USD", { exact: true })).toBeVisible();
+  await expect(page.locator("h1")).toHaveText(
+    "99.50 of 750 Test USD received so far",
+  );
+  await expect(page.locator(".outcome p")).toContainText(
+    "Still watching for the remaining 650.50.",
+  );
+  await expect(page.locator(".request-sales tfoot")).toContainText("99.500000");
   await expect(page.getByText("400.000001", { exact: true })).toBeVisible();
-  await expect(page.getByText("400", { exact: true })).toBeVisible();
+  await expect(page.getByText("100.000000", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Verify receipt on devnet" }),
+    page.getByRole("button", { name: "Verify receipt", exact: true }),
   ).toBeVisible();
   await checkLayout(page);
   await capture(page, "receipt");
   await checkAccessibility(page);
-  await page.getByRole("button", { name: "Verify receipt on devnet" }).click();
+  await page
+    .getByRole("button", { name: "Verify receipt", exact: true })
+    .click();
   await expect(
     page.getByText(
       /Unable to confirm the listed receipt|couldn’t verify this transaction/,
@@ -960,6 +959,7 @@ test("confirmed mandate totals distinguish a fill from donations, spending and w
   await expect(
     page.getByText("Receipt checked against devnet history"),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "Technical details" }).click();
   await page
     .getByRole("button", { name: "Check sales directly on devnet" })
     .click();
@@ -980,14 +980,18 @@ for (const scenario of ["offline", "cancelled"]) {
       await expect(page.getByText(/Showing devnet accounts/)).toBeVisible();
       await page.locator(".record-link").click();
       await expect(
-        page.getByText(/Check cash receipts and recover funds directly/),
+        page.getByText(
+          scenario === "offline"
+            ? /You can still cancel directly on devnet/
+            : /Check cash receipts and recover funds directly/,
+        ),
       ).toBeVisible();
       await checkLayout(page);
       await capture(page, "recovery-" + scenario);
       const cancel = scenario === "offline";
       await page
         .getByRole("button", {
-          name: cancel ? "Cancel mandate" : "Recover 400.000001 Test A",
+          name: cancel ? "Cancel request" : "Recover 400.000001 Test A",
           exact: true,
         })
         .click();
@@ -1019,7 +1023,7 @@ test("a crashed pre-broadcast cancellation can be reviewed again only after fina
   await page.locator(".record-link").click();
   await expect(page.getByText("Expired before broadcast")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Cancel mandate" }),
+    page.getByRole("button", { name: "Cancel request" }),
   ).toBeEnabled();
   expect(await metric(page, "sends")).toBeNull();
   expect(await metric(page, "prompt")).toBeNull();

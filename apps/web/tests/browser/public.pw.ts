@@ -180,14 +180,14 @@ test.describe("Next.js without a configured identity or deployment", () => {
     ).toHaveCount(0);
     await page.goto("/mandates/invalid");
     await expect(page.getByRole("main").getByRole("alert")).toContainText(
-      "Invalid mandate address",
+      "Invalid request address",
     );
     const verification = page.waitForResponse(
       (r) => new URL(r.url()).pathname === "/api/verification",
     );
     await page
       .getByRole("contentinfo")
-      .getByRole("link", { name: "Owner recovery" })
+      .getByRole("link", { name: "Return to wallet" })
       .click();
     await expect(page.locator("#recovery")).toBeInViewport();
     await expect(page.locator("#recovery")).toContainText(

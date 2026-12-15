@@ -1,6 +1,7 @@
 import "@fontsource-variable/onest";
 import "./globals.css";
 import "./workspace.css";
+import "./request.css";
 import { AppFrame } from "../components/Shell";
 import type { ReactNode } from "react";
 

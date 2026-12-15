@@ -26,6 +26,7 @@ import {
   owner,
   mandate,
 } from "../fixtures";
+import { example } from "./request-scenarios";
 import { active, funding, partial, plan, type Route } from "../flows";
 import { DEVNET_HTTP, browserRpc } from "../../lib/owner/chain";
 import { BrowserJournal } from "../../lib/owner/journal";
@@ -64,6 +65,8 @@ export async function interruptedCancellation() {
   store.setItem("interrupted", "1");
 }
 function position(): MandateView {
+  const mode = scenario();
+  if (mode?.startsWith("request-")) return example(mode).current;
   if (scenario() === "settled") {
     const funded = mandate(
       config.registry,
@@ -147,7 +150,13 @@ function wireAccount(address: string) {
   if (address === SYSVAR_CLOCK_PUBKEY.toBase58()) {
     const data = new Uint8Array(40);
     new DataView(data.buffer).setBigUint64(0, 100n, true);
-    new DataView(data.buffer).setBigInt64(32, 1800000000n, true);
+    new DataView(data.buffer).setBigInt64(
+      32,
+      scenario()?.startsWith("request-")
+        ? BigInt(example(scenario()!).clock) / 1000n
+        : 1800000000n,
+      true,
+    );
     return packed("Sysvar1111111111111111111111111111111111111", data);
   }
   if (
@@ -163,6 +172,11 @@ function wireAccount(address: string) {
     (s) => deriveAta(m.address, s.mint) === address,
   );
   if (i >= 0) {
+    if (
+      scenario() === "request-closed" ||
+      (scenario() === "request-returned" && i === 2)
+    )
+      return null;
     const data = new Uint8Array(165);
     data.set(base58.decode(r.sources[i].mint), 0);
     data.set(base58.decode(m.address), 32);
@@ -170,7 +184,10 @@ function wireAccount(address: string) {
       64,
       BigInt(m.terms.caps[i]) -
         BigInt(m.accounting.spent[i]) +
-        (scenario() === "paid-owner" && i === 0 ? 0n : 1n),
+        (scenario()?.startsWith("request-") ||
+        (scenario() === "paid-owner" && i === 0)
+          ? 0n
+          : 1n),
       true,
     );
     data[108] = 1;
@@ -272,6 +289,7 @@ export const fixtureFetch = (async (
     return failure("Incorrect wallet identity");
   if (
     mode === "offline" ||
+    mode === "request-offline" ||
     mode === "cancelled" ||
     mode?.startsWith("balance-")
   )
@@ -279,6 +297,12 @@ export const fixtureFetch = (async (
   if (wallet !== params.owner)
     return failure("No holdings in the second isolated wallet.");
   const current = position();
+  if (mode?.startsWith("request-")) {
+    const fixture = example(mode);
+    p.unixTimestamp = String(fixture.clock / 1000);
+    p.health.lastReferenceAt = fixture.clock - 33000;
+    p.health.lastFillAt = fixture.attempts.at(-1)?.progress.createdAt ?? null;
+  }
   p.mandates = mode === "settled" ? [active, current] : [current];
   if (path === "/api/portfolio") {
     // Comparison deadlines and the review's display clock advance together.
@@ -363,7 +387,11 @@ export const fixtureFetch = (async (
   if (path === "/api/mandates/" + current.address + "/attempts")
     return json({
       mandate: current.address,
-      attempts: mode === "receipt" ? [partial()] : [],
+      attempts: mode?.startsWith("request-")
+        ? example(mode).attempts
+        : mode === "receipt"
+          ? [partial()]
+          : [],
     });
   return failure("No matching service fixture");
 }) as typeof window.fetch;

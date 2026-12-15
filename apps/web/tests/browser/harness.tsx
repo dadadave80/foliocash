@@ -6,8 +6,11 @@ import type { Account, WalletSession } from "../../lib/session";
 import { TestPage } from "./test-page";
 import { key, owner, params } from "../fixtures";
 import { fixtureFetch, record, interruptedCancellation } from "./scenario";
+import { fundExample } from "./request-scenarios";
 
 window.fetch = fixtureFetch;
+const testMode = sessionStorage.getItem("scenario");
+if (testMode?.startsWith("request-")) await fundExample(testMode);
 if (
   sessionStorage.getItem("scenario") === "lapse" &&
   !sessionStorage.getItem("interrupted")

@@ -18,7 +18,8 @@ import {
 import { unresolved } from "../lib/owner/journal";
 import type { Account } from "../lib/session";
 import { useResource } from "../lib/useResource";
-import { Attempts } from "./Attempts";
+import { Attempts, useAttempts } from "./Attempts";
+import { RequestStatement } from "./RequestStatement";
 import {
   Disclosure,
   Loading,
@@ -29,7 +30,7 @@ import {
 } from "./Common";
 import { OwnerActivity, useJournal } from "./OwnerActivity";
 import { useWallet } from "./PrivyProvider";
-import { RecoveryPanel } from "./RecoveryPanel";
+import { RecoveryPanel, useReturnActions } from "./RecoveryPanel";
 import { ServiceHealth } from "./ServiceHealth";
 import { Address } from "./Shell";
 import { Terms } from "./Terms";
@@ -219,125 +220,168 @@ function LiveMandate({
     "The planner service is unavailable.",
     18_000,
   );
+  const position = chain.data ?? (chain.error ? status.data : null);
+  const attempts = useAttempts(account, position?.mandate, config.registry);
   function refresh() {
     history.refresh();
     status.refresh();
     chain.refresh();
+    attempts.refresh();
   }
-  const position = chain.data ?? (chain.error ? status.data : null);
-  const service = status.data,
-    active =
-      position && phase(position.mandate, position.unixTimestamp) === "active";
+  const service = status.data;
+  const state = position && phase(position.mandate, position.unixTimestamp);
+  const active = state === "active";
+  // A failed or unresolved attempt, expiry and cancellation still have the
+  // full original diagnostics until those states have their own designs.
+  const statement =
+    !!chain.data &&
+    (state === "completed" || (active && !pending)) &&
+    !attempts.history?.some((a) => !a.receipt);
+  const actions = useReturnActions(
+    account,
+    config,
+    address,
+    refresh,
+    statement,
+  );
+  const dialog = !walletOnly && actions.dialog;
+  if (position && statement) {
+    return (
+      <>
+        {dialog}
+        <RequestStatement
+          account={account}
+          config={config}
+          position={position}
+          service={service}
+          actions={walletOnly ? undefined : actions}
+          history={history}
+          attempts={attempts}
+          serviceError={status.error}
+          refresh={refresh}
+          pending={
+            chain.pending ||
+            status.pending ||
+            history.pending ||
+            attempts.pending
+          }
+        />
+      </>
+    );
+  }
   return (
-    <div className="stack">
-      <div className="row wrap between">
-        <Address full value={address} label="mandate" />
-        <button
-          type="button"
-          className="btn secondary small"
-          onClick={refresh}
-          disabled={chain.pending}
-        >
-          <RefreshCw />
-          Refresh mandate
-        </button>
-      </div>
-      {!position ? (
-        <div className="stack">
-          {pending ? (
-            <Notice tone="info">
-              Your funding transaction is still pending. Wait for devnet
-              confirmation before signing anything else.
-            </Notice>
-          ) : chain.error ? (
-            <Notice>{chain.error}</Notice>
-          ) : (
-            <Loading label="Reading mandate and vaults" />
-          )}
-          <OwnerActivity account={account} history={history} />
-          <Link href="/evidence#recovery" className="text-link">
-            Independent recovery <ArrowRight />
-          </Link>
+    <>
+      {dialog}
+      <OriginalHeading />
+      <div className="stack">
+        <div className="row wrap between">
+          <Address full value={address} label="mandate" />
+          <button
+            type="button"
+            className="btn secondary small"
+            onClick={refresh}
+            disabled={chain.pending}
+          >
+            <RefreshCw />
+            Refresh mandate
+          </button>
         </div>
-      ) : (
-        <div className="planner-layout progress-layout">
+        {!position ? (
           <div className="stack">
-            {chain.data && active && fundingResolved && (
-              <Notice tone="success">
-                Funding confirmed. You can close your browser. Return with this
-                wallet and open Mandates to check for new cash.
+            {pending ? (
+              <Notice tone="info">
+                Your funding transaction is still pending. Wait for devnet
+                confirmation before signing anything else.
               </Notice>
-            )}
-            {!chain.data && (
-              <Notice>
-                {chain.error} Showing the service’s last read. Owner
-                transactions require a fresh devnet check.
-              </Notice>
-            )}
-            <Cash position={position} direct={!!chain.data} />
-          </div>
-          <div className="stack progress-actions">
-            {active && service && !service.health.ready && (
-              <Notice>
-                {service.health.reason ?? "The planner is paused."} Your limits
-                stay fixed while you wait.
-              </Notice>
-            )}
-            {walletOnly ? (
-              <Link className="text-link" href="/evidence#recovery">
-                Independent recovery <ArrowRight />
-              </Link>
+            ) : chain.error ? (
+              <Notice>{chain.error}</Notice>
             ) : (
-              <RecoveryPanel
-                account={account}
-                position={position}
-                config={config}
-                entries={history.data ?? []}
-                refresh={refresh}
-              />
+              <Loading label="Reading mandate and vaults" />
             )}
             <OwnerActivity account={account} history={history} />
-            <section className="panel inset stack">
-              <h2>Planner status</h2>
-              {walletOnly ? (
-                <p>
-                  Balances and receipts come directly from Solana devnet. New
-                  sales are paused.
-                </p>
-              ) : service ? (
-                <>
-                  {service.lastObservation &&
-                    (active ? (
-                      <p>{service.lastObservation}</p>
-                    ) : (
-                      <Disclosure title="Last planner message">
-                        <p>{service.lastObservation}</p>
-                      </Disclosure>
-                    ))}
-                  <ServiceHealth health={service.health} />
-                </>
-              ) : status.error ? (
-                <Notice>
-                  {status.error} Check cash receipts and recover funds directly
-                  from devnet.
+            <Link href="/evidence#recovery" className="text-link">
+              Independent recovery <ArrowRight />
+            </Link>
+          </div>
+        ) : (
+          <div className="planner-layout progress-layout">
+            <div className="stack">
+              {chain.data && active && fundingResolved && (
+                <Notice tone="success">
+                  Funding confirmed. You can close your browser. Return with
+                  this wallet and open Mandates to check for new cash.
                 </Notice>
-              ) : (
-                <Loading label="Reading planner status" />
               )}
-            </section>
+              {!chain.data && (
+                <Notice>
+                  {chain.error} Showing the service’s last read. Owner
+                  transactions require a fresh devnet check.
+                </Notice>
+              )}
+              <Cash position={position} direct={!!chain.data} />
+            </div>
+            <div className="stack progress-actions">
+              {active && service && !service.health.ready && (
+                <Notice>
+                  {service.health.reason ?? "The planner is paused."} Your
+                  limits stay fixed while you wait.
+                </Notice>
+              )}
+              {walletOnly ? (
+                <Link className="text-link" href="/evidence#recovery">
+                  Independent recovery <ArrowRight />
+                </Link>
+              ) : (
+                <RecoveryPanel
+                  actions={actions}
+                  position={position}
+                  entries={history.data ?? []}
+                />
+              )}
+              {actions.issue && <Notice tone="danger">{actions.issue}</Notice>}
+              <OwnerActivity account={account} history={history} />
+              <section className="panel inset stack">
+                <h2>Planner status</h2>
+                {walletOnly ? (
+                  <p>
+                    Balances and receipts come directly from Solana devnet. New
+                    sales are paused.
+                  </p>
+                ) : service ? (
+                  <>
+                    {service.lastObservation &&
+                      (active ? (
+                        <p>{service.lastObservation}</p>
+                      ) : (
+                        <Disclosure title="Last planner message">
+                          <p>{service.lastObservation}</p>
+                        </Disclosure>
+                      ))}
+                    <ServiceHealth health={service.health} />
+                  </>
+                ) : status.error ? (
+                  <Notice>
+                    {status.error} Check cash receipts and recover funds
+                    directly from devnet.
+                  </Notice>
+                ) : (
+                  <Loading label="Reading planner status" />
+                )}
+              </section>
+            </div>
+            <div className="stack">
+              <Balances position={position} />
+              <Attempts
+                attempts={attempts}
+                current={position.mandate}
+                registry={config.registry}
+              />
+              <Terms config={config} params={position.mandate} />
+            </div>
           </div>
-          <div className="stack">
-            <Balances position={position} />
-            <Attempts
-              account={account}
-              current={position.mandate}
-              registry={config.registry}
-            />
-            <Terms config={config} params={position.mandate} />
-          </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }
 function AccountProgress({
@@ -369,35 +413,52 @@ function AccountProgress({
     );
   return <LiveMandate account={account} address={address} config={cfg.data} />;
 }
+function OriginalHeading() {
+  const { walletOnly } = useWallet();
+  return (
+    <PageHeading
+      title="Mandate progress"
+      description={
+        walletOnly
+          ? "Check sale receipts and the tokens left in each vault."
+          : "Follow new proceeds and recover the tokens left in each vault."
+      }
+    >
+      <Link href="/portfolio" className="btn secondary">
+        <ArrowLeft />
+        All mandates
+      </Link>
+    </PageHeading>
+  );
+}
 export function MandateProgress({ address }: { address: string }) {
-  const { account, walletOnly } = useWallet();
+  const { account } = useWallet();
+  const valid = AddressSchema.safeParse(address).success;
+  if (valid && account)
+    return (
+      <AccountProgress
+        key={account.address + ":" + address}
+        account={account}
+        address={address}
+      />
+    );
   return (
     <>
       <PageHeading
-        title="Mandate progress"
-        description={
-          walletOnly
-            ? "Check sale receipts and the tokens left in each vault."
-            : "Follow new proceeds and recover the tokens left in each vault."
-        }
+        title="Cash request"
+        description="Check sales and the tokens left in each vault."
       >
         <Link href="/portfolio" className="btn secondary">
           <ArrowLeft />
-          All mandates
+          Requests
         </Link>
       </PageHeading>
-      {!AddressSchema.safeParse(address).success ? (
-        <Notice tone="danger">
-          Invalid mandate address. Open a mandate from your list.
-        </Notice>
-      ) : account ? (
-        <AccountProgress
-          key={account.address + ":" + address}
-          account={account}
-          address={address}
-        />
-      ) : (
+      {valid ? (
         <RequiredWallet />
+      ) : (
+        <Notice tone="danger">
+          Invalid request address. Open a request from your list.
+        </Notice>
       )}
     </>
   );

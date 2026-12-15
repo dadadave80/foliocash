@@ -65,7 +65,15 @@ export function Dialog({
     </dialog>
   );
 }
-export function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({
+  text,
+  label,
+  chip = false,
+}: {
+  text: string;
+  label: string;
+  chip?: boolean;
+}) {
   const [state, set] = useState<"idle" | "copied" | "failed">("idle");
   useEffect(() => {
     if (state !== "idle") {
@@ -75,14 +83,14 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   }, [state]);
   return (
     <button
-      className="icon-btn compact"
+      className={chip ? "request-chip" : "icon-btn compact"}
       type="button"
       aria-label={
-        state === "idle"
+        (state === "idle"
           ? "Copy " + label
           : state === "copied"
             ? "Copied " + label
-            : "Copy failed"
+            : "Copy failed") + (chip ? " " + shorten(text) : "")
       }
       title={state === "idle" ? "Copy " + label : state}
       onClick={async () => {
@@ -94,7 +102,14 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
         }
       }}
     >
-      {state === "copied" ? <Check /> : state === "failed" ? <X /> : <Copy />}
+      {chip && shorten(text)}
+      {state === "copied" ? (
+        <Check aria-hidden />
+      ) : state === "failed" ? (
+        <X aria-hidden />
+      ) : (
+        <Copy aria-hidden />
+      )}
     </button>
   );
 }
@@ -353,6 +368,7 @@ const nav = [
 ] as const;
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const request = path.startsWith("/mandates/") && path !== "/mandates/new";
   const active =
     path === "/planner" || path === "/mandates/new"
       ? "/planner"
@@ -374,7 +390,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 href={href}
                 aria-current={href === active ? "page" : undefined}
               >
-                {label}
+                {request && href === "/portfolio" ? "Requests" : label}
               </Link>
             ))}
           </nav>
@@ -404,7 +420,9 @@ export function Shell({ children }: { children: ReactNode }) {
       <footer className="frame footer">
         <span>Solana devnet · Test tokens have no cash value.</span>
         <div className="row">
-          <Link href="/evidence#recovery">Owner recovery</Link>
+          <Link href="/evidence#recovery">
+            {request ? "Return to wallet" : "Owner recovery"}
+          </Link>
           <Link href="/evidence#status">Service status</Link>
         </div>
       </footer>

@@ -8,7 +8,7 @@ import { expect, type Page } from "@playwright/test";
 
 const require = createRequire(import.meta.url);
 const pageScript = fileURLToPath(new URL("./build.ts", import.meta.url));
-const styles = ["globals", "workspace"]
+const styles = ["globals", "workspace", "request"]
   .map((name) =>
     readFileSync(
       new URL("../../app/" + name + ".css", import.meta.url),

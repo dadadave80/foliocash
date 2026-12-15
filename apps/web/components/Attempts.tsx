@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ExternalLink, ShieldCheck } from "lucide-react";
 import type {
   AttemptStatus,
@@ -288,37 +288,49 @@ function Attempt({
   );
 }
 
-export function Attempts({
-  account,
-  current,
-  registry,
-}: {
-  account: Account;
-  current: MandateView;
-  registry: RegistryView;
-}) {
+export function useAttempts(
+  account: Account,
+  current: MandateView | undefined,
+  registry: RegistryView,
+) {
   const { walletOnly } = useWallet();
   const attempts = useResource(
-    walletOnly
+    walletOnly || !current
       ? null
       : account.address +
           ":" +
           current.address +
           ":" +
           current.accounting.sequence,
-    () => api.attempts(account, current.address),
+    () => api.attempts(account, current!.address),
     "The planner’s attempt history is unavailable.",
     15_000,
   );
   const data = attempts.data;
-  const history =
-    data &&
-    data.attempts.toSorted(
-      (a, b) => b.progress.createdAt - a.progress.createdAt,
-    );
+  const history = useMemo(
+    () =>
+      data?.attempts.toSorted(
+        (a, b) => b.progress.createdAt - a.progress.createdAt,
+      ),
+    [data],
+  );
   const mismatch = history?.some(
     (a) => a.snapshot.registryHash !== registry.registryHash,
   );
+  return { ...attempts, history, mismatch };
+}
+
+export function Attempts({
+  attempts,
+  current,
+  registry,
+}: {
+  attempts: ReturnType<typeof useAttempts>;
+  current: MandateView;
+  registry: RegistryView;
+}) {
+  const { walletOnly } = useWallet();
+  const { history, mismatch } = attempts;
   return (
     <section className="panel inset stack">
       <div className="row wrap between">
