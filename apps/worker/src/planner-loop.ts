@@ -1,6 +1,11 @@
 import { digest } from "@foliocash/planner";
 import { ServiceError } from "@foliocash/service-auth";
-import { scanMandates, clock, CLOCK } from "./chain";
+import {
+  PlannerDiscovery,
+  PLANS_PER_PASS,
+  DISCONNECTED_SCAN_MS,
+  FULL_SCAN_MS,
+} from "./discovery";
 import { Markets } from "./market";
 import { prepareGrant } from "./grants";
 import { prepareAttempt, type Signers } from "./relayer";
@@ -9,6 +14,33 @@ import { Subscriptions } from "./subscription";
 
 type Maintenance = () => Promise<void>;
 const jitter = () => Math.floor(Math.random() * 750);
+
+export function nextPassDelay(
+  opts: {
+    retry: number;
+    wake: boolean;
+    active: boolean;
+    connected: boolean;
+    paused: boolean;
+    remainingMs: number;
+  },
+  jitterMs = jitter(),
+) {
+  if (opts.retry) return Math.min(180_000, 5000 * 2 ** opts.retry) + jitterMs;
+  // While maintenance is paused there is no new discovery to advance this
+  // deadline. Reconcile pending outcomes and retry maintenance normally.
+  if (opts.paused) return (opts.active ? 15000 : 60000) + jitterMs;
+  const delay =
+    (opts.wake
+      ? 2000
+      : opts.active
+        ? 15000
+        : opts.connected
+          ? FULL_SCAN_MS
+          : DISCONNECTED_SCAN_MS) + jitterMs;
+  return Math.min(delay, Math.max(250, opts.remainingMs));
+}
+
 export class PlannerLoop {
   #timer?: ReturnType<typeof setTimeout>;
   #heartbeat?: ReturnType<typeof setInterval>;
@@ -25,6 +57,7 @@ export class PlannerLoop {
   #cursor = 0;
   #closed = false;
   #prior = new Map<string, string>();
+  #discovery = new PlannerDiscovery();
   constructor(
     readonly markets: Markets,
     private keys: Signers,
@@ -32,8 +65,10 @@ export class PlannerLoop {
     private maintain?: Maintenance,
   ) {
     if (url)
-      this.#subscriptions = new Subscriptions(url, markets.config, () =>
-        this.wake(),
+      this.#subscriptions = new Subscriptions(
+        url,
+        markets.config,
+        (reason, slot) => this.wake(reason, slot),
       );
   }
   get connected() {
@@ -55,7 +90,14 @@ export class PlannerLoop {
     this.#lastActive = Date.now();
     if (idle) this.wake();
   }
-  wake() {
+  wake(reason: "program" | "market" | "disconnect" = "program", slot?: string) {
+    if (reason === "disconnect") {
+      this.#discovery.invalidate();
+      if (!this.#retry) this.schedule(60000);
+      return;
+    }
+    if (reason === "program") this.#discovery.invalidate(slot);
+    else this.#discovery.marketChanged();
     if (this.#stopped || (this.#retry && this.#timer)) return;
     if (this.#running) {
       this.#wake = true;
@@ -93,17 +135,17 @@ export class PlannerLoop {
         this.#running = undefined;
         this.#lastPass = Date.now();
         const active = this.#lastPass - this.#lastActive < 60000;
-        const wait = this.#retry
-          ? Math.min(180_000, 5000 * 2 ** this.#retry)
-          : this.#wake
-            ? 2000
-            : active
-              ? 15000
-              : this.connected
-                ? 240_000
-                : 60_000;
+        this.schedule(
+          nextPassDelay({
+            retry: this.#retry,
+            wake: this.#wake,
+            active,
+            connected: this.connected,
+            paused: !!this.markets.health.operationalPause,
+            remainingMs: this.#discovery.remainingMs(this.connected),
+          }),
+        );
         this.#wake = false;
-        this.schedule(wait + jitter());
       });
     return this.#running;
   }
@@ -136,7 +178,8 @@ export class PlannerLoop {
           "Storage or backup checks failed. Execution is paused.";
       }
     }
-    await health.circuits.run("identity", () => rpc.assertDevnet());
+    const identity = health.circuits.run("identity", () => rpc.assertDevnet());
+    await identity;
     // Reconciliation takes priority over new work, including after restart
     // and when an unrelated data service is unavailable.
     const unfinished = jobs.pending(8);
@@ -188,25 +231,19 @@ export class PlannerLoop {
       }
     }
     if (this.#closed || health.operationalPause) return;
-    const discovery = await health.circuits.run("discovery", async () => {
-      const found = await scanMandates(
+    const balanceRevision = m.balanceRevision;
+    const pass = await health.circuits.run("discovery", () =>
+      this.#discovery.read(
         rpc,
-        config.registry,
-        "planner",
-        config.planner,
-      );
-      const account = await rpc.getAccount(CLOCK, {
-        commitment: "confirmed",
-        minContextSlot: found.contextSlot,
-      });
-      if (!account) throw Error("Clock unavailable");
-      const t = BigInt(clock(account, account.contextSlot));
-      return found.mandates.filter(
-        (a) =>
-          a.accounting.lifecycle === "active" &&
-          BigInt(a.terms.expiresAtUnixSeconds) > t,
-      );
-    });
+        config,
+        jobs.budget,
+        this.connected,
+        this.#cursor,
+        identity,
+      ),
+    );
+    if (pass.retryDiscovery) this.#wake = true;
+    const discovery = pass.mandates;
     health.observedChain();
     const active = new Set(discovery.map((a) => a.address));
     this.#subscriptions?.setMarkets(active.size > 0);
@@ -219,7 +256,17 @@ export class PlannerLoop {
       now - this.#lastActive < 60_000 ||
       !health.lastReferenceAt
     ) {
-      await Promise.all([m.references(), m.balances()]);
+      const [, current] = await Promise.all([
+        m.references(),
+        m.balances(pass.reader, balanceRevision, pass.contextSlot),
+      ]);
+      // A newer direct read can satisfy readiness. Never publish the older
+      // pass or skip planning indefinitely under active portfolio polling.
+      if (!current && !m.hasCurrentDirectBalance) {
+        this.#retry = 0;
+        this.#wake = true;
+        return;
+      }
     }
     this.#retry = 0;
     jobs.checkpoint("discovery", {
@@ -230,7 +277,8 @@ export class PlannerLoop {
     if (!health.read().ready || !active.size) return;
     const start = this.#cursor % discovery.length;
     const planningStarted = Date.now();
-    for (let n = 0; n < Math.min(6, discovery.length); n++) {
+    let refresh = false;
+    for (let n = 0; n < Math.min(PLANS_PER_PASS, discovery.length); n++) {
       if (
         this.#closed ||
         Date.now() - planningStarted > 7000 ||
@@ -243,7 +291,10 @@ export class PlannerLoop {
         key = a.address;
       if (jobs.busy(key)) continue;
       try {
-        const market = await m.snapshot({ mandateAddress: key });
+        const market = await m.snapshot(
+          { mandateAddress: key, minContextSlot: pass.contextSlot },
+          () => (refresh ? undefined : pass.forPlan(key)),
+        );
         if (
           !market.mandate ||
           market.mandate.planner !== config.planner ||
@@ -260,14 +311,17 @@ export class PlannerLoop {
         const j = await prepareAttempt(jobs, rpc, market, this.keys);
         this.#prior.set(key, fingerprint);
         if (!j) continue;
+        // An earlier batch could change any pool. Fetch the next market afresh.
+        refresh = true;
         jobs.checkpoint("activity:" + key, {
           at: Date.now(),
           message: "Checking the signed attempt on devnet.",
         });
         if (!this.#closed) await reconcile(jobs, rpc, config.registry, j.id);
       } catch (e) {
+        refresh = true;
         if (e instanceof ServiceError && e.code === "RELAYER_EXHAUSTED")
-          health.relayerAvailable = null;
+          m.pauseRelayer();
         this.mark("attempt", "PLANNING_OR_SIMULATION_PAUSED");
         jobs.checkpoint("activity:" + key, {
           at: Date.now(),

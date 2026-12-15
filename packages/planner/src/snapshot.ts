@@ -208,11 +208,21 @@ async function readMarket(
     ]),
   ];
   // Charge the full read against the freshness budget, including RPC latency.
-  const fetchedAt = Date.now();
-  const { accounts, contextSlot } = await rpc.getMultipleAccounts(addresses, {
-    commitment: "confirmed",
-    minContextSlot,
-  });
+  const requestedAt = Date.now();
+  const { accounts, contextSlot, readStartedAt } =
+    await rpc.getMultipleAccounts(addresses, {
+      commitment: "confirmed",
+      minContextSlot,
+    });
+  // A grouped read can only shorten the time left for approval or execution.
+  if (
+    readStartedAt !== undefined &&
+    (!Number.isSafeInteger(readStartedAt) ||
+      readStartedAt < 0 ||
+      readStartedAt > requestedAt)
+  )
+    missing();
+  const fetchedAt = readStartedAt ?? requestedAt;
   if (
     !U64Schema.safeParse(contextSlot).success ||
     accounts.length !== addresses.length ||

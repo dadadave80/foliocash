@@ -76,7 +76,7 @@ export async function feeFor(rpc: Chain, message: Uint8Array) {
 }
 
 export async function readPortfolio(
-  rpc: Chain,
+  rpc: Pick<Chain, "getMultipleAccounts">,
   registry: RegistryView,
   owner: string,
   minContextSlot?: string,

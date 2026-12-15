@@ -120,12 +120,18 @@ export async function grantFunding(
   r: RegistryView,
   b: LaunchBudget,
   retained?: bigint,
+  reader: Pick<Chain, "getMultipleAccounts"> = rpc,
+  minContextSlot?: string,
 ) {
   const [p, minimum] = await Promise.all([
-    readPortfolio(rpc, r, b.grantTreasury),
+    readPortfolio(reader, r, b.grantTreasury, minContextSlot),
     retained ?? rent(rpc, 0),
   ]);
-  return { native: spendable(p.nativeLamports, minimum), sources: p.balances };
+  return {
+    native: spendable(p.nativeLamports, minimum),
+    sources: p.balances,
+    contextSlot: p.contextSlot,
+  };
 }
 export async function reserveGrant(
   jobs: Jobs,

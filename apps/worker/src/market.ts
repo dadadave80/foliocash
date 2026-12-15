@@ -22,6 +22,7 @@ import {
 } from "@foliocash/sdk";
 import {
   loadSnapshot,
+  MAX_SNAPSHOT_AGE_MS,
   checkReferences,
   plan,
   assertFresh,
@@ -110,30 +111,109 @@ export class Markets {
       throw e;
     }
   }
-  async balances() {
-    const b = this.jobs.budget;
-    // A failed read must not leave the previous budget signal green.
-    const retained = await rent(this.rpc, 0).catch((error) => {
-      this.health.relayerAvailable = null;
-      this.health.grantService = "paused";
-      throw error;
-    });
-    const [grants, relayer] = await Promise.allSettled([
-      grantFunding(this.rpc, this.config.registry, b, retained),
-      this.rpc
-        .getAccount(b.relayer, { commitment: "confirmed" })
-        .then((account) =>
-          spendable(nativeBalance(account, b.relayer), retained),
+  #balanceRevision = 0;
+  #directReads = 0;
+  #balanceFloor = 0n;
+  #lastDirect?: { revision: number; startedAt: number; slot: bigint };
+  get hasCurrentDirectBalance() {
+    const last = this.#lastDirect;
+    if (
+      !last ||
+      this.#directReads ||
+      last.revision !== this.#balanceRevision ||
+      last.slot < this.#balanceFloor
+    )
+      return false;
+    const age = Date.now() - last.startedAt;
+    return age >= 0 && age <= MAX_SNAPSHOT_AGE_MS;
+  }
+  // A grouped observation begins before the RPC read, even if a direct
+  // wallet readiness request starts and finishes while that read is in flight.
+  get balanceRevision() {
+    return this.#directReads ? -1 : this.#balanceRevision;
+  }
+  pauseRelayer() {
+    this.#balanceRevision++;
+    this.health.relayerAvailable = null;
+  }
+  async balances(
+    reader: Pick<Chain, "getMultipleAccounts" | "getAccount"> = this.rpc,
+    expectedRevision?: number,
+    passSlot?: string,
+  ) {
+    if (passSlot !== undefined && BigInt(passSlot) > this.#balanceFloor)
+      this.#balanceFloor = BigInt(passSlot);
+    const direct = expectedRevision === undefined;
+    if (
+      !direct &&
+      (this.#directReads || expectedRevision !== this.#balanceRevision)
+    ) {
+      if (!this.hasCurrentDirectBalance) {
+        this.health.relayerAvailable = null;
+        this.health.grantService = "paused";
+      }
+      return false;
+    }
+    const revision = ++this.#balanceRevision;
+    const startedAt = Date.now();
+    if (direct) this.#directReads++;
+    try {
+      const b = this.jobs.budget;
+      const retained = await rent(this.rpc, 0);
+      const [grants, relayer] = await Promise.allSettled([
+        grantFunding(
+          this.rpc,
+          this.config.registry,
+          b,
+          retained,
+          reader,
+          String(this.#balanceFloor),
         ),
-    ]);
-    this.health.grantService =
-      grants.status === "rejected"
-        ? "paused"
-        : this.jobs.grantCapacity(grants.value) > 0n
-          ? "available"
-          : "exhausted";
-    this.health.relayerAvailable =
-      relayer.status === "fulfilled" ? relayer.value : null;
+        reader
+          .getAccount(b.relayer, {
+            commitment: "confirmed",
+            minContextSlot: String(this.#balanceFloor),
+          })
+          .then((account) => {
+            if (!account) throw Error("Missing relayer");
+            checkAccountRead(account, b.relayer, String(this.#balanceFloor));
+            return {
+              slot: BigInt(account.contextSlot),
+              amount: spendable(nativeBalance(account, b.relayer), retained),
+            };
+          }),
+      ]);
+      if (revision !== this.#balanceRevision) return false;
+      this.health.grantService =
+        grants.status === "rejected" ||
+        BigInt(grants.value.contextSlot) < this.#balanceFloor
+          ? "paused"
+          : this.jobs.grantCapacity(grants.value) > 0n
+            ? "available"
+            : "exhausted";
+      // A direct refresh may finish last but observe an earlier RPC slot.
+      // Do not restore readiness from an older payer observation.
+      if (
+        relayer.status !== "fulfilled" ||
+        relayer.value.slot < this.#balanceFloor
+      ) {
+        this.health.relayerAvailable = null;
+      } else {
+        this.#balanceFloor = relayer.value.slot;
+        this.health.relayerAvailable = relayer.value.amount;
+        if (direct)
+          this.#lastDirect = { revision, startedAt, slot: relayer.value.slot };
+      }
+      return true;
+    } catch (error) {
+      if (revision === this.#balanceRevision) {
+        this.health.relayerAvailable = null;
+        this.health.grantService = "paused";
+      }
+      throw error;
+    } finally {
+      if (direct) this.#directReads--;
+    }
   }
   async portfolio(p: Principal) {
     const { owner } = p,
@@ -183,15 +263,20 @@ export class Markets {
       lastObservation: activity?.message ?? null,
     });
   }
-  async snapshot(params: {
-    owner?: string;
-    mandateAddress?: string;
-    minContextSlot?: string;
-  }) {
+  async snapshot(
+    params: {
+      owner?: string;
+      mandateAddress?: string;
+      minContextSlot?: string;
+    },
+    selectReader?: () =>
+      | Pick<Chain, "getMultipleAccounts" | "assertDevnet">
+      | undefined,
+  ) {
     const references = await this.references();
     return this.chain(() =>
       loadSnapshot({
-        rpc: this.rpc,
+        rpc: selectReader?.() ?? this.rpc,
         registry: this.config.registry,
         references,
         ...params,
@@ -235,7 +320,13 @@ export class Markets {
         );
       }
     }
-    await this.balances();
+    if (!(await this.balances()))
+      throw new ServiceError(
+        503,
+        "WORKER_PAUSED",
+        "Funding changed during the balance check. Refresh before approving.",
+        true,
+      );
     const m = await this.snapshot({ owner });
     this.health.requireReady();
     const comparison = this.compare(m, params.terms);

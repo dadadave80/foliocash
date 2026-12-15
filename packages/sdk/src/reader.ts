@@ -31,6 +31,8 @@ import {
 import { invariant } from "./errors";
 
 export type MultipleAccounts = {
+  /** Start of the underlying read when an adapter shares one result inside a pass. */
+  readStartedAt?: number;
   contextSlot: string;
   accounts: (AccountRead | null)[];
 };

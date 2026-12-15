@@ -20,7 +20,10 @@ export class Subscriptions {
   constructor(
     private url: string,
     private config: DevnetConfig,
-    private wake: () => void,
+    private wake: (
+      reason: "program" | "market" | "disconnect",
+      slot?: string,
+    ) => void,
     private create: (s: string) => Socket = (s) => new WebSocket(s),
     private later: Schedule = schedule,
   ) {
@@ -73,6 +76,7 @@ export class Subscriptions {
     const current = () => !this.#closed && this.#socket === socket;
     const reset = () => {
       if (!current()) return;
+      if (this.connected) this.wake("disconnect");
       this.#socket = undefined;
       socket.close();
       this.retry();
@@ -119,6 +123,9 @@ export class Subscriptions {
         reset();
       }
     };
+    // The program ID may be acknowledged before the remaining pool IDs.
+    // Do not lose that socket's newest hint during the handshake.
+    let pendingSlot: string | undefined;
     socket.onmessage = (event) => {
       if (!current()) return;
       try {
@@ -129,7 +136,10 @@ export class Subscriptions {
           id?: string;
           result?: string;
           method?: string;
-          params?: { subscription?: string };
+          params?: {
+            subscription?: string;
+            result?: { context?: { slot?: unknown } };
+          };
           error?: unknown;
         };
         if (msg.jsonrpc !== "2.0" || msg.error !== undefined) throw Error();
@@ -151,15 +161,25 @@ export class Subscriptions {
             this.#timer = undefined;
             this.connected = true;
             this.#failures = 0;
-            this.wake();
+            this.wake("program", pendingSlot);
           }
         } else if (
-          this.connected &&
           msg.params?.subscription &&
           msg.method &&
           active.get(msg.params.subscription) === msg.method
-        )
-          this.wake();
+        ) {
+          const program = msg.method === "programNotification";
+          const slot = U64Schema.safeParse(
+            msg.params.result?.context?.slot,
+          ).data;
+          if (this.connected) this.wake(program ? "program" : "market", slot);
+          else if (
+            program &&
+            slot !== undefined &&
+            (pendingSlot === undefined || BigInt(slot) > BigInt(pendingSlot))
+          )
+            pendingSlot = slot;
+        }
       } catch {
         reset();
       }
