@@ -4,7 +4,14 @@ import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stagePayload } from "./release";
 
-export function volumePayload(root: string, expected: string) {
+export function volumePayload(
+  root: string,
+  expected: string,
+  task: "prepare" | "inspect" = "prepare",
+) {
+  if (task !== "prepare" && task !== "inspect")
+    throw Error("UNKNOWN_VOLUME_TASK");
+  const entry = task + "-volume.ts";
   if (!/^[a-f0-9]{64}$/.test(expected) || /^0+$/.test(expected))
     throw Error("EXPECTED_TARGET_REQUIRED");
   function read(...parts: string[]) {
@@ -24,14 +31,14 @@ export function volumePayload(root: string, expected: string) {
   const recipe = [
     from,
     "WORKDIR /setup",
-    "COPY prepare-volume.ts volume-target.ts ./",
+    "COPY " + entry + " volume-environment.ts volume-target.ts ./",
     "ENV NODE_ENV=production",
     "USER 0",
     "ENTRYPOINT " +
       JSON.stringify([
         "bun",
         "--no-env-file",
-        "/setup/prepare-volume.ts",
+        "/setup/" + entry,
         "--target-sha256",
         expected,
       ]),
@@ -39,7 +46,11 @@ export function volumePayload(root: string, expected: string) {
   ].join("\n");
   return new Map([
     ["Dockerfile", Buffer.from(recipe)],
-    ["prepare-volume.ts", read("tools", "operations", "prepare-volume.ts")],
+    [entry, read("tools", "operations", entry)],
+    [
+      "volume-environment.ts",
+      read("tools", "operations", "volume-environment.ts"),
+    ],
     ["volume-target.ts", read("tools", "operations", "volume-target.ts")],
   ]);
 }
@@ -47,14 +58,15 @@ export function volumePayload(root: string, expected: string) {
 export function stageVolume(root: string, args: string[]) {
   const [stage, directory, pin, expected, ...extra] = args;
   if (
-    stage !== "--stage" ||
+    (stage !== "--stage" && stage !== "--stage-inspection") ||
     !directory ||
     pin !== "--target-sha256" ||
     !expected ||
     extra.length
   )
     throw Error("STAGE_ARGUMENTS_REQUIRED");
-  const files = volumePayload(root, expected);
+  const task = stage === "--stage" ? "prepare" : "inspect";
+  const files = volumePayload(root, expected, task);
   const inputs = [...files].map(([name, bytes]) => [
     name,
     createHash("sha256").update(bytes).digest("hex"),
@@ -62,6 +74,7 @@ export function stageVolume(root: string, args: string[]) {
   stagePayload(directory, files);
   return {
     status: "staged_locally",
+    task,
     installationTargetSha256: expected,
     contextSha256: createHash("sha256")
       .update(JSON.stringify(inputs))

@@ -12,7 +12,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { bunIdentity, setupMount } from "../operations/prepare-volume";
+import {
+  inspectDirectory,
+  inspectGuard,
+  matchMount,
+} from "../operations/inspect-volume";
+import { bunIdentity, setupMount } from "../operations/volume-environment";
 import { stageVolume, volumePayload } from "../operations/stage-volume";
 import {
   installationTarget,
@@ -123,7 +128,7 @@ test("only an unambiguous, unprivileged image user can own the directory", () =>
     expect(() => bunIdentity(passwd)).toThrow();
 });
 
-test("staging includes exactly two scripts and an entrypoint pinned to the reviewed image and target", () => {
+test("staging includes only the preparation entry and two shared checks and an entrypoint pinned to the reviewed image and target", () => {
   const dir = mkdtempSync(join(tmpdir(), "folio-volume-"));
   try {
     const args = ["--stage", dir, "--target-sha256", target];
@@ -131,6 +136,7 @@ test("staging includes exactly two scripts and an entrypoint pinned to the revie
     expect([...files.keys()]).toEqual([
       "Dockerfile",
       "prepare-volume.ts",
+      "volume-environment.ts",
       "volume-target.ts",
     ]);
     const first = stageVolume(root, args);
@@ -180,6 +186,127 @@ test("staging includes exactly two scripts and an entrypoint pinned to the revie
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("inspection context omits the mutable setup entry, clients and application", () => {
+  const dir = mkdtempSync(join(tmpdir(), "folio-inspect-"));
+  try {
+    const receipt = stageVolume(root, [
+      "--stage-inspection",
+      dir,
+      "--target-sha256",
+      target,
+    ]);
+    expect(receipt.task).toBe("inspect");
+    expect(receipt.deploymentAuthorized).toBeFalse();
+    expect(receipt.files).toEqual([
+      "Dockerfile",
+      "inspect-volume.ts",
+      "volume-environment.ts",
+      "volume-target.ts",
+    ]);
+    expect(readdirSync(dir).sort()).toEqual(receipt.files);
+    for (const [name, body] of volumePayload(root, target, "inspect")) {
+      expect(readFileSync(join(dir, name))).toEqual(body);
+      expect(body.toString()).not.toMatch(
+        /writeFile|mkdir|chmod|chownSync|unlink|renameSync|sendTransaction|fetch\(|child_process|prepare-volume|from ["']@/,
+      );
+    }
+    expect(readFileSync(join(dir, "Dockerfile"), "utf8")).toContain(
+      '"/setup/inspect-volume.ts","--target-sha256","' + target + '"',
+    );
+    expect(() => volumePayload(root, target, "unknown" as "inspect")).toThrow(
+      "UNKNOWN_VOLUME_TASK",
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("diagnosis only reports known metadata categories for the private target", () => {
+  const info = inspectGuard(
+    {
+      ...runtime,
+      RAILWAY_VOLUME_ID: "sensitive",
+      RAILWAY_EXTRA_SETTING: "sensitive",
+      UNFAMILIAR_CREDENTIAL: "sensitive",
+    },
+    mount,
+    target,
+    0,
+  );
+  expect(info).toMatchObject({
+    rootProcess: true,
+    additionalMetadata: ["RAILWAY_VOLUME_ID"],
+    unrecognized: 2,
+    otherRailway: 1,
+    filesystem: "ext4",
+    mountAccepted: true,
+  });
+  expect(JSON.stringify(info)).not.toMatch(
+    /sensitive|RAILWAY_EXTRA_SETTING|UNFAMILIAR_CREDENTIAL|sda1/,
+  );
+  for (const env of [
+    { ...runtime, RAILWAY_SERVICE_ID: randomUUID() },
+    { ...runtime, RAILWAY_VOLUME_NAME: "changed" },
+    { ...runtime, RAILWAY_VOLUME_MOUNT_PATH: "/other" },
+    { ...runtime, RAILWAY_PUBLIC_DOMAIN: "public" },
+    { ...runtime, RAILWAY_TCP_PROXY_PORT: "443" },
+    { ...runtime, RAILWAY_RUN_UID: "0" },
+    { ...runtime, RAILWAY_DEPLOYMENT_ID: "" },
+  ])
+    expect(() => inspectGuard(env, mount, target, 0)).toThrow(
+      "UNCONFIRMED_TARGET",
+    );
+  for (const bad of [
+    "",
+    mount.replace("ext4", "overlay"),
+    mount.replace("rw,nosuid", "ro,nosuid"),
+    mount + "\n" + mount.replace("/data ", "/data/worker "),
+  ])
+    expect(inspectGuard(runtime, bad, target, 0).mountAccepted).toBeFalse();
+});
+
+test("the opened directory must belong to the reviewed mount", () => {
+  expect(() =>
+    matchMount("pos:\t0\nmnt_id:\t42\nino:\t1\n", "42"),
+  ).not.toThrow();
+  for (const info of [
+    "",
+    "mnt_id: 43",
+    "mnt_id: 042",
+    "mnt_id: 42\nmnt_id: 42",
+    "mnt_id: 42x",
+  ])
+    expect(() => matchMount(info, "42")).toThrow("MOUNT_MISMATCH");
+});
+
+test("blocked inspection identifies its phase without exposing settings or paths", () => {
+  let phase = "";
+  const step = (p: string) => {
+    phase = p;
+  };
+  for (const [changes, reason] of [
+    [{ RAILWAY_PROJECT_ID: "" }, "target_metadata"],
+    [{ RAILWAY_VOLUME_NAME: "another" }, "target_match"],
+    [{ RAILWAY_DEPLOYMENT_ID: "" }, "deployment"],
+    [{ RAILWAY_VOLUME_MOUNT_PATH: "/" }, "mount_path"],
+    [{ RAILWAY_TCP_PROXY_PORT: "443" }, "privacy_or_uid"],
+  ] as const) {
+    expect(() =>
+      inspectGuard({ ...runtime, ...changes }, mount, target, 0, step),
+    ).toThrow();
+    expect(phase).toBe(reason);
+  }
+  expect(() =>
+    inspectDirectory(
+      join(tmpdir(), randomUUID()),
+      { uid: 1000, gid: 1000 },
+      "42",
+      step,
+    ),
+  ).toThrow();
+  expect(phase).toBe("open_root");
 });
 
 test("a mutable base image or redirected setup source blocks staging", () => {

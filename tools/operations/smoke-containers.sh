@@ -19,6 +19,7 @@ cleanup() {
       network) docker network rm "$net" >/dev/null || failed=1 ;;
       volume) docker volume rm "$volume" >/dev/null || failed=1 ;;
       setup-image) docker image rm "$id-setup:test" >/dev/null || failed=1 ;;
+      inspection-image) docker image rm "$id-inspection:test" >/dev/null || failed=1 ;;
       web-image) docker image rm "$web:test" >/dev/null || failed=1 ;;
       worker-image) docker image rm "$worker:test" >/dev/null || failed=1 ;;
     esac
@@ -50,6 +51,7 @@ env -i PATH="$PATH" bun --no-env-file -e '
     for (const p of [".dockerignore", "artifacts/bootstrap-manifest.json", ...required])
       assert.ok(files.has(p), "Missing " + role + " input " + p);
     for (const p of ["tools/operations/prepare-volume.ts", "tools/operations/probe-storage.ts",
+                      "tools/operations/inspect-volume.ts", "tools/operations/volume-environment.ts",
                       "tools/stage-handoff.ts", "tools/handoff-journal.ts", "tools/operations/journal-handoff.ts"])
       assert.ok(!files.has(p), "Unexpected operator tool " + p);
     assert.ok(files.get("Dockerfile")?.equals(readFileSync("Dockerfile." + role)));
@@ -124,7 +126,7 @@ created+=(network)
 docker volume create "$volume" >/dev/null
 created+=(volume)
 # Use the same volume that will be remounted by the unprivileged runtime.
-# This image only contains two dependency-free scripts and a synthetic pin.
+# Each image has one exclusive entrypoint, two shared checks and a synthetic pin.
 mkdir -m 700 "$stage/volume"
 sample_project=874ca6fb-f46f-4ffb-8151-08db030ac429
 sample_environment=7ab2f8b3-05de-4014-a32a-3e8f7fc9c0bd
@@ -137,12 +139,41 @@ env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
   --stage "$stage/volume" --target-sha256 "$target"
 docker build --network none --tag "$id-setup:test" "$stage/volume"
 created+=(setup-image)
+mkdir -m 700 "$stage/inspection"
+env -i PATH="$PATH" bun --no-env-file tools/operations/stage-volume.ts \
+  --stage-inspection "$stage/inspection" --target-sha256 "$target"
+docker build --network none --tag "$id-inspection:test" "$stage/inspection"
+created+=(inspection-image)
 setup=(--network none --cap-drop=ALL --cap-add=CHOWN --security-opt=no-new-privileges --read-only
   --env "RAILWAY_PROJECT_ID=$sample_project" --env "RAILWAY_ENVIRONMENT_ID=$sample_environment"
   --env "RAILWAY_SERVICE_ID=$sample_service" --env RAILWAY_SERVICE_NAME=worker
   --env RAILWAY_VOLUME_NAME=worker-data --env RAILWAY_VOLUME_MOUNT_PATH=/data
   --env RAILWAY_DEPLOYMENT_ID=667d79b8-0828-4e26-90f7-d174d063ef0a)
 mount=(--mount "type=volume,source=$volume,target=/data,volume-nocopy")
+inspect_disposable_volume() {
+  local observation expected=$1
+  shift
+  observation=$(docker run --rm "${setup[@]}" "${mount[@]}" \
+    --env UNFAMILIAR_CREDENTIAL=never-report-this "$@" "$id-inspection:test")
+  printf '%s' "$observation" | bun --no-env-file -e '
+    import assert from "node:assert/strict";
+    const line=await Bun.stdin.text();
+    assert.doesNotMatch(line,/never-report-this|UNFAMILIAR_CREDENTIAL/);
+    const r=JSON.parse(line);
+    assert.equal(r.status,"inspected_only");
+    assert.equal(r.installationTargetSha256,process.argv[1]);
+    assert.equal(r.guard.mountAccepted,true);
+    assert.equal(r.guard.unrecognized,1);
+    assert.equal(r.directory.otherEntries,false);
+    assert.equal(r.directory.worker.state,process.argv[2]);
+    if (process.argv[2]==="empty") {
+      assert.equal(r.directory.worker.mode,"0700");
+      assert.equal(r.directory.worker.owner,"bun");
+    }
+    console.log("Inspection reports worker directory "+r.directory.worker.state+" without disclosing metadata values");
+  ' "$target" "$expected"
+}
+inspect_disposable_volume absent
 refuse_setup() {
   local receipt code=0
   receipt=$(docker run --rm "${setup[@]}" "$@" "$id-setup:test" 2>&1) || code=$?
@@ -165,6 +196,7 @@ printf '%s' "$receipt" | bun --no-env-file -e '
   console.log("Disposable volume prepared by the isolated image on "+r.filesystem);
 ' "$target"
 refuse_setup "${mount[@]}"
+inspect_disposable_volume empty --user bun
 docker run --rm --network none --cap-drop=ALL --security-opt=no-new-privileges \
   "${mount[@]}" --entrypoint bun "$worker:test" --no-env-file -e '
     import assert from "node:assert/strict";

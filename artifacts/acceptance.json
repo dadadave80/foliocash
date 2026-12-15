@@ -11,10 +11,10 @@
         "artifacts/bootstrap-local.json",
         "artifacts/hosting-gate.json"
       ],
-      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget. The private journal matched its unused marker. A local encrypted restore passed with the signing hold active. The Railway account reported Free and zero billed. Empty web and worker services, a 500 MB worker volume and one bucket were provisioned.",
+      "observed": "Helius history, filtered reads and subscriptions, public browser reads, CPMM fees, rent, sponsor coverage, localhost Privy methods and local backup settings passed. Funding finalized at 533253924 and deployment at 533262030. The 21 finalized setup transactions spent 1,213,492,350 lamports. Both devnet readers matched launch identities, frozen addresses and balances. Opening funds cover 50 grants and the separate relayer budget. The private journal matched its unused marker. A local encrypted restore passed with the signing hold active. The Railway account reported Free and zero billed. The private backup bucket passed conditional creation, overwrite rejection and readback on a single synthetic marker. The first volume setup stopped without a receipt. A separate metadata inspection confirmed /data/worker absent on the attached ext4 volume. Neither app has been uploaded.",
       "remaining": [
         "Final Privy origin, provider allowance review and signed-in journeys",
-        "Off-volume write, readback and recovery with the original signing history",
+        "Verify worker directory creation and prove off-volume recovery with the original signing history",
         "Confirm the recurring allowance, runtime access and storage behavior under representative load"
       ]
     },

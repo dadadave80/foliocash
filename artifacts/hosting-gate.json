@@ -6,48 +6,51 @@
   "monthlyUsageGateUsd": "4",
   "measurement": null,
   "resourceReadback": {
-    "observedAt": "2026-12-15T11:47:50.000Z",
-    "source": "Scoped CLI status and TCP check, Railway workspace bill, environment, service settings, domains, TCP proxy lists and staged changes",
+    "observedAt": "2026-12-15T12:16:58.000Z",
+    "source": "Railway project visibility, bill, runtime configuration, volume and bucket inventory, endpoints, logs and scoped CLI status",
     "plan": "free",
     "currentBillUsd": "0",
     "deployedServices": 0,
     "emptyServices": [
-      "web",
-      "worker"
+      "web"
     ],
     "volume": {
       "attachedTo": "worker",
       "path": "/data",
-      "sizeMB": 500
+      "sizeMB": 500,
+      "availableBytes": "444080128"
     },
     "privateBuckets": 1,
     "publicDomains": 0,
     "tcpProxies": 0,
     "pendingChanges": 0,
-    "limitations": "Scope and configuration only. CLI legacy replica and unmerged fork counts were null. Effective replicas and absence of pending work were checked separately. No hosted runtime, volume mount, recovery or usage projection verified.",
+    "limitations": "Neither application is deployed. Both maintenance jobs stopped. Legacy CLI counters were null. Effective replicas and pending changes were checked separately. No runtime allowance, recovery or representative usage was measured.",
     "configuredReplicasPerService": 1,
     "sharedVariables": 0,
-    "serviceVariables": 0
+    "serviceVariables": 0,
+    "projectedBillUsd": "0",
+    "privateProject": true,
+    "prDeploys": false
   },
   "localEvidence": {
     "scope": "Local isolated production-image smoke only. No external providers, real users, live backup bucket or representative service load.",
-    "observedAt": "2026-12-15T11:38:10.000Z",
+    "observedAt": "2026-12-15T12:14:18.000Z",
     "command": "bash tools/operations/smoke-containers.sh",
     "exitCode": 0,
     "platform": "linux/arm64",
     "base": "oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643",
-    "smokeScriptSha256": "bc6f0460578e7c4d610996c96fbc879fca73be963e382902176744505e6bcb94",
+    "smokeScriptSha256": "e6dc8ee9b11526e1d5285380fdb26e768cd889d1693d303142acec336997f828",
     "limitPerService": {
       "bytes": "500000000",
       "vCpu": "1"
     },
     "web": {
       "dockerfileSha256": "87d15c037308ca1ad5dfe68ff3f1e47c1b42e02d019ba77021a27e2be2d378d4",
-      "localImageId": "sha256:904ed418dc87f79c4862665c129e93af29892d102fb12f4946d631252bb8bdd9",
-      "imageBytes": "1584595042",
-      "peakRamBytes": "101728256",
-      "cpuTimeMicros": "470893",
-      "internalTxBytes": "9705",
+      "localImageId": "sha256:510e53f1bbf4ddbb6b18fd66a7cd7450f791ba82cb49dcd395150f6b247117ab",
+      "imageBytes": "1584573492",
+      "peakRamBytes": "99815424",
+      "cpuTimeMicros": "454852",
+      "internalTxBytes": "9702",
       "healthHttp": 200,
       "statusHttp": 200,
       "theoremCount": 64,
@@ -56,10 +59,10 @@
     },
     "worker": {
       "dockerfileSha256": "4bf9390f0960e6a5840dc444ea600e7c34e3a687581ef51ffef165785bb9df3c",
-      "localImageId": "sha256:11600798b924d03a30f8110e8ae2289b26e7f31a3c2979125841c3bc7553fbb7",
-      "imageBytes": "728221845",
-      "peakRamBytes": "74952704",
-      "cpuTimeMicros": "454981",
+      "localImageId": "sha256:759f48e4807a18b37b3e53402fe87524915a812afafbf841cfa5a50bb32a35bc",
+      "imageBytes": "728259268",
+      "peakRamBytes": "73912320",
+      "cpuTimeMicros": "422974",
       "internalTxBytes": "2042",
       "healthHttp": 200,
       "unauthenticatedPrivateStatusHttp": 401,
@@ -79,13 +82,14 @@
     "limitations": "Peak RAM and cumulative CPU time cover startup and health probes. Network bytes are internal. The packaged journal, launch digest, schema and marker survived a container replacement on the test volume. Off-volume retention remains unverified.",
     "volumePreparation": {
       "scope": "Isolated Docker volume, synthetic platform metadata, network disabled",
-      "syntheticContextSha256": "2fa9b703d60f44deded45d325bfed1f7de80c1daa476b7758df3405762760f79",
+      "syntheticContextSha256": "a50a6288e1bda6ecd48e794017a41d9d72c1f22f64aa59d3d1848cfbfe2bf2fc",
       "files": [
         "Dockerfile",
         "prepare-volume.ts",
+        "volume-environment.ts",
         "volume-target.ts"
       ],
-      "bytes": 8030,
+      "bytes": 8263,
       "filesystem": "ext4",
       "freshDirectoryMode": "0700",
       "workerOwnershipChecked": true,
@@ -96,6 +100,24 @@
         "non-root setup",
         "second preparation"
       ]
+    },
+    "volumeInspection": {
+      "scope": "Same disposable Linux volume before and after isolated setup, with no network and a read-only root filesystem",
+      "syntheticContextSha256": "56bd81345e1b8fc41603954e2a5fa811378a74ed159c8746fe47a43f46aa2916",
+      "files": [
+        "Dockerfile",
+        "inspect-volume.ts",
+        "volume-environment.ts",
+        "volume-target.ts"
+      ],
+      "bytes": 12504,
+      "observed": [
+        "absent",
+        "empty"
+      ],
+      "owner": "bun",
+      "mode": "0700",
+      "valuesRedacted": true
     }
   },
   "verification": {
@@ -121,7 +143,7 @@
     "budgetReason": "MISSING_OR_INVALID_MEASUREMENT",
     "loopbackStorage": {
       "tests": 5,
-      "assertions": 288,
+      "assertions": 324,
       "scope": "Synthetic S3 on loopback with fresh ephemeral SQLite journals"
     }
   },
@@ -134,11 +156,102 @@
     "One-volume backup recovery, migration rollback, redeploy and reconciliation on the provider"
   ],
   "storageProbe": {
-    "observedAt": "2026-12-15T11:48:08.000Z",
-    "status": "blocked",
-    "reason": "STORAGE_PROBE_BLOCKED_CHECK_EMPTY",
-    "conditionalPutsAttempted": 0,
-    "conditionalCreate": "not_checked",
-    "journalAccessed": false
+    "observedAt": "2026-12-15T11:57:38.000Z",
+    "status": "verified",
+    "targetSha256": "e1ed86aa0d7ae3fd53145d77d0157b3314d62d8e5a06868138c2cf841fd544cf",
+    "conditionalCreate": "verified",
+    "conflictingWrite": "rejected",
+    "syntheticObjectsRetained": 1,
+    "bytesPerObject": 64,
+    "conditionalPutsAttempted": 2,
+    "originalReadBack": true,
+    "journalAccessed": false,
+    "scope": "Synthetic prefix only. No live signing marker or archive read, write, restore or retention test.",
+    "earlierStop": {
+      "observedAt": "2026-12-15T11:48:08.000Z",
+      "reason": "STORAGE_PROBE_BLOCKED_CHECK_EMPTY",
+      "conditionalPutsAttempted": 0,
+      "diagnosticLists": 2,
+      "diagnosticMissingKeyReads": 2,
+      "reasonResolved": "Complete ListObjectsV2 response included an empty request cursor"
+    }
+  },
+  "maintenance": {
+    "observedAt": "2026-12-15T12:05:56.000Z",
+    "targetSha256": "a9646075e2007bf56185834c3c376f9c19746d28611e2644a2d4133200066a95",
+    "contextSha256": "89b1df7eda9e09490999e6ad778eb77284db36f6ca2720968f143d834b5ba34f",
+    "files": [
+      "Dockerfile",
+      "prepare-volume.ts",
+      "volume-target.ts"
+    ],
+    "bytes": 8030,
+    "service": "worker",
+    "restartPolicy": "NEVER",
+    "sleepApplication": true,
+    "uploads": 1,
+    "providerIdMatched": true,
+    "dockerfileBuilt": true,
+    "volumeMountLogged": true,
+    "providerStatus": "CRASHED",
+    "providerStopped": true,
+    "directoryReceipt": null,
+    "contents": "unknown",
+    "applicationUploaded": false,
+    "journalAccessed": false,
+    "limitation": "One generic runtime error. The directory may or may not have been created."
+  },
+  "volumeInspection": {
+    "observedAt": "2026-12-15T12:15:54.000Z",
+    "contextSha256": "34a5bf4b4d160f951d7a60ac9b97ba55873b1c7b74fc56e382fd8a518e51f979",
+    "files": [
+      "Dockerfile",
+      "inspect-volume.ts",
+      "volume-environment.ts",
+      "volume-target.ts"
+    ],
+    "bytes": 12504,
+    "uploads": 1,
+    "service": "worker",
+    "providerIdMatched": true,
+    "providerStatus": "SUCCESS",
+    "providerStopped": true,
+    "instanceStatus": "EXITED",
+    "immutableVolumeMatched": true,
+    "receipt": {
+      "status": "inspected_only",
+      "installationTargetSha256": "a9646075e2007bf56185834c3c376f9c19746d28611e2644a2d4133200066a95",
+      "guard": {
+        "rootProcess": true,
+        "additionalMetadata": [
+          "RAILWAY_ENVIRONMENT",
+          "RAILWAY_VOLUME_ID"
+        ],
+        "unrecognized": 1,
+        "otherRailway": 1,
+        "otherBun": 0,
+        "mountCount": 1,
+        "filesystem": "ext4",
+        "mountWritable": true,
+        "superblockWritable": true,
+        "mountAccepted": true
+      },
+      "chown": true,
+      "directory": {
+        "rootOwned": true,
+        "mode": "0755",
+        "availableBytes": "444080128",
+        "otherEntries": false,
+        "recovery": {
+          "state": "empty",
+          "owner": "root",
+          "mode": "0700"
+        },
+        "worker": {
+          "state": "absent"
+        }
+      }
+    },
+    "limitations": "Only volume and directory metadata. The additional runtime variable name was not captured. The mounted volume was writable. No directory was created, no journal accessed and no application uploaded."
   }
 }
