@@ -15,14 +15,20 @@ import {
   decodeTransaction,
   deriveAta,
   DevnetRpc,
-  readMandate,
-  verifyMandate,
   verifySignedTransaction,
 } from "@foliocash/sdk";
 import { readLaunch } from "@foliocash/service-auth";
 import { costsSchema } from "./bootstrap/audit";
 import { ensure, json, sha } from "./evidence/files";
-import { CliJourneyEvidenceSchema, verifyCliJourney } from "./evidence/journey";
+import {
+  checkDemoCosts,
+  fixedVaultHistory,
+  type FixedReturns,
+} from "./evidence/fixed-vaults";
+import {
+  CliJourneyEvidenceSchema,
+  verifyCliJourneyTerminal,
+} from "./evidence/journey";
 import { cases } from "./program-tests/gate-input";
 import {
   checkExecutionEffects,
@@ -120,33 +126,7 @@ export function checkDemoFile(raw: unknown, costs: unknown) {
   };
 }
 
-export function checkDemoCosts(
-  row: Pick<Confirmed["meta"], "preBalances" | "postBalances" | "fee">,
-  keys: string[],
-  expected: ReadonlyMap<string, bigint>,
-  fee: bigint,
-) {
-  ensure(
-    new Set(keys).size === keys.length &&
-      keys.length === row.preBalances.length &&
-      keys.length === row.postBalances.length &&
-      BigInt(row.fee) === fee &&
-      [...expected.keys()].every((k) => keys.includes(k)),
-    "DEMO_NATIVE_LAYOUT",
-  );
-  for (const [i, key] of keys.entries()) {
-    const change = expected.get(key) ?? 0n;
-    const before = BigInt(row.preBalances[i]),
-      after = BigInt(row.postBalances[i]);
-    ensure(
-      after - before === change &&
-        (i === 0 ||
-          change === 0n ||
-          (change > 0n ? before === 0n : after === 0n)),
-      "DEMO_NATIVE_EFFECT",
-    );
-  }
-}
+export { checkDemoCosts };
 
 function approvedIntent(m: MandateView) {
   const { owner, planner, recipient, nonceHex, terms } = m;
@@ -175,7 +155,9 @@ export async function checkDemoPair(
   m: MandateView,
   r: RegistryView,
   refs: { signature: string; slot: string }[],
+  recoveries?: FixedReturns,
 ) {
+  const history = fixedVaultHistory(m, r);
   let firstHash: string | undefined, firstTerms: unknown;
   ensure(tx.length === 2 && refs.length === 2, "DEMO_PAIR");
   for (const [i, t] of tx.entries()) {
@@ -212,11 +194,18 @@ export async function checkDemoPair(
         refs[i].signature,
       "DEMO_SIGNATURE",
     );
-    checkTrace(cases[i], r.programAddress, t.meta.err, t.meta.logMessages);
+    const event = checkTrace(
+      cases[i],
+      r.programAddress,
+      t.meta.err,
+      t.meta.logMessages,
+    );
     checkExecutionEffects(t.meta, bytes, m, r, decoded.params, payer);
+    history.observe(t.meta, decoded.params, event);
     firstHash = message.recentBlockhash;
     firstTerms = terms;
   }
+  if (recoveries) history.finish(recoveries);
 }
 
 class HistoryReader extends DevnetRpc {
@@ -234,17 +223,24 @@ class HistoryReader extends DevnetRpc {
 }
 
 export async function verifyDemo(url: string, raw: unknown) {
-  const {
-    config,
-    budget,
-    report: launch,
-  } = await readLaunch(
+  const launch = await readLaunch(
     {
       FOLIOCASH_BOOTSTRAP_AUTHORITY: process.env.FOLIOCASH_BOOTSTRAP_AUTHORITY,
       FOLIOCASH_PROGRAM_ID: process.env.FOLIOCASH_PROGRAM_ID,
     },
     process.cwd(),
   );
+  return (await verifyDemoAtLaunch(new HistoryReader(url), raw, launch))
+    .summary;
+}
+
+/** Caller supplies an authenticated launch. The operator command above
+ * continues to require independent environment pins. */
+export async function verifyDemoAtLaunch(
+  rpc: DevnetRpc,
+  raw: unknown,
+  { config, budget, report: launch }: Awaited<ReturnType<typeof readLaunch>>,
+) {
   const {
     record: report,
     vaultRent,
@@ -256,8 +252,7 @@ export async function verifyDemo(url: string, raw: unknown) {
   } = checkDemoFile(raw, launch.costs);
   const { cli, stale, programAddress, version, registryHash, genesisHash } =
     report;
-  const rpc = new HistoryReader(url);
-  await verifyCliJourney(rpc, config, budget, {
+  const m = await verifyCliJourneyTerminal(rpc, config, budget, {
     version,
     genesisHash,
     registryHash,
@@ -265,12 +260,6 @@ export async function verifyDemo(url: string, raw: unknown) {
     cli,
   });
   const r = config.registry;
-  const mandate = await readMandate(rpc, cli.mandate, {
-    commitment: "finalized",
-    minContextSlot: cli.recoveries[1].slot,
-  });
-  ensure(mandate, "DEMO_MANDATE");
-  const m = verifyMandate(mandate, r);
   approvedIntent(m);
   const vaults = r.sources.slice(0, 2).map((s) => deriveAta(m.address, s.mint));
   const deltas: Map<string, bigint>[] = [
@@ -312,8 +301,8 @@ export async function verifyDemo(url: string, raw: unknown) {
     checkDemoCosts(t.meta, keys, deltas[i], execute ? executionFee : ownerFee);
     tx.push(t);
   }
-  await checkDemoPair(tx.slice(1, 3), m, r, refs.slice(1, 3));
-  return {
+  await checkDemoPair(tx.slice(1, 3), m, r, refs.slice(1, 3), cli.recoveries);
+  const summary = {
     status: "finalized",
     mandate: m.address,
     recipient: m.recipient,
@@ -323,6 +312,7 @@ export async function verifyDemo(url: string, raw: unknown) {
     grossLamports: String(gross + 2n * executionFee),
     transactions: refs.length,
   };
+  return { summary, terminal: m };
 }
 
 if (import.meta.main) {

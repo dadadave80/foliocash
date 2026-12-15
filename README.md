@@ -10,6 +10,8 @@ Raise a specific amount of **additional Test USD** from a Solana devnet portfoli
 
 The two signed-in previews use simulated services and a test wallet. They illustrate the review flow only.
 
+**[Verify the 27 public actions](docs/program-tests.md#replay-the-public-transactions)** with Bun and one HTTPS devnet RPC setting. After installing dependencies, export `SOLANA_RPC_URL` privately and run `bun --no-env-file run evidence:devnet -- --read-only`. The command checks the recorded signatures and balances against finalized history and rereads the four terminal mandates. It needs no wallet, worker or local journal.
+
 ## Try the draft
 
 Use a full Git checkout with Bun 1.4.5 and Node 24.15.0. The [compatibility record](docs/toolchain-lock.md) also lists the Rust, Solana and Lean versions. Run commands from the repository root.

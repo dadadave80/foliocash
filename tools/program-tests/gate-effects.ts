@@ -248,15 +248,20 @@ export function checkExecutionEffects(
   // three-leg lookup table. All negative probes use only static account keys.
   if (meta.err === null) return;
   requireGate(
-    !message.addressTableLookups.length,
+    !message.addressTableLookups.length &&
+      (meta.loadedAddresses === undefined ||
+        equal(meta.loadedAddresses, { writable: [], readonly: [] })),
     "Rollback requires a static account list.",
   );
   const expected = new Map<string, { mint: string; owner: string }>();
   function expectAccount(address: string, mint: string, owner: string) {
     const index = keys.indexOf(address);
     requireGate(
-      index >= 0 && !expected.has(String(index)),
-      "Missing or aliased rollback account.",
+      index >= 0 &&
+        !expected.has(String(index)) &&
+        BigInt(meta.preBalances[index]) > 0n &&
+        BigInt(meta.postBalances[index]) > 0n,
+      "Missing, aliased or unfunded rollback account.",
     );
     expected.set(String(index), { mint, owner });
   }

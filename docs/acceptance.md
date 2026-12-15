@@ -20,6 +20,8 @@ The `*-local.json` transcripts use synthetic ledgers. The `artifacts/devnet` rec
 
 ## Check the current package
 
+The [public read-only verifier](program-tests.md#replay-the-public-transactions) replays all 27 devnet actions independently of the local package checks below. It cannot clear the release gates.
+
 Use a full-history checkout of the reviewed branch. A shallow source archive cannot verify proof provenance. Follow the [root setup](../README.md#verify-locally) first.
 
 ```sh

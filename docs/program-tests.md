@@ -157,6 +157,22 @@ The beneficiary's Test USD balance rose from zero to 2.992488. Owner cash stayed
 
 With `SOLANA_RPC_URL`, `FOLIOCASH_PROGRAM_ID` and `FOLIOCASH_BOOTSTRAP_AUTHORITY` set, run `bun run devnet:verify-cli` from the repository root. The command uses finalized devnet history and the signed launch files. It checks the approved intent, all six signatures, token effects, exact fees and deposits, cancellation and rent returns. It needs neither a private key nor the original journal. If the RPC cannot retrieve historical records, verification fails. The web prompt count requires a separate observation.
 
+### Replay the public transactions
+
+From a checkout with the frozen Bun dependencies, use an HTTPS Solana devnet endpoint with historical transaction access. The [replay command](../tools/evidence/devnet-replay.ts) needs only `SOLANA_RPC_URL` in its process environment. If you use a file, keep that single setting in a private file outside the repository.
+
+```sh
+bun --no-env-file run evidence:devnet -- --read-only
+# Alternatively load the single setting from a private profile
+bun --env-file=/private/path/devnet.env tools/evidence/devnet-replay.ts --read-only
+```
+
+The verifier checks the signed launch against the repository pins and reads 27 distinct finalized transactions. It checks the fixed case signatures, exact fees, failure origin, effects, spent caps, and amounts returned to the owner. In these particular histories every source returned exactly its unspent cap. The [fixed-history check](../tools/evidence/fixed-vaults.ts) applies only to those records. Independent recovery on a new mandate can still return donated excess.
+
+It then reads both program deployments, the registry, lookup table, mints, all four mandates and the twelve possible vault addresses at one finalized slot. At slot 533337155 the eleven funded vaults were closed and the protected source had no vault. Four probe receipts credited 16,032,922 minor units across seven legs. The separate CLI sale credited 2,992,488 to another recipient. Rejected attempts contributed zero.
+
+A stale or incomplete endpoint, a changed executable, a recreated vault or a disagreement between signed history and current state blocks this check. It trusts the checkout and RPC for the reported chain state. It uses no signing key and cannot establish a wallet prompt count, a hosted release or a whole-program proof.
+
 ### Read-only sizing
 
 `bun run devnet:price-probes` verifies the launch pins and reads the reserve and the three CPMM pools without a signer. It projects the eight fixed cases in order, including Raydium fees. The calculation discards the effects of a rejected batch and stops a successful Complete at its first qualifying prefix. An unavailable pool, stale snapshot, changed outcome or insufficient inventory stops the estimate. The command never adjusts a leg to rescue the target.

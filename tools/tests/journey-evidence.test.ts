@@ -44,6 +44,7 @@ import {
   CliJourneyEvidenceSchema,
   JourneyEvidenceSchema,
   verifyCliJourney,
+  verifyCliJourneyTerminal,
   verifyJourneys,
 } from "../evidence/journey";
 
@@ -555,6 +556,41 @@ test("standalone Patient receipt, cancellation and both returns need no app or g
   f.state.missingStatus = true;
   await f.verifyCli();
   await expect(f.verify()).rejects.toThrow();
+});
+
+test("CLI readback returns the exact terminal state reconciled with signed history even if the next account read conflicts", async () => {
+  const { rpc, config, standalone, actors, accounts, verifyCli } =
+    await cliFixture();
+  const m = actors.cli;
+  const changed = structuredClone(m);
+  changed.accounting.raised = String(BigInt(m.accounting.raised) + 1n);
+  const alternate = account(
+    m.address,
+    encodeMandate(changed),
+    r.programAddress,
+  );
+  const readOne = rpc.getAccount.bind(rpc);
+  let reads = 0;
+  rpc.getAccount = async (key, options) => {
+    // The SDK corroborates the receipt against a single mandate read.
+    // Substitute the conflicting account only after that check's snapshot.
+    const snapshot = await readOne(key, options);
+    if (key === m.address) {
+      reads++;
+      accounts.set(m.address, alternate);
+    }
+    return snapshot;
+  };
+  const terminal = await verifyCliJourneyTerminal(rpc, config, b, standalone);
+  expect(reads).toBe(1);
+  expect(terminal).toEqual(m);
+  expect(terminal.accounting.raised).toBe(standalone.cli.fills[0].raisedAfter);
+  expect(await rpc.getAccount(m.address, { commitment: "finalized" })).toEqual(
+    alternate,
+  );
+  await expect(verifyCli()).rejects.toThrow(
+    "Onchain accounting does not include this execution",
+  );
 });
 
 test("a fresh beneficiary ATA and a recreated owner destination consume only their actual deposits", async () => {

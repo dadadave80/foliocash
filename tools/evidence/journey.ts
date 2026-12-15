@@ -696,7 +696,7 @@ export async function verifyJourneys(
   config: DevnetConfig,
   budget: LaunchBudget,
 ): Promise<void> {
-  return verifyRecord(JourneyEvidenceSchema.parse(input), rpc, config, budget);
+  await verifyRecord(JourneyEvidenceSchema.parse(input), rpc, config, budget);
 }
 
 /** Verify only the standalone CLI demonstration. This cannot satisfy the
@@ -707,6 +707,17 @@ export async function verifyCliJourney(
   budget: LaunchBudget,
   raw: unknown,
 ): Promise<void> {
+  await verifyCliJourneyTerminal(rpc, config, budget, raw);
+}
+
+/** Return the exact terminal state authenticated against the signed history.
+ * A later account read can only corroborate this snapshot, never replace it. */
+export async function verifyCliJourneyTerminal(
+  rpc: DevnetRpc,
+  config: DevnetConfig,
+  budget: LaunchBudget,
+  raw: unknown,
+): Promise<MandateView> {
   return verifyRecord(CliJourneyEvidenceSchema.parse(raw), rpc, config, budget);
 }
 
@@ -739,7 +750,7 @@ async function verifyRecord(
   rpc: DevnetRpc,
   config: DevnetConfig,
   budget: LaunchBudget,
-): Promise<void> {
+): Promise<MandateView> {
   const b = LaunchBudgetSchema.parse(budget);
   check(
     record.registryHash === config.registry.registryHash &&
@@ -774,6 +785,7 @@ async function verifyRecord(
   const grants = new Map<string, Ref>();
   let spentFees = 0n;
   let protectedAppHolding = false;
+  let cliTerminal: MandateView | undefined;
   for (const f of flows) {
     const m = await terminal(rpc, f, r);
     assertOwner(m.owner, r, b);
@@ -841,6 +853,7 @@ async function verifyRecord(
     }
     for (const rec of f.recoveries)
       await recover(await history(rpc, rec), rec, m, r, "relayer" in f);
+    if (f === record.cli) cliTerminal = m;
   }
   check(
     !full || protectedAppHolding,
@@ -850,4 +863,6 @@ async function verifyRecord(
     spentFees <= BigInt(b.relayerBudgetLamports),
     "relayer budget exceeded",
   );
+  check(cliTerminal, "missing CLI terminal state");
+  return cliTerminal;
 }

@@ -23,6 +23,7 @@ import {
 import { readLaunch } from "@foliocash/service-auth";
 import { costsSchema } from "./bootstrap/audit";
 import { ensure, json } from "./evidence/files";
+import { checkDemoCosts, fixedVaultHistory } from "./evidence/fixed-vaults";
 import {
   finalizedJourneyRegistry,
   replayProbeCustody,
@@ -43,7 +44,6 @@ import {
   checkMandate,
   GateInput,
 } from "./program-tests/gate-input";
-import { checkDemoCosts } from "./verify-cli-journey";
 
 // Public identities of the historical campaign only. A digest of the approved
 // setup signatures also binds the owner, planner, funding and signed legs.
@@ -353,6 +353,12 @@ export async function verifyOwnerExits(
     [...effects.keys()].every((s) => confirmed.has(s)),
     "PROBE_MISSING_EXIT",
   );
+  const histories = new Map(
+    exits.mandates.map(({ mandate: m }) => [
+      m.address,
+      fixedVaultHistory(m, r),
+    ]),
+  );
   for (const [i, row] of rows.entries()) {
     const m = exits.mandates.find(
       (x) => x.mandate.address === row.mandate,
@@ -393,9 +399,17 @@ export async function verifyOwnerExits(
         signature,
       "PROBE_SIGNATURE",
     );
-    checkTrace(cases[i], r.programAddress, t.meta.err, t.meta.logMessages);
+    const event = checkTrace(
+      cases[i],
+      r.programAddress,
+      t.meta.err,
+      t.meta.logMessages,
+    );
     checkExecutionEffects(t.meta, bytes, m, r, params, payer);
+    histories.get(m.address)!.observe(t.meta, params, event);
   }
+  for (const { mandate, recoveries } of exits.mandates)
+    histories.get(mandate.address)!.finish(recoveries);
   return {
     status: "finalized",
     mandates: flows.length,

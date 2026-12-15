@@ -325,6 +325,32 @@ test("rollback requires exactly every expected recipient, source and pool token 
   expect(() => check({ ...meta, postTokenBalances: changed })).toThrow();
 });
 
+test("rejected static executions require funded accounts and consistent lookup metadata", () => {
+  const { meta, rows, check } = rollback();
+  expect(() =>
+    check({ ...meta, loadedAddresses: { writable: [], readonly: [] } }),
+  ).not.toThrow();
+  for (const loadedAddresses of [
+    { writable: [payer], readonly: [] },
+    { writable: [], readonly: [payer] },
+    { writable: [] },
+    { writable: [], readonly: [], extra: [] },
+    null,
+  ])
+    expect(() => check({ ...meta, loadedAddresses })).toThrow(
+      "static account list",
+    );
+  for (const row of rows) {
+    const preBalances = [...meta.preBalances];
+    const postBalances = [...meta.postBalances];
+    const index = Number(row.accountIndex);
+    preBalances[index] = postBalances[index] = "0";
+    expect(() => check({ ...meta, preBalances, postBalances })).toThrow(
+      "unfunded",
+    );
+  }
+});
+
 test("success and failure allow only the exact fee debit from the designated payer", () => {
   const { meta, check } = rollback();
   for (const err of [meta.err, null]) {

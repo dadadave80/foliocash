@@ -44,6 +44,7 @@
     "test:devnet": "bun tools/devnet-execution-gates.ts",
     "data:check-live": "bun tools/check-live-data.ts",
     "evidence:planner": "bun tools/record-planner-cases.ts",
+    "evidence:devnet": "bun --no-env-file tools/evidence/devnet-replay.ts",
     "test:ops": "bun test ./tools/tests",
     "test:cli": "bun test ./apps/cli/tests",
     "measure:capacity": "bun tools/measure-capacity.ts",
